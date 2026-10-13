@@ -808,6 +808,29 @@
         "title": "RunCreate",
         "type": "object"
       },
+      "RunListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "items"
+        ],
+        "title": "RunListResponse",
+        "type": "object"
+      },
       "RunResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1227,8 +1250,59 @@
       }
     },
     "/api/v1/projects/{project_id}/runs": {
+      "get": {
+        "operationId": "list_runs_api_v1_projects__project_id__runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "List project missions",
+        "tags": [
+          "missions"
+        ]
+      },
       "post": {
-        "operationId": "create_run_contract_api_v1_projects__project_id__runs_post",
+        "operationId": "create_run_api_v1_projects__project_id__runs_post",
         "parameters": [
           {
             "in": "path",
@@ -1245,6 +1319,9 @@
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "\\S(?:.*\\S)?",
               "title": "Idempotency-Key",
               "type": "string"
             }
@@ -1261,6 +1338,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSnapshotResponse"
+                }
+              }
+            },
+            "description": "Idempotent replay"
+          },
           "201": {
             "content": {
               "application/json": {
@@ -1271,6 +1358,26 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1280,27 +1387,17 @@
               }
             },
             "description": "Unprocessable Content"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractNotImplementedResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Create a mission (Phase B contract)",
+        "summary": "Create and enqueue a mission",
         "tags": [
-          "phase-b-contracts"
+          "missions"
         ]
       }
     },
     "/api/v1/runs/{run_id}": {
       "get": {
-        "operationId": "get_run_contract_api_v1_runs__run_id__get",
+        "operationId": "get_run_api_v1_runs__run_id__get",
         "parameters": [
           {
             "in": "path",
@@ -1324,6 +1421,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1333,27 +1440,17 @@
               }
             },
             "description": "Unprocessable Content"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractNotImplementedResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Get a mission snapshot (Phase B contract)",
+        "summary": "Get a mission snapshot",
         "tags": [
-          "phase-b-contracts"
+          "missions"
         ]
       }
     },
     "/api/v1/runs/{run_id}/cancel": {
       "post": {
-        "operationId": "cancel_run_contract_api_v1_runs__run_id__cancel_post",
+        "operationId": "cancel_run_api_v1_runs__run_id__cancel_post",
         "parameters": [
           {
             "in": "path",
@@ -1377,6 +1474,26 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1386,27 +1503,17 @@
               }
             },
             "description": "Unprocessable Content"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractNotImplementedResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Cancel a nonterminal mission (Phase B contract)",
+        "summary": "Cancel a nonterminal mission",
         "tags": [
-          "phase-b-contracts"
+          "missions"
         ]
       }
     },
     "/api/v1/runs/{run_id}/events": {
       "get": {
-        "operationId": "get_events_contract_api_v1_runs__run_id__events_get",
+        "operationId": "get_events_api_v1_runs__run_id__events_get",
         "parameters": [
           {
             "in": "path",
@@ -1416,6 +1523,23 @@
               "format": "uuid",
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_seq",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Seq"
             }
           },
           {
@@ -1425,6 +1549,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "minimum": 0,
                   "type": "integer"
                 },
                 {
@@ -1442,6 +1567,26 @@
             },
             "description": "Server-sent EventEnvelope messages; event id equals run_seq"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -1451,21 +1596,11 @@
               }
             },
             "description": "Unprocessable Content"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractNotImplementedResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Stream resumable run events (Phase B contract)",
+        "summary": "Replay and stream mission events",
         "tags": [
-          "phase-b-contracts"
+          "events"
         ]
       }
     },

@@ -1,0 +1,276 @@
+from __future__ import annotations
+
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
+
+import pytest
+from daftar_api.db import engine as app_engine
+from daftar_api.domain import EventType, JobState, RunState
+from daftar_api.job_queue import (
+    LeaseLostError,
+    claim_next_job,
+    complete_job,
+    lock_owned_job,
+    release_job_for_retry,
+    renew_job_lease,
+)
+from daftar_api.missions import cancel_mission, create_mission
+from daftar_api.models import Job, Run, RunEvent
+from daftar_api.schemas import RunCreate
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+
+def create_queued_job(
+    project_id: uuid.UUID, *, max_attempts: int = 3
+) -> tuple[uuid.UUID, uuid.UUID]:
+    with Session(app_engine) as session, session.begin():
+        run, _created = create_mission(
+            session,
+            project_id,
+            RunCreate(request_text="Queue test mission"),
+            f"queue-{uuid.uuid4()}",
+        )
+        job = session.scalar(select(Job).where(Job.run_id == run.id))
+        assert job is not None
+        job.max_attempts = max_attempts
+        return run.id, job.id
+
+
+def test_concurrent_workers_cannot_claim_the_same_lease(
+    committed_project_id: uuid.UUID,
+) -> None:
+    _run_id, job_id = create_queued_job(committed_project_id)
+
+    def claim(worker_id: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+        with Session(app_engine) as session, session.begin():
+            job = claim_next_job(session, worker_id)
+            if job is None:
+                return None
+            assert job.lease_token is not None
+            return job.id, job.lease_token
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        claims = list(executor.map(claim, ["worker-a", "worker-b"]))
+
+    successful = [claim_result for claim_result in claims if claim_result is not None]
+    assert len(successful) == 1
+    assert successful[0][0] == job_id
+
+    with Session(app_engine) as session:
+        job = session.get(Job, job_id)
+        assert job is not None
+        assert job.state == JobState.RUNNING.value
+        assert job.attempts == 1
+
+
+def test_expired_lease_is_reclaimed_and_stale_owner_is_fenced(
+    committed_project_id: uuid.UUID,
+) -> None:
+    _run_id, job_id = create_queued_job(committed_project_id)
+    claimed_at = datetime.now(UTC)
+    with Session(app_engine) as session, session.begin():
+        first = claim_next_job(
+            session,
+            "worker-old",
+            now=claimed_at,
+            lease_duration=timedelta(seconds=1),
+        )
+        assert first is not None and first.lease_token is not None
+        first_token = first.lease_token
+
+    reclaimed_at = claimed_at + timedelta(seconds=2)
+    with Session(app_engine) as session, session.begin():
+        second = claim_next_job(
+            session,
+            "worker-new",
+            now=reclaimed_at,
+            lease_duration=timedelta(seconds=10),
+        )
+        assert second is not None and second.lease_token is not None
+        second_token = second.lease_token
+        assert second.id == job_id
+        assert second_token != first_token
+        assert second.attempts == 2
+
+    with Session(app_engine) as session, session.begin(), pytest.raises(LeaseLostError):
+        complete_job(session, job_id, "worker-old", first_token, now=reclaimed_at)
+
+    with Session(app_engine) as session, session.begin():
+        renewed = renew_job_lease(
+            session,
+            job_id,
+            "worker-new",
+            second_token,
+            now=reclaimed_at,
+            lease_duration=timedelta(seconds=20),
+        )
+        assert renewed.lease_until == reclaimed_at + timedelta(seconds=20)
+        completed = complete_job(
+            session,
+            job_id,
+            "worker-new",
+            second_token,
+            now=reclaimed_at + timedelta(seconds=1),
+        )
+        assert completed.state == JobState.SUCCEEDED.value
+        assert completed.lease_token is None
+
+
+def test_expired_final_attempt_fails_job_and_run_transactionally(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_queued_job(committed_project_id, max_attempts=1)
+    claimed_at = datetime.now(UTC)
+    with Session(app_engine) as session, session.begin():
+        claimed = claim_next_job(
+            session,
+            "single-attempt-worker",
+            now=claimed_at,
+            lease_duration=timedelta(seconds=1),
+        )
+        assert claimed is not None
+
+    with Session(app_engine) as session, session.begin():
+        assert (
+            claim_next_job(
+                session,
+                "recovery-worker",
+                now=claimed_at + timedelta(seconds=2),
+            )
+            is None
+        )
+
+    with Session(app_engine) as session:
+        job = session.get(Job, job_id)
+        run = session.get(Run, run_id)
+        assert job is not None and job.state == JobState.FAILED.value
+        assert job.lease_token is None
+        assert run is not None and run.state == RunState.FAILED.value
+        assert run.error_code == "JOB_RETRIES_EXHAUSTED"
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(RunEvent)
+                .where(
+                    RunEvent.run_id == run_id,
+                    RunEvent.event_type == EventType.RUN_FAILED.value,
+                )
+            )
+            == 1
+        )
+
+
+def test_cancellation_invalidates_an_active_worker_lease(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_queued_job(committed_project_id)
+    with Session(app_engine) as session, session.begin():
+        claimed = claim_next_job(session, "cancelled-worker")
+        assert claimed is not None and claimed.lease_token is not None
+        lease_token = claimed.lease_token
+
+    with Session(app_engine) as session, session.begin():
+        run, changed = cancel_mission(session, run_id)
+        assert changed is True
+        assert run.state == RunState.CANCELLED.value
+
+    with Session(app_engine) as session, session.begin(), pytest.raises(LeaseLostError):
+        lock_owned_job(session, job_id, "cancelled-worker", lease_token)
+
+    with Session(app_engine) as session:
+        job = session.get(Job, job_id)
+        assert job is not None and job.state == JobState.CANCELLED.value
+        assert job.lease_token is None
+
+
+def test_worker_can_release_for_bounded_delayed_retry(
+    committed_project_id: uuid.UUID,
+) -> None:
+    _run_id, job_id = create_queued_job(committed_project_id, max_attempts=2)
+    claimed_at = datetime.now(UTC)
+    with Session(app_engine) as session, session.begin():
+        claimed = claim_next_job(session, "retry-worker", now=claimed_at)
+        assert claimed is not None and claimed.lease_token is not None
+        lease_token = claimed.lease_token
+
+    available_at = claimed_at + timedelta(seconds=10)
+    with Session(app_engine) as session, session.begin():
+        released = release_job_for_retry(
+            session,
+            job_id,
+            "retry-worker",
+            lease_token,
+            "temporary failure",
+            retry_delay=timedelta(seconds=10),
+            now=claimed_at,
+        )
+        assert released.state == JobState.QUEUED.value
+        assert released.available_at == available_at
+        assert released.last_error == "temporary failure"
+        assert released.lease_token is None
+
+    with Session(app_engine) as session, session.begin():
+        assert claim_next_job(session, "too-early", now=available_at - timedelta(seconds=1)) is None
+        reclaimed = claim_next_job(session, "retry-worker", now=available_at)
+        assert reclaimed is not None
+        assert reclaimed.id == job_id
+        assert reclaimed.attempts == 2
+
+    with Session(app_engine) as session, pytest.raises(ValueError, match="cannot be negative"):
+        release_job_for_retry(
+            session,
+            job_id,
+            "retry-worker",
+            uuid.uuid4(),
+            "invalid delay",
+            retry_delay=timedelta(seconds=-1),
+        )
+
+
+def test_completion_and_cancellation_are_linearizable(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_queued_job(committed_project_id)
+    with Session(app_engine) as session, session.begin():
+        claimed = claim_next_job(session, "race-worker")
+        assert claimed is not None and claimed.lease_token is not None
+        lease_token = claimed.lease_token
+
+    barrier = Barrier(2)
+
+    def finish() -> str:
+        barrier.wait()
+        try:
+            with Session(app_engine) as session, session.begin():
+                complete_job(session, job_id, "race-worker", lease_token)
+            return "completed"
+        except LeaseLostError:
+            return "lease-lost"
+
+    def cancel() -> bool:
+        barrier.wait()
+        with Session(app_engine) as session, session.begin():
+            _run, changed = cancel_mission(session, run_id)
+            return changed
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        completion_result = executor.submit(finish)
+        cancellation_result = executor.submit(cancel)
+
+    assert cancellation_result.result() is True
+    assert completion_result.result() in {"completed", "lease-lost"}
+    with Session(app_engine) as session:
+        run = session.get(Run, run_id)
+        job = session.get(Job, job_id)
+        assert run is not None and run.state == RunState.CANCELLED.value
+        assert job is not None
+        expected_job_state = (
+            JobState.SUCCEEDED.value
+            if completion_result.result() == "completed"
+            else JobState.CANCELLED.value
+        )
+        assert job.state == expected_job_state
+        assert job.lease_token is None

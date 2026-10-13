@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import uuid
 from collections.abc import Generator
 
 import pytest
 from daftar_api.config import get_settings
+from daftar_api.db import engine as app_engine
 from daftar_api.db import get_db
 from daftar_api.main import create_app
+from daftar_api.models import LOCAL_WORKSPACE_ID, Project
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, delete
 from sqlalchemy.orm import Session
 
 
@@ -34,10 +37,30 @@ def db_session(database_engine) -> Generator[Session, None, None]:  # type: igno
 @pytest.fixture
 def client(db_session: Session) -> Generator[TestClient, None, None]:
     app = create_app()
+    connection = db_session.connection()
 
     def override_db() -> Generator[Session, None, None]:
-        yield db_session
+        with Session(bind=connection, join_transaction_mode="create_savepoint") as request_session:
+            yield request_session
 
     app.dependency_overrides[get_db] = override_db
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def committed_project_id() -> Generator[uuid.UUID, None, None]:
+    project_id = uuid.uuid4()
+    with Session(app_engine) as session, session.begin():
+        session.add(
+            Project(
+                id=project_id,
+                workspace_id=LOCAL_WORKSPACE_ID,
+                name=f"Concurrent Test {project_id}",
+            )
+        )
+    try:
+        yield project_id
+    finally:
+        with Session(app_engine) as session, session.begin():
+            session.execute(delete(Project).where(Project.id == project_id))

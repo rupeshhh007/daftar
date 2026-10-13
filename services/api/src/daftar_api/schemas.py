@@ -186,5 +186,10 @@ class RunSnapshotResponse(ApiModel):
     pending_approval: ApprovalResponse | None
 
 
+class RunListResponse(ApiModel):
+    project_id: uuid.UUID
+    items: list[RunResponse]
+
+
 class ContractNotImplementedResponse(ErrorEnvelope):
     """The stable error returned by Phase B endpoints during Phase A."""

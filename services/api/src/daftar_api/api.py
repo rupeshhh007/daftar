@@ -3,16 +3,24 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from daftar_api import __version__
-from daftar_api.db import get_db
+from daftar_api.db import SessionLocal, get_db
 from daftar_api.domain import AgentRole, AgentStatus
 from daftar_api.errors import ApiError
+from daftar_api.events import stream_run_events
+from daftar_api.missions import (
+    cancel_mission,
+    create_mission,
+    get_run_or_404,
+    list_project_runs,
+    run_snapshot,
+)
 from daftar_api.models import LOCAL_WORKSPACE_ID, Agent, Project
 from daftar_api.schemas import (
     AgentResponse,
@@ -28,6 +36,8 @@ from daftar_api.schemas import (
     ProjectListResponse,
     ProjectResponse,
     RunCreate,
+    RunListResponse,
+    RunResponse,
     RunSnapshotResponse,
 )
 
@@ -154,33 +164,64 @@ phase_b_responses: dict[int | str, dict[str, Any]] = {
 }
 
 
+@router.get(
+    "/projects/{project_id}/runs",
+    response_model=RunListResponse,
+    responses={404: {"model": ErrorEnvelope}},
+    tags=["missions"],
+    summary="List project missions",
+)
+def list_runs(project_id: uuid.UUID, db: DbSession) -> RunListResponse:
+    runs = list_project_runs(db, project_id)
+    return RunListResponse(
+        project_id=project_id,
+        items=[RunResponse.model_validate(run) for run in runs],
+    )
+
+
 @router.post(
     "/projects/{project_id}/runs",
     response_model=RunSnapshotResponse,
     status_code=201,
-    responses=phase_b_responses,
-    tags=["phase-b-contracts"],
-    summary="Create a mission (Phase B contract)",
+    responses={
+        200: {"model": RunSnapshotResponse, "description": "Idempotent replay"},
+        404: {"model": ErrorEnvelope},
+        409: {"model": ErrorEnvelope},
+    },
+    tags=["missions"],
+    summary="Create and enqueue a mission",
 )
-def create_run_contract(
+def create_run(
     project_id: uuid.UUID,
     payload: RunCreate,
-    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-) -> None:
-    del project_id, payload, idempotency_key
-    phase_b_not_implemented()
+    response: Response,
+    db: DbSession,
+    idempotency_key: Annotated[
+        str,
+        Header(
+            alias="Idempotency-Key",
+            min_length=1,
+            max_length=200,
+            pattern=r"\S(?:.*\S)?",
+        ),
+    ],
+) -> RunSnapshotResponse:
+    with db.begin():
+        run, created = create_mission(db, project_id, payload, idempotency_key)
+        snapshot = run_snapshot(db, run)
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return snapshot
 
 
 @router.get(
     "/runs/{run_id}",
     response_model=RunSnapshotResponse,
-    responses=phase_b_responses,
-    tags=["phase-b-contracts"],
-    summary="Get a mission snapshot (Phase B contract)",
+    responses={404: {"model": ErrorEnvelope}},
+    tags=["missions"],
+    summary="Get a mission snapshot",
 )
-def get_run_contract(run_id: uuid.UUID) -> None:
-    del run_id
-    phase_b_not_implemented()
+def get_run(run_id: uuid.UUID, db: DbSession) -> RunSnapshotResponse:
+    return run_snapshot(db, get_run_or_404(db, run_id))
 
 
 @router.get(
@@ -203,18 +244,36 @@ def get_plans_contract(run_id: uuid.UUID) -> None:
             "description": "Server-sent EventEnvelope messages; event id equals run_seq",
             "content": {"text/event-stream": {}},
         },
-        **phase_b_responses,
+        400: {"model": ErrorEnvelope},
+        404: {"model": ErrorEnvelope},
     },
-    tags=["phase-b-contracts"],
-    summary="Stream resumable run events (Phase B contract)",
+    tags=["events"],
+    summary="Replay and stream mission events",
 )
-def get_events_contract(
+async def get_events(
     run_id: uuid.UUID,
     request: Request,
-    last_event_id: Annotated[int | None, Header(alias="Last-Event-ID")] = None,
-) -> None:
-    del run_id, request, last_event_id
-    phase_b_not_implemented()
+    last_event_id: Annotated[int | None, Header(alias="Last-Event-ID", ge=0)] = None,
+    after_seq: Annotated[int | None, Query(ge=0)] = None,
+) -> StreamingResponse:
+    # Do not retain a request-scoped database connection for the lifetime of the stream.
+    with SessionLocal() as db:
+        get_run_or_404(db, run_id)
+    if last_event_id is not None and after_seq is not None and last_event_id != after_seq:
+        raise ApiError(
+            400,
+            "EVENT_CURSOR_CONFLICT",
+            "Last-Event-ID and after_seq must match when both are supplied",
+        )
+    cursor = last_event_id if last_event_id is not None else (after_seq or 0)
+    return StreamingResponse(
+        stream_run_events(request, run_id, cursor),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post(
@@ -236,10 +295,12 @@ def decide_approval_contract(
 @router.post(
     "/runs/{run_id}/cancel",
     response_model=RunSnapshotResponse,
-    responses=phase_b_responses,
-    tags=["phase-b-contracts"],
-    summary="Cancel a nonterminal mission (Phase B contract)",
+    responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}},
+    tags=["missions"],
+    summary="Cancel a nonterminal mission",
 )
-def cancel_run_contract(run_id: uuid.UUID, response: Response) -> None:
-    del run_id, response
-    phase_b_not_implemented()
+def cancel_run(run_id: uuid.UUID, db: DbSession) -> RunSnapshotResponse:
+    with db.begin():
+        run, _changed = cancel_mission(db, run_id)
+        snapshot = run_snapshot(db, run)
+    return snapshot
