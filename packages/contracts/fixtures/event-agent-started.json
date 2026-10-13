@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "event_id": "40000000-0000-4000-8000-000000000012",
+  "run_id": "20000000-0000-4000-8000-000000000001",
+  "run_seq": 12,
+  "type": "agent.started",
+  "agent_id": "30000000-0000-4000-8000-000000000001",
+  "occurred_at": "2026-10-13T08:00:00Z",
+  "payload": {
+    "role": "PRODUCT_MANAGER",
+    "activity": "drafting_tasks"
+  }
+}

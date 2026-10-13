@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from daftar_api.main import app
+from daftar_api.schemas import (
+    ApprovalDecisionRequest,
+    EventEnvelope,
+    EventPayload,
+    ProjectCreate,
+    RunCreate,
+    RunResponse,
+)
+from pydantic import BaseModel, ValidationError
+
+FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "contracts" / "fixtures"
+
+
+@pytest.mark.parametrize(
+    ("filename", "model"),
+    [
+        ("project-create.json", ProjectCreate),
+        ("run-create.json", RunCreate),
+        ("approval-request-changes.json", ApprovalDecisionRequest),
+        ("event-agent-started.json", EventEnvelope),
+    ],
+)
+def test_representative_fixture_matches_contract(filename: str, model: type[BaseModel]) -> None:
+    payload = json.loads((FIXTURES / filename).read_text(encoding="utf-8"))
+    model.model_validate(payload)
+
+
+def test_revision_decision_requires_feedback() -> None:
+    with pytest.raises(ValidationError):
+        ApprovalDecisionRequest.model_validate(
+            {"decision": "request_changes", "expected_plan_version": 1}
+        )
+
+
+def test_openapi_contains_working_and_frozen_routes() -> None:
+    schema = app.openapi()
+
+    assert schema["paths"]["/api/v1/projects"]["post"]["responses"]["201"]
+    validation_schema = schema["paths"]["/api/v1/projects/{project_id}"]["get"]["responses"]["422"][
+        "content"
+    ]["application/json"]["schema"]
+    assert validation_schema["$ref"].endswith("/ErrorEnvelope")
+    phase_b_operation = schema["paths"]["/api/v1/projects/{project_id}/runs"]["post"]
+    assert phase_b_operation["responses"]["501"]
+    assert "EventEnvelope" in schema["components"]["schemas"]
+    assert "ApprovalDecisionRequest" in schema["components"]["schemas"]
+    event_content = schema["paths"]["/api/v1/runs/{run_id}/events"]["get"]["responses"]["200"][
+        "content"
+    ]
+    assert set(event_content) == {"text/event-stream"}
+
+
+def test_run_title_is_part_of_persisted_response_contract() -> None:
+    assert "title" in RunResponse.model_fields
+
+
+def test_status_change_payload_declares_both_states() -> None:
+    payload = EventPayload.model_validate(
+        {"previous_status": "IDLE", "status": "ACTIVE", "activity": "outlining"}
+    )
+    assert payload.previous_status == "IDLE"
+    assert payload.status == "ACTIVE"

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: daftar
+          POSTGRES_USER: daftar
+          POSTGRES_PASSWORD: daftar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U daftar -d daftar"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run alembic -c services/api/alembic.ini upgrade head
+      - run: uv run alembic -c services/api/alembic.ini check
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest --cov=daftar_api --cov-report=term-missing
+      - run: uv run python -m daftar_api.export_openapi
+      - run: git diff --exit-code -- packages/contracts/openapi.json
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm contracts:generate
+      - run: pnpm contracts:check
+      - run: git diff --exit-code -- packages/contracts/src/schema.ts

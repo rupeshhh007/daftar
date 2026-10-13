@@ -1,0 +1,5 @@
+{
+  "decision": "request_changes",
+  "expected_plan_version": 1,
+  "feedback": "Add accessibility acceptance criteria"
+}
