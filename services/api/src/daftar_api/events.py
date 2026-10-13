@@ -51,14 +51,33 @@ def append_run_event(
     return event
 
 
-def list_run_events(db: Session, run_id: uuid.UUID, after_seq: int = 0) -> list[RunEvent]:
-    return list(
-        db.scalars(
-            select(RunEvent)
-            .where(RunEvent.run_id == run_id, RunEvent.run_seq > after_seq)
-            .order_by(RunEvent.run_seq)
-        ).all()
+def list_run_events(
+    db: Session,
+    run_id: uuid.UUID,
+    after_seq: int = 0,
+    *,
+    limit: int | None = None,
+) -> list[RunEvent]:
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be positive")
+    statement = (
+        select(RunEvent)
+        .where(RunEvent.run_id == run_id, RunEvent.run_seq > after_seq)
+        .order_by(RunEvent.run_seq)
     )
+    if limit is not None:
+        statement = statement.limit(limit)
+    return list(db.scalars(statement).all())
+
+
+def _load_event_batch(
+    session_factory: SessionFactory,
+    run_id: uuid.UUID,
+    after_seq: int,
+    limit: int,
+) -> list[RunEvent]:
+    with session_factory() as db:
+        return list_run_events(db, run_id, after_seq, limit=limit)
 
 
 def event_envelope(event: RunEvent) -> EventEnvelope:
@@ -87,14 +106,22 @@ async def stream_run_events(
     session_factory: SessionFactory = SessionLocal,
     poll_interval_seconds: float = 0.5,
     heartbeat_seconds: float = 15.0,
+    replay_batch_size: int = 100,
 ) -> AsyncGenerator[str, None]:
     """Replay committed events after the cursor, then poll for new committed events."""
+    if replay_batch_size < 1:
+        raise ValueError("replay_batch_size must be positive")
     cursor = after_seq
     last_message_at = monotonic()
 
     while not await request.is_disconnected():
-        with session_factory() as db:
-            events = list_run_events(db, run_id, cursor)
+        events = await asyncio.to_thread(
+            _load_event_batch,
+            session_factory,
+            run_id,
+            cursor,
+            replay_batch_size,
+        )
 
         if events:
             for event in events:

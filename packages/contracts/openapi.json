@@ -1567,16 +1567,6 @@
             },
             "description": "Server-sent EventEnvelope messages; event id equals run_seq"
           },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
           "404": {
             "content": {
               "application/json": {

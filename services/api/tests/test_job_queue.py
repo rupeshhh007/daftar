@@ -16,7 +16,7 @@ from daftar_api.job_queue import (
     release_job_for_retry,
     renew_job_lease,
 )
-from daftar_api.missions import cancel_mission, create_mission
+from daftar_api.missions import cancel_mission, create_mission, transition_run
 from daftar_api.models import Job, Run, RunEvent
 from daftar_api.schemas import RunCreate
 from sqlalchemy import func, select
@@ -119,6 +119,61 @@ def test_expired_lease_is_reclaimed_and_stale_owner_is_fenced(
         assert completed.lease_token is None
 
 
+def test_expired_planning_lease_is_reclaimed_once_and_stale_owner_is_fenced(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_queued_job(committed_project_id)
+    claimed_at = datetime.now(UTC)
+    with Session(app_engine) as session, session.begin():
+        first = claim_next_job(
+            session,
+            "planning-worker-old",
+            now=claimed_at,
+            lease_duration=timedelta(seconds=1),
+        )
+        assert first is not None and first.lease_token is not None
+        first_token = first.lease_token
+        run = session.get(Run, run_id)
+        assert run is not None
+        transition_run(session, run, RunState.PLANNING)
+
+    reclaim_time = claimed_at + timedelta(seconds=2)
+
+    def reclaim(worker_id: str) -> tuple[str, uuid.UUID] | None:
+        with Session(app_engine) as session, session.begin():
+            claimed = claim_next_job(
+                session,
+                worker_id,
+                now=reclaim_time,
+                lease_duration=timedelta(seconds=10),
+            )
+            if claimed is None:
+                return None
+            assert claimed.lease_token is not None
+            return claimed.lease_owner or "", claimed.lease_token
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        claims = list(executor.map(reclaim, ["planning-worker-new-a", "planning-worker-new-b"]))
+
+    successful = [claim for claim in claims if claim is not None]
+    assert len(successful) == 1
+    new_owner, new_token = successful[0]
+    assert new_owner in {"planning-worker-new-a", "planning-worker-new-b"}
+    assert new_token != first_token
+
+    with Session(app_engine) as session, session.begin(), pytest.raises(LeaseLostError):
+        complete_job(session, job_id, "planning-worker-old", first_token, now=reclaim_time)
+
+    with Session(app_engine) as session:
+        run = session.get(Run, run_id)
+        job = session.get(Job, job_id)
+        assert run is not None and run.state == RunState.PLANNING.value
+        assert job is not None and job.state == JobState.RUNNING.value
+        assert job.attempts == 2
+        assert job.lease_owner == new_owner
+        assert job.lease_token == new_token
+
+
 def test_expired_final_attempt_fails_job_and_run_transactionally(
     committed_project_id: uuid.UUID,
 ) -> None:
@@ -161,6 +216,35 @@ def test_expired_final_attempt_fails_job_and_run_transactionally(
             )
             == 1
         )
+
+
+def test_expired_job_does_not_resurrect_a_terminal_run(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_queued_job(committed_project_id)
+    claimed_at = datetime.now(UTC)
+    with Session(app_engine) as session, session.begin():
+        claimed = claim_next_job(
+            session,
+            "terminal-worker",
+            now=claimed_at,
+            lease_duration=timedelta(seconds=1),
+        )
+        assert claimed is not None and claimed.lease_token is not None
+        run = session.get(Run, run_id)
+        assert run is not None
+        transition_run(session, run, RunState.FAILED, EventType.RUN_FAILED)
+
+    after_expiry = claimed_at + timedelta(seconds=2)
+    with Session(app_engine) as session, session.begin():
+        assert claim_next_job(session, "replacement-worker", now=after_expiry) is None
+
+    with Session(app_engine) as session:
+        run = session.get(Run, run_id)
+        job = session.get(Job, job_id)
+        assert run is not None and run.state == RunState.FAILED.value
+        assert job is not None and job.state == JobState.RUNNING.value
+        assert job.lease_owner == "terminal-worker"
 
 
 def test_cancellation_invalidates_an_active_worker_lease(
@@ -228,6 +312,53 @@ def test_worker_can_release_for_bounded_delayed_retry(
             "invalid delay",
             retry_delay=timedelta(seconds=-1),
         )
+
+
+def test_graceful_planning_retry_returns_run_to_queue_transactionally(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_queued_job(committed_project_id)
+    claimed_at = datetime.now(UTC)
+    with Session(app_engine) as session, session.begin():
+        claimed = claim_next_job(session, "graceful-retry-worker", now=claimed_at)
+        assert claimed is not None and claimed.lease_token is not None
+        lease_token = claimed.lease_token
+        run = session.get(Run, run_id)
+        assert run is not None
+        transition_run(session, run, RunState.PLANNING)
+
+    retry_at = claimed_at + timedelta(seconds=5)
+    with Session(app_engine) as session, session.begin():
+        released = release_job_for_retry(
+            session,
+            job_id,
+            "graceful-retry-worker",
+            lease_token,
+            "provider temporarily unavailable",
+            retry_delay=timedelta(seconds=5),
+            now=claimed_at,
+        )
+        assert released.state == JobState.QUEUED.value
+        run = session.get(Run, run_id)
+        assert run is not None and run.state == RunState.QUEUED.value
+
+    with Session(app_engine) as session, session.begin():
+        reclaimed = claim_next_job(session, "graceful-replacement", now=retry_at)
+        assert reclaimed is not None and reclaimed.id == job_id
+        assert reclaimed.attempts == 2
+
+    with Session(app_engine) as session:
+        events = list(
+            session.scalars(
+                select(RunEvent).where(RunEvent.run_id == run_id).order_by(RunEvent.run_seq)
+            ).all()
+        )
+        assert [(event.run_seq, event.event_type) for event in events] == [
+            (1, EventType.RUN_CREATED.value),
+            (2, EventType.RUN_QUEUED.value),
+            (3, EventType.RUN_STATE_CHANGED.value),
+            (4, EventType.RUN_QUEUED.value),
+        ]
 
 
 def test_completion_and_cancellation_are_linearizable(

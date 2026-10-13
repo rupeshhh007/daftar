@@ -25,10 +25,16 @@ fencing generation: every renewal, retry release, or completion must lock the jo
 worker, token, state, and unexpired lease in the same transaction as its database effects. A stale
 worker receives `409 JOB_LEASE_LOST` and must discard its result.
 
-Expired jobs are reclaimable while attempts remain. An expired final attempt atomically fails the job
-and its nonterminal run and appends `run.failed`. Graceful workers may release a job with a bounded
-delay; a crashed worker relies on lease expiry. Queue operations that also change run state lock the
-job before the run, matching cancellation's lock order.
+Fresh queued jobs are claimable only while their run is `QUEUED`. Expired running jobs are
+reclaimable while attempts remain when their run is `QUEUED` or `PLANNING`, which permits recovery
+after a worker has truthfully started planning. Terminal run states are never eligible and cannot be
+resurrected. An expired final attempt atomically fails the job and its nonterminal run and appends
+`run.failed`. Graceful workers may release a job with a bounded delay; a crashed worker relies on
+lease expiry. Queue operations that also change run state lock the job before the run, matching
+cancellation's lock order. Reclaiming replaces the lease token but does not append another planning
+transition event; the run remains `PLANNING` and the journal remains an account of domain state. A
+graceful retry released from `PLANNING` atomically returns the run to `QUEUED` and appends
+`run.queued`, so the delayed queued job becomes eligible without claiming that work is active.
 
 This fence protects PostgreSQL effects only. A future worker must make external provider/tool calls
 idempotent where possible and must revalidate its lease before committing their results. A lease

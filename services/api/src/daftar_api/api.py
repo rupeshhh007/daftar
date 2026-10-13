@@ -244,7 +244,6 @@ def get_plans_contract(run_id: uuid.UUID) -> None:
             "description": "Server-sent EventEnvelope messages; event id equals run_seq",
             "content": {"text/event-stream": {}},
         },
-        400: {"model": ErrorEnvelope},
         404: {"model": ErrorEnvelope},
     },
     tags=["events"],
@@ -259,12 +258,8 @@ async def get_events(
     # Do not retain a request-scoped database connection for the lifetime of the stream.
     with SessionLocal() as db:
         get_run_or_404(db, run_id)
-    if last_event_id is not None and after_seq is not None and last_event_id != after_seq:
-        raise ApiError(
-            400,
-            "EVENT_CURSOR_CONFLICT",
-            "Last-Event-ID and after_seq must match when both are supplied",
-        )
+    # Native EventSource reconnects to the original URL while advancing this header.
+    # The reconnect header is therefore authoritative over a stale query cursor.
     cursor = last_event_id if last_event_id is not None else (after_seq or 0)
     return StreamingResponse(
         stream_run_events(request, run_id, cursor),

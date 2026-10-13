@@ -3,13 +3,13 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from daftar_api.domain import EventType, JobState, RunState
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
-from daftar_api.missions import NONTERMINAL_RUN_STATES, get_run_or_404
+from daftar_api.missions import NONTERMINAL_RUN_STATES, get_run_or_404, transition_run
 from daftar_api.models import Job, Run
 from daftar_api.schemas import EventPayload
 
@@ -84,10 +84,19 @@ def claim_next_job(
         select(Job)
         .join(Run, Run.id == Job.run_id)
         .where(
-            Run.state == RunState.QUEUED.value,
             Job.attempts < Job.max_attempts,
-            ((Job.state == JobState.QUEUED.value) & (Job.available_at <= claim_time))
-            | ((Job.state == JobState.RUNNING.value) & (Job.lease_until <= claim_time)),
+            or_(
+                and_(
+                    Run.state == RunState.QUEUED.value,
+                    Job.state == JobState.QUEUED.value,
+                    Job.available_at <= claim_time,
+                ),
+                and_(
+                    Run.state.in_([RunState.QUEUED.value, RunState.PLANNING.value]),
+                    Job.state == JobState.RUNNING.value,
+                    Job.lease_until <= claim_time,
+                ),
+            ),
         )
         .order_by(Job.available_at, Job.created_at, Job.id)
         .with_for_update(of=Job, skip_locked=True)
@@ -198,5 +207,14 @@ def release_job_for_retry(
     else:
         job.state = JobState.QUEUED.value
         job.available_at = release_time + retry_delay
+        run = get_run_or_404(db, job.run_id, for_update=True)
+        if RunState(run.state) == RunState.PLANNING:
+            transition_run(
+                db,
+                run,
+                RunState.QUEUED,
+                EventType.RUN_QUEUED,
+                message="Planning job scheduled for retry",
+            )
     db.flush()
     return job

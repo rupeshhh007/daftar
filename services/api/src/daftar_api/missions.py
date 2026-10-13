@@ -30,6 +30,7 @@ ALLOWED_RUN_TRANSITIONS: dict[RunState, set[RunState]] = {
     RunState.CREATED: {RunState.QUEUED, RunState.CANCELLED},
     RunState.QUEUED: {RunState.PLANNING, RunState.CANCELLED, RunState.FAILED},
     RunState.PLANNING: {
+        RunState.QUEUED,
         RunState.AWAITING_APPROVAL,
         RunState.CANCELLED,
         RunState.FAILED,

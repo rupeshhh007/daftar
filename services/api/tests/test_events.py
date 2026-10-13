@@ -3,9 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
 from typing import cast
 
+import pytest
+from daftar_api import api as api_module
 from daftar_api.db import engine as app_engine
 from daftar_api.domain import EventType
 from daftar_api.events import append_run_event, list_run_events, stream_run_events
@@ -99,6 +102,9 @@ def test_ordered_replay_starts_strictly_after_cursor(
     with Session(app_engine) as session:
         assert [event.run_seq for event in list_run_events(session, run_id, after_seq=1)] == [2, 3]
         assert [event.run_seq for event in list_run_events(session, run_id, after_seq=2)] == [3]
+        assert [
+            event.run_seq for event in list_run_events(session, run_id, after_seq=0, limit=2)
+        ] == [1, 2]
 
 
 def test_sse_reconnection_replays_persisted_events_after_last_id(
@@ -149,17 +155,33 @@ def test_sse_emits_heartbeat_when_caught_up(committed_project_id: uuid.UUID) -> 
     assert asyncio.run(heartbeat()) == ": heartbeat\n\n"
 
 
-def test_sse_rejects_conflicting_header_and_query_cursors(
-    client: TestClient, committed_project_id: uuid.UUID
+def test_sse_reconnect_header_overrides_stale_query_cursor(
+    client: TestClient,
+    committed_project_id: uuid.UUID,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     run_id = create_run(committed_project_id)
+    cursors: list[int] = []
+
+    async def finite_stream(
+        request: Request,
+        streamed_run_id: uuid.UUID,
+        after_seq: int,
+    ) -> AsyncGenerator[str, None]:
+        del request
+        assert streamed_run_id == run_id
+        cursors.append(after_seq)
+        yield ": test-complete\n\n"
+
+    monkeypatch.setattr(api_module, "stream_run_events", finite_stream)
     response = client.get(
         f"/api/v1/runs/{run_id}/events?after_seq=1",
         headers={"Last-Event-ID": "2"},
     )
 
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "EVENT_CURSOR_CONFLICT"
+    assert response.status_code == 200
+    assert response.text == ": test-complete\n\n"
+    assert cursors == [2]
 
 
 def test_sse_unknown_run_returns_standard_not_found(client: TestClient) -> None:
@@ -167,3 +189,21 @@ def test_sse_unknown_run_returns_standard_not_found(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "RUN_NOT_FOUND"
+
+
+@pytest.mark.parametrize(
+    ("path_suffix", "headers"),
+    [
+        ("?after_seq=-1", {}),
+        ("", {"Last-Event-ID": "-1"}),
+    ],
+)
+def test_sse_rejects_negative_cursors(
+    client: TestClient,
+    path_suffix: str,
+    headers: dict[str, str],
+) -> None:
+    response = client.get(f"/api/v1/runs/{uuid.uuid4()}/events{path_suffix}", headers=headers)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

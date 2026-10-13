@@ -51,10 +51,18 @@ data: {"schema_version":"1",...,"run_seq":2,"type":"run.queued"}
 
 The SSE `id` is the decimal `run_seq`; the JSON `event_id` remains the event UUID. Reconnecting
 EventSource clients automatically send `Last-Event-ID`. New browser EventSource connections, which
-cannot set arbitrary headers, use the documented `after_seq` query parameter. If both cursors are
-provided they must match or the server returns `400 EVENT_CURSOR_CONFLICT`. A missing run returns
-`404 RUN_NOT_FOUND` before streaming begins.
+cannot set arbitrary headers, use the documented `after_seq` query parameter. When both are present,
+`Last-Event-ID` is authoritative: native EventSource reconnects to the original URL (whose
+`after_seq` is now stale) while advancing the header to the most recently received event. Both
+cursors retain nonnegative-integer validation. A missing run returns `404 RUN_NOT_FOUND` before
+streaming begins.
 
-The server replays all events after the cursor before polling for new committed events. It sends an
-SSE comment (`: heartbeat`) after 15 seconds without an event; comments do not advance the cursor.
-Polling uses short-lived database sessions, and disconnecting the HTTP request closes the generator.
+The server replays all events after the cursor in bounded batches of 100 before polling for new
+committed events. It sends an SSE comment (`: heartbeat`) after 15 seconds without an event; comments
+do not advance the cursor. Synchronous SQLAlchemy polling runs in a worker thread so it does not
+block the async event loop, uses short-lived database sessions, and stops when the HTTP request
+disconnects.
+
+Milestone 1B.1 still performs one PostgreSQL query per connected stream every 0.5 seconds while
+caught up. This is an explicit local-scale limitation; a later hosted deployment should replace
+per-connection polling with shared notification/fan-out infrastructure after measuring demand.
