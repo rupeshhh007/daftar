@@ -236,12 +236,16 @@ class Job(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint(f"job_kind IN ({enum_values(JobKind)})", name="job_kind_valid"),
         CheckConstraint(f"state IN ({enum_values(JobState)})", name="state_valid"),
-        CheckConstraint("attempts >= 0", name="attempts_nonnegative"),
+        CheckConstraint("attempts >= 0 AND attempts <= max_attempts", name="attempts_within_limit"),
+        CheckConstraint("max_attempts >= 1", name="max_attempts_positive"),
         CheckConstraint(
-            "(state = 'RUNNING' AND lease_until IS NOT NULL) OR state <> 'RUNNING'",
-            name="running_has_lease",
+            "(state = 'RUNNING' AND lease_until IS NOT NULL AND lease_owner IS NOT NULL "
+            "AND lease_token IS NOT NULL) OR (state <> 'RUNNING' AND lease_until IS NULL "
+            "AND lease_owner IS NULL AND lease_token IS NULL)",
+            name="lease_consistent",
         ),
         Index("ix_jobs_claim", "state", "available_at"),
+        Index("ix_jobs_expired_lease", "state", "lease_until"),
         Index(
             "uq_jobs_active_run_kind",
             "run_id",
@@ -261,6 +265,9 @@ class Job(TimestampMixin, Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_owner: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     run: Mapped[Run] = relationship(back_populates="jobs")

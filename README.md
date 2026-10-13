@@ -1,9 +1,9 @@
 # Daftar (दफ़्तर)
 
-Daftar is a local-first AI engineering office. This branch contains Milestone 1A: the PostgreSQL
-schema, FastAPI foundation, and frozen v1 contracts. It does **not** run agents, call Gemini, stream
-events, modify repositories, or provide the frontend. Contract-only Phase B routes return a
-structured `501 PHASE_B_NOT_IMPLEMENTED` response.
+Daftar is a local-first AI engineering office. The backend persists projects and missions, queues
+future planning work in PostgreSQL, and exposes a replayable mission event stream. It does **not**
+run agents or call Gemini yet, so newly created missions truthfully remain `QUEUED`. Plan generation
+and approval routes return a structured `501 PHASE_B_NOT_IMPLEMENTED` response.
 
 ## Prerequisites
 
@@ -62,8 +62,9 @@ uv run mypy
 uv run pytest --cov=daftar_api --cov-report=term-missing
 ```
 
-Tests override FastAPI's database dependency and wrap each test in a rolled-back transaction, so
-test projects and agents do not persist. Migration tests inspect the real PostgreSQL schema.
+Tests use real PostgreSQL. HTTP tests use request-scoped sessions nested inside a rolled-back outer
+transaction; concurrency tests create uniquely identified committed rows and remove them afterward.
+The suite exercises PostgreSQL row locking, `SKIP LOCKED`, leases, and event sequencing directly.
 
 ## OpenAPI and TypeScript contracts
 
@@ -79,19 +80,30 @@ pnpm contracts:check
 
 Committed artifacts live in `packages/contracts/openapi.json` and
 `packages/contracts/src/schema.ts`. Representative payloads are in
-`packages/contracts/fixtures/`. Phase B endpoints are included to freeze their request and response
-shapes, but currently return `501` by design.
+`packages/contracts/fixtures/`. Mission creation, discovery, snapshots, cancellation, and events are
+working contracts. Plan history and approval decisions remain frozen `501` contracts.
 
-## Working Phase A endpoints
+## Working endpoints
 
 - `GET /api/v1/health`
 - `GET /api/v1/projects`
 - `POST /api/v1/projects`
 - `GET /api/v1/projects/{project_id}`
 - `GET /api/v1/projects/{project_id}/agents`
+- `GET /api/v1/projects/{project_id}/runs`
+- `POST /api/v1/projects/{project_id}/runs` (`Idempotency-Key` required)
+- `GET /api/v1/runs/{run_id}`
+- `GET /api/v1/runs/{run_id}/events` (SSE; `Last-Event-ID` or `after_seq`)
+- `POST /api/v1/runs/{run_id}/cancel`
 
 Creating a project creates its truthful initial roster: Manager and Product Manager are idle and
 enabled; Engineer and Reviewer are disabled and reported as `NOT_ACTIVATED`.
+
+Creating a mission atomically persists `run.created` and `run.queued` events plus one durable
+planning job. No worker executable consumes that job in this milestone. Queue operations are exposed
+as an internal Python service for the future worker and are covered by integration tests. See
+[`docs/events.md`](docs/events.md) for cursor semantics and [`docs/architecture.md`](docs/architecture.md)
+for transaction and lease invariants.
 
 ## Repository layout
 
