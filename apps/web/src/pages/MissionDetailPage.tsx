@@ -1,7 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Building2, AlertCircle, FileCode, Clock, Bot } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  AlertCircle,
+  FileCode,
+  Clock,
+  Sparkles,
+  RefreshCw,
+  FolderGit2,
+} from "lucide-react";
 import { api, ApiClientError } from "../api/client";
+import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { ApprovalPanel } from "../components/ApprovalPanel";
 import { LiveActivityTimeline } from "../components/LiveActivityTimeline";
 import { PlannedTaskList } from "../components/PlannedTaskList";
@@ -13,14 +23,15 @@ import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 
 export const MissionDetailPage: React.FC = () => {
   const { projectId, runId } = useParams<{ projectId: string; runId: string }>();
-  const { currentProject, previewMode, enablePreviewMode } = useProjects();
+  const { currentProject, previewMode, enablePreviewMode, isBackendAvailable } = useProjects();
   const { runSnapshot, setSnapshot, setActiveRunId } = useOffice();
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"plan" | "tasks" | "activity" | "files" | "approvals">("plan");
+  const [errorType, setErrorType] = useState<"501" | "offline" | "not_found" | "generic" | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"plan" | "tasks" | "activity">("plan");
 
-  useEffect(() => {
+  const fetchMission = React.useCallback(() => {
     if (previewMode) {
       setSnapshot(FIXTURE_RUN_SNAPSHOT);
       return;
@@ -28,7 +39,8 @@ export const MissionDetailPage: React.FC = () => {
 
     if (runId) {
       setLoading(true);
-      setError(null);
+      setErrorType(null);
+      setErrorMessage(null);
       setActiveRunId(runId);
 
       api
@@ -38,16 +50,27 @@ export const MissionDetailPage: React.FC = () => {
         })
         .catch((err) => {
           if (err instanceof ApiClientError && err.isPhaseBNotImplemented) {
-            setError(
-              "Backend mission retrieval endpoint (GET /runs/:id) is scheduled for Phase B. The worker has not yet queued this mission."
+            setErrorType("501");
+            setErrorMessage(
+              "Backend mission retrieval endpoint (GET /runs/:id) returns 501 Not Implemented. Background agent execution is scheduled for Milestone 2."
+            );
+          } else if (!isBackendAvailable || err.message?.includes("fetch")) {
+            setErrorType("offline");
+            setErrorMessage(
+              "Local backend is offline or unreachable on http://localhost:8000. Start the backend server or explore with sample fixtures."
             );
           } else {
-            setError((err as Error).message);
+            setErrorType("generic");
+            setErrorMessage((err as Error).message);
           }
         })
         .finally(() => setLoading(false));
     }
-  }, [runId, previewMode, setSnapshot, setActiveRunId]);
+  }, [runId, previewMode, isBackendAvailable, setSnapshot, setActiveRunId]);
+
+  useEffect(() => {
+    fetchMission();
+  }, [fetchMission]);
 
   const activeSnapshot = previewMode ? FIXTURE_RUN_SNAPSHOT : runSnapshot;
   const currentPlan = activeSnapshot?.current_plan;
@@ -59,28 +82,29 @@ export const MissionDetailPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-workspace-border">
         <div className="flex items-center gap-3">
           <Link
-            to={`/app/projects/${projectId || currentProject?.id}`}
+            to={`/app/projects/${projectId || currentProject?.id || "default"}`}
             className="p-2 border border-workspace-border bg-workspace-surface hover:bg-workspace-card text-workspace-text transition-colors"
+            title="Return to Dashboard"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
             <div className="flex items-center gap-2.5">
               <span className="text-xs font-mono text-workspace-muted">
-                Missions / #{runId ? runId.slice(0, 6) : "1001"}
+                Mission / #{runId ? runId.slice(0, 8) : "M-1042"}
               </span>
               {activeSnapshot && (
                 <StatusBadge status={activeSnapshot.run.state} type="run" size="sm" />
               )}
             </div>
             <h1 className="font-display text-2xl font-black text-workspace-text tracking-tight mt-0.5">
-              {activeSnapshot?.run.title || "Build user authentication system"}
+              {activeSnapshot?.run.title || "Improve authentication flow & token rotation"}
             </h1>
           </div>
         </div>
 
         <Link
-          to={`/app/projects/${projectId || currentProject?.id}/office`}
+          to={`/app/projects/${projectId || currentProject?.id || "default"}/office`}
           className="px-3.5 py-1.5 rounded bg-workspace-surface hover:bg-workspace-card text-workspace-text text-xs font-semibold border border-workspace-border flex items-center gap-2 transition-colors"
         >
           <Building2 className="w-3.5 h-3.5 text-brand-accent" />
@@ -99,7 +123,7 @@ export const MissionDetailPage: React.FC = () => {
               : "text-workspace-muted hover:text-workspace-text"
           }`}
         >
-          Execution Plan
+          Architectural Plan
         </button>
         <button
           type="button"
@@ -110,7 +134,7 @@ export const MissionDetailPage: React.FC = () => {
               : "text-workspace-muted hover:text-workspace-text"
           }`}
         >
-          Tasks
+          Task Decomposition
         </button>
         <button
           type="button"
@@ -121,7 +145,7 @@ export const MissionDetailPage: React.FC = () => {
               : "text-workspace-muted hover:text-workspace-text"
           }`}
         >
-          Activity Stream
+          Audit Activity Stream
         </button>
       </div>
 
@@ -131,22 +155,52 @@ export const MissionDetailPage: React.FC = () => {
         </div>
       )}
 
-      {error && !previewMode && (
-        <div className="p-4 border border-amber-800/60 bg-amber-950/20 text-xs text-amber-200 space-y-3">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold text-amber-300">Phase B Contract Status</p>
-              <p className="text-[11px] text-amber-200/90 mt-0.5 leading-relaxed">{error}</p>
+      {/* Truthful Backend Notice / Error State Banner */}
+      {errorType && !previewMode && (
+        <div className="p-5 border border-amber-800/60 bg-amber-950/20 text-xs text-amber-200 space-y-3">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold text-amber-300">
+                {errorType === "501"
+                  ? "Milestone 1 Contract Boundary (501 Not Implemented)"
+                  : errorType === "offline"
+                  ? "Backend Server Offline (:8000)"
+                  : "Mission State Notice"}
+              </p>
+              <p className="text-[11px] text-amber-200/90 leading-relaxed max-w-2xl">
+                {errorMessage}
+              </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={enablePreviewMode}
-            className="btn-neo bg-amber-400 text-black text-xs px-3 py-1 font-mono uppercase"
-          >
-            Preview Contract Fixture Details
-          </button>
+
+          <div className="flex items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={enablePreviewMode}
+              className="btn-neo bg-amber-400 text-black text-xs px-3.5 py-1.5 font-mono uppercase font-bold flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Explore With Sample Fixture</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={fetchMission}
+              className="px-3 py-1.5 border border-amber-800 text-amber-200 hover:text-white rounded text-xs font-mono flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry Connection</span>
+            </button>
+
+            <Link
+              to={`/app/projects/${projectId || currentProject?.id || "default"}`}
+              className="px-3 py-1.5 border border-amber-800 text-amber-200 hover:text-white rounded text-xs font-mono flex items-center gap-1.5"
+            >
+              <FolderGit2 className="w-3.5 h-3.5" />
+              <span>Return to Dashboard</span>
+            </Link>
+          </div>
         </div>
       )}
 
@@ -168,54 +222,67 @@ export const MissionDetailPage: React.FC = () => {
                 <PlannedTaskList tasks={currentPlan.tasks} />
               </>
             ) : (
-              <div className="p-8 border border-dashed border-workspace-border text-center text-xs text-workspace-muted">
+              <div className="p-8 border border-dashed border-workspace-border text-center text-xs text-workspace-muted font-mono">
                 No execution plan proposed yet. The Manager and PM are reviewing the requirements.
               </div>
             )}
           </div>
 
           <div className="lg:col-span-5 space-y-6">
-            {/* Current Task Details Card */}
+            {/* Current Task Details Card with Pixel Avatar */}
             <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
-                Current Task
-              </span>
+              <div className="flex items-center justify-between pb-2 border-b border-workspace-border">
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
+                  Assigned Task In Progress
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
+                  Step 2 of 4
+                </span>
+              </div>
+
               <h3 className="font-display font-bold text-base text-workspace-text">
-                Implement authentication endpoints
+                Implement OAuth 2.0 PKCE token rotation
               </h3>
 
               <div className="space-y-2 text-xs font-mono">
-                <div className="flex items-center justify-between p-2 rounded bg-workspace-bg border border-workspace-border">
+                <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
                   <span className="flex items-center gap-2 text-workspace-text">
                     <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                    <span>auth.py</span>
+                    <span>services/api/auth/oauth.py</span>
                   </span>
                   <span className="text-emerald-400">+142 -12</span>
                 </div>
 
-                <div className="flex items-center justify-between p-2 rounded bg-workspace-bg border border-workspace-border">
+                <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
                   <span className="flex items-center gap-2 text-workspace-text">
                     <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                    <span>models.py</span>
+                    <span>services/api/models/token.py</span>
                   </span>
                   <span className="text-emerald-400">+45 -3</span>
                 </div>
 
-                <div className="flex items-center justify-between p-2 rounded bg-workspace-bg border border-workspace-border">
+                <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
                   <span className="flex items-center gap-2 text-workspace-text">
                     <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                    <span>routes.py</span>
+                    <span>apps/web/src/api/authClient.ts</span>
                   </span>
                   <span className="text-emerald-400">+87 -6</span>
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-mono text-workspace-muted">
-                  <Bot className="w-4 h-4 text-brand-accent" />
-                  <span>Engineer (Milestone 2)</span>
+              <div className="pt-2 flex items-center justify-between border-t border-workspace-border/60">
+                <div className="flex items-center gap-2.5 text-xs font-mono text-workspace-text">
+                  <div className="w-7 h-9 bg-workspace-bg border border-workspace-border flex items-center justify-center p-0.5">
+                    <AgentPixelAvatar role="ENGINEER" size={20} />
+                  </div>
+                  <div>
+                    <div className="font-bold">Dev Patel</div>
+                    <div className="text-[10px] text-workspace-muted">Engineer Station</div>
+                  </div>
                 </div>
-                <span className="text-[11px] font-mono text-workspace-muted">In review</span>
+                <span className="text-[11px] font-mono text-brand-accent font-bold">
+                  Diff Verification
+                </span>
               </div>
             </div>
 
@@ -223,9 +290,9 @@ export const MissionDetailPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        !error && (
+        !errorType && (
           <div className="p-8 border border-workspace-border bg-workspace-surface text-center space-y-3">
-            <Clock className="w-8 h-8 text-workspace-muted mx-auto" />
+            <Clock className="w-8 h-8 text-workspace-muted/40 mx-auto" />
             <p className="text-xs font-bold text-workspace-text">No active mission snapshot loaded</p>
             <p className="text-xs text-workspace-muted max-w-sm mx-auto">
               Return to the dashboard to submit an engineering mission or select a project.

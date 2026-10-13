@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { OfficeProvider } from "./context/OfficeContext";
 import { ProjectProvider } from "./context/ProjectContext";
@@ -10,9 +10,6 @@ import { ProjectDashboardPage } from "./pages/ProjectDashboardPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 
 const AppRoutes: React.FC = () => {
-  const location = useLocation();
-  const isPopup = location.search.includes("window=true") || location.search.includes("popup=true");
-
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
@@ -42,15 +39,7 @@ const AppRoutes: React.FC = () => {
       />
       <Route
         path="/app/projects/:projectId/office"
-        element={
-          isPopup ? (
-            <DedicatedOfficePage />
-          ) : (
-            <AppShell>
-              <DedicatedOfficePage />
-            </AppShell>
-          )
-        }
+        element={<DedicatedOfficePage />}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

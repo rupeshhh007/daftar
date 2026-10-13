@@ -17,25 +17,25 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
 
-  const [hasWebGL, setHasWebGL] = useState<boolean>(true);
-  const [initFailed, setInitFailed] = useState<boolean>(false);
-  const [viewMode, setViewMode] = useState<"canvas" | "accessible">("canvas");
-
-  // Check WebGL availability safely
-  useEffect(() => {
+  const [hasWebGL] = useState<boolean>(() => {
+    if (typeof document === "undefined") return false;
     try {
       const c = document.createElement("canvas");
       const gl =
         c.getContext("webgl2") ||
         c.getContext("webgl") ||
         c.getContext("experimental-webgl");
-      if (!gl) {
-        setHasWebGL(false);
-      }
+      const ctx2d = c.getContext("2d");
+      return !!(gl && ctx2d);
     } catch {
-      setHasWebGL(false);
+      return false;
     }
-  }, []);
+  });
+  const [initFailed, setInitFailed] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<"canvas" | "accessible">("canvas");
+
+  const latestPropsRef = useRef({ agents, selectedAgentId, isApprovalPending });
+  latestPropsRef.current = { agents, selectedAgentId, isApprovalPending };
 
   // Initialize Scene
   useEffect(() => {
@@ -63,6 +63,7 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
       .init()
       .then(() => {
         if (scene) {
+          const { agents, selectedAgentId, isApprovalPending } = latestPropsRef.current;
           scene.updateAgents(agents, selectedAgentId, isApprovalPending);
         }
       })
@@ -71,22 +72,26 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
         setInitFailed(true);
       });
 
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.contentBoxSize) {
-          const w = entry.contentRect.width;
-          const h = entry.contentRect.height;
-          if (w > 0 && h > 0 && sceneRef.current) {
-            sceneRef.current.resize(w, h);
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentBoxSize) {
+            const w = entry.contentRect.width;
+            const h = entry.contentRect.height;
+            if (w > 0 && h > 0 && sceneRef.current) {
+              sceneRef.current.resize(w, h);
+            }
           }
         }
-      }
-    });
-
-    resizeObserver.observe(container);
+      });
+      resizeObserver.observe(container);
+    }
 
     return () => {
-      resizeObserver.disconnect();
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
       if (sceneRef.current) {
         sceneRef.current.destroy();
         sceneRef.current = null;

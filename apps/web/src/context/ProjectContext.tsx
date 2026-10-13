@@ -31,11 +31,20 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isBackendAvailable, setIsBackendAvailable] = useState<boolean>(false);
-  const [previewMode, setPreviewMode] = useState<boolean>(false);
+  const isPreviewParam = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "true";
+  const [previewMode, setPreviewMode] = useState<boolean>(isPreviewParam);
 
   const loadProjects = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+
+    if (previewMode || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "true")) {
+      setProjects([FIXTURE_PROJECT]);
+      setCurrentProject(FIXTURE_PROJECT);
+      setAgents(FIXTURE_AGENTS);
+      setIsLoading(false);
+      return;
+    }
 
     try {
       // Check backend health
@@ -62,7 +71,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } finally {
       setIsLoading(false);
     }
-  }, [currentProject]);
+  }, [currentProject, previewMode]);
 
   useEffect(() => {
     loadProjects();

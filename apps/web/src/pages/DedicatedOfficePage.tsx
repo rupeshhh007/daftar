@@ -19,7 +19,7 @@ export const DedicatedOfficePage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const isPopup = searchParams.get("window") === "true" || searchParams.get("popup") === "true";
 
-  const { currentProject, isBackendAvailable } = useProjects();
+  const { currentProject, isBackendAvailable, previewMode, enablePreviewMode, disablePreviewMode } = useProjects();
   const {
     agentsState,
     selectedAgentId,
@@ -31,6 +31,16 @@ export const DedicatedOfficePage: React.FC = () => {
 
   const [showLegend, setShowLegend] = useState(false);
   const [showTimeline, setShowTimeline] = useState(false);
+
+  React.useEffect(() => {
+    if (searchParams.get("preview") === "true" && !previewMode) {
+      enablePreviewMode();
+    }
+  }, [searchParams, previewMode, enablePreviewMode]);
+
+  const onlineAgentCount = Object.values(agentsState).filter(
+    (a) => a.status !== "NOT_ACTIVATED"
+  ).length;
 
   const openOfficeInNewWindow = () => {
     const id = projectId || currentProject?.id || "default";
@@ -47,6 +57,20 @@ export const DedicatedOfficePage: React.FC = () => {
 
   return (
     <div className="relative w-full h-screen min-h-screen flex flex-col bg-workspace-bg overflow-hidden font-sans select-none">
+      {/* Sample Preview Mode Banner */}
+      {previewMode && (
+        <div className="bg-amber-400 text-brand-ink text-xs font-mono font-bold py-1.5 px-4 text-center border-b-2 border-brand-ink flex items-center justify-center gap-3 shrink-0 z-40">
+          <span>SAMPLE PREVIEW — NOT LIVE EXECUTION (DETERMINISTIC AGENT ROSTER)</span>
+          <button
+            type="button"
+            onClick={disablePreviewMode}
+            className="underline hover:text-black font-semibold text-[11px]"
+          >
+            [Exit Preview / Return to Live State]
+          </button>
+        </div>
+      )}
+
       {/* Top HUD Control Bar */}
       <header className="h-14 border-b border-workspace-border bg-workspace-surface/95 backdrop-blur-md px-5 flex items-center justify-between z-30 shrink-0">
         <div className="flex items-center gap-4">
@@ -76,7 +100,22 @@ export const DedicatedOfficePage: React.FC = () => {
           <EventConnectionStatus status={connectionStatus} />
 
           <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded bg-workspace-bg border border-workspace-border text-xs font-mono text-workspace-muted">
-            <span>4 agents online</span>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                previewMode
+                  ? "bg-amber-400"
+                  : onlineAgentCount > 0
+                  ? "bg-emerald-400"
+                  : "bg-zinc-600"
+              }`}
+            />
+            <span>
+              {previewMode
+                ? "4 sample agents"
+                : onlineAgentCount > 0
+                ? `${onlineAgentCount} agents online`
+                : "0 agents connected"}
+            </span>
           </div>
 
           <button
@@ -119,7 +158,26 @@ export const DedicatedOfficePage: React.FC = () => {
       </header>
 
       {/* Main PixiJS 2D Canvas Surface */}
-      <div className="relative flex-1 w-full h-full overflow-hidden bg-[#090a0f]">
+      <div className="relative flex-1 w-full h-full overflow-hidden bg-[#090d16]">
+        {/* Offline notice when backend is disconnected and not in preview mode */}
+        {!previewMode && (!isBackendAvailable || Object.keys(agentsState).length === 0) && (
+          <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 bg-workspace-surface/95 border-2 border-brand-ink p-4 rounded shadow-neo max-w-sm text-center backdrop-blur-md">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-bold mb-1">
+              OFFLINE — NO CONNECTED AGENTS
+            </div>
+            <p className="text-xs text-workspace-muted mb-3 font-sans">
+              Local backend is offline on :8000. The office is quiet and truthfully renders zero active agents.
+            </p>
+            <button
+              type="button"
+              onClick={enablePreviewMode}
+              className="btn-neo bg-brand-accent text-brand-ink text-xs px-3 py-1.5 font-bold uppercase tracking-wider mx-auto block"
+            >
+              Open Sample Preview (4 Agents)
+            </button>
+          </div>
+        )}
+
         <OfficeCanvas
           agents={agentsState}
           selectedAgentId={selectedAgentId}
@@ -155,13 +213,33 @@ export const DedicatedOfficePage: React.FC = () => {
       <footer className="h-10 border-t border-workspace-border bg-workspace-surface/90 px-4 flex items-center justify-between text-xs font-mono text-workspace-muted z-20 shrink-0">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>4 agents online</span>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                previewMode
+                  ? "bg-amber-400"
+                  : onlineAgentCount > 0
+                  ? "bg-emerald-400"
+                  : "bg-zinc-600"
+              }`}
+            />
+            <span>
+              {previewMode
+                ? "4 sample preview agents"
+                : onlineAgentCount > 0
+                ? `${onlineAgentCount} agents online`
+                : "0 agents connected"}
+            </span>
           </div>
 
           <div className="hidden sm:flex items-center gap-1.5">
             <span className="text-workspace-faint">•</span>
-            <span>{isBackendAvailable ? "Connected to local backend" : "Sample Preview Mode"}</span>
+            <span>
+              {previewMode
+                ? "SAMPLE PREVIEW — NOT LIVE EXECUTION"
+                : isBackendAvailable
+                ? "Connected to local backend"
+                : "Offline mode"}
+            </span>
           </div>
         </div>
 

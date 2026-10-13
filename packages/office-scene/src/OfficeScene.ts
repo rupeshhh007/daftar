@@ -50,6 +50,7 @@ export class OfficeScene {
   > = new Map();
 
   private selectedAgentId: string | null = null;
+  private latestAgents: AgentVisualStateMap | null = null;
 
   // Animation tickers
   private animTick: number = 0;
@@ -107,13 +108,12 @@ export class OfficeScene {
   }
 
   private centerCamera(): void {
-    const officeWidth = 920;
-    const officeHeight = 640;
-    this.cameraScale = Math.min(
-      this.width / (officeWidth + 80),
-      this.height / (officeHeight + 80),
-      1.15
-    );
+    const officeWidth = 840;
+    const officeHeight = 540;
+    const padding = 28;
+    const scaleX = (this.width - padding * 2) / officeWidth;
+    const scaleY = (this.height - padding * 2) / officeHeight;
+    this.cameraScale = Math.max(0.85, Math.min(scaleX, scaleY, 1.45));
     this.cameraOffset.x = (this.width - officeWidth * this.cameraScale) / 2;
     this.cameraOffset.y = (this.height - officeHeight * this.cameraScale) / 2;
     this.applyCameraTransform();
@@ -131,7 +131,7 @@ export class OfficeScene {
   public focusOnAgent(agentId: string, agents: AgentVisualStateMap): void {
     const agent = agents[agentId];
     if (!agent) return;
-    this.cameraScale = 1.35;
+    this.cameraScale = 1.45;
     this.cameraOffset.x = this.width / 2 - agent.currentPosition.x * this.cameraScale;
     this.cameraOffset.y = this.height / 2 - agent.currentPosition.y * this.cameraScale;
     this.applyCameraTransform();
@@ -162,7 +162,7 @@ export class OfficeScene {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-      const newScale = Math.min(Math.max(this.cameraScale * zoomFactor, 0.6), 2.2);
+      const newScale = Math.min(Math.max(this.cameraScale * zoomFactor, 0.7), 2.2);
 
       const mouseX = e.clientX - this.canvas.getBoundingClientRect().left;
       const mouseY = e.clientY - this.canvas.getBoundingClientRect().top;
@@ -181,181 +181,216 @@ export class OfficeScene {
   }
 
   /**
-   * Handcrafted warm indie-game architecture: parquet oak floor and wainscot timber walls.
+   * Handcrafted warm indie-game architecture:
+   * North wall with timber wainscot paneling, baseboards, double windows to night city,
+   * parquet oak floor, tech slate tile pit, and breakroom terracotta tile.
    */
   private buildOfficeFloor(): void {
     const g = new Graphics();
 
-    // 1. Foundation warm parquet floor (900 x 620)
-    g.roundRect(20, 20, 880, 600, 8);
-    g.fill({ color: 0x785135 }); // Rich warm oak
+    // 1. North Wall (y: 16 to 90) - Dark architectural timber paneling
+    g.rect(16, 16, 808, 74);
+    g.fill({ color: 0x2e1b10 }); // Deep rich espresso wall
 
-    // Parquet timber plank stripes (32px horizontal bands with alternating grain)
-    for (let y = 20; y <= 620; y += 24) {
-      g.moveTo(20, y);
-      g.lineTo(900, y);
-      g.stroke({ width: 1, color: 0x5a3922, alpha: 0.5 });
+    // Vertical panel slats
+    for (let x = 16; x <= 824; x += 16) {
+      g.moveTo(x, 16);
+      g.lineTo(x, 90);
+      g.stroke({ width: 1, color: 0x1d1109, alpha: 0.7 });
+    }
+
+    // Top crown molding
+    g.rect(16, 16, 808, 4);
+    g.fill({ color: 0x3d2415 });
+
+    // Solid wood baseboard molding along bottom of wall
+    g.rect(16, 86, 808, 6);
+    g.fill({ color: 0x180e07 });
+
+    // 2. Foundation warm parquet floor (y: 92 to 516, x: 16 to 824)
+    g.rect(16, 92, 808, 424);
+    g.fill({ color: 0x785135 }); // Rich warm golden oak
+
+    // Parquet timber plank stripes (24px horizontal bands)
+    for (let y = 92; y <= 516; y += 24) {
+      g.moveTo(16, y);
+      g.lineTo(824, y);
+      g.stroke({ width: 1, color: 0x5a3922, alpha: 0.45 });
 
       // Staggered vertical plank joints
       const xOffset = (y / 24) % 2 === 0 ? 0 : 32;
-      for (let x = 20 + xOffset; x <= 900; x += 64) {
+      for (let x = 16 + xOffset; x <= 824; x += 64) {
         g.moveTo(x, y);
         g.lineTo(x, y + 24);
-        g.stroke({ width: 1, color: 0x5a3922, alpha: 0.35 });
+        g.stroke({ width: 1, color: 0x5a3922, alpha: 0.3 });
       }
     }
 
-    // 2. Planning Studio Area: Rich dark walnut parquet inlay
+    // 3. Planning Studio Area: Executive dark walnut parquet inlay
     const pBounds = OFFICE_ZONES.PLANNING_HUB.bounds;
-    g.roundRect(pBounds.x - 10, pBounds.y - 10, pBounds.width + 20, pBounds.height + 20, 10);
+    g.roundRect(pBounds.x - 6, pBounds.y - 6, pBounds.width + 12, pBounds.height + 12, 8);
     g.fill({ color: 0x543621 });
-    g.stroke({ width: 2, color: 0x3d2516 });
+    g.stroke({ width: 2, color: 0xca8a04, alpha: 0.6 }); // Subtle brass border inlay
 
-    // 3. Outer Walls & Wainscoting
-    // Outer perimeter thick wall
-    g.roundRect(16, 16, 888, 608, 10);
-    g.stroke({ width: 8, color: 0x2e1e14 });
+    // 4. Engineering Pit: Modern dark slate / graphite tile flooring
+    g.roundRect(170, 330, 275, 175, 6);
+    g.fill({ color: 0x181a20 });
+    g.stroke({ width: 1.5, color: 0x272b35 });
+    // Slate tile grid (32px squares)
+    for (let tx = 170; tx <= 445; tx += 34) {
+      g.moveTo(tx, 330);
+      g.lineTo(tx, 505);
+      g.stroke({ width: 1, color: 0x242833, alpha: 0.5 });
+    }
+    for (let ty = 330; ty <= 505; ty += 35) {
+      g.moveTo(170, ty);
+      g.lineTo(445, ty);
+      g.stroke({ width: 1, color: 0x242833, alpha: 0.5 });
+    }
 
-    // Wall top trim (Deep espresso wood finish)
-    g.roundRect(12, 12, 896, 616, 12);
-    g.stroke({ width: 4, color: 0x1f140d });
+    // 5. Breakroom / Coffee Bar: Terracotta tiles
+    g.roundRect(24, 330, 132, 175, 6);
+    g.fill({ color: 0x78350f });
+    g.stroke({ width: 1.5, color: 0x451a03 });
 
-    // Subtle acid chartreuse indicator hairline along north wall
-    g.moveTo(20, 20);
-    g.lineTo(900, 20);
-    g.stroke({ width: 2, color: 0xd2f832, alpha: 0.7 });
+    // 6. Wall shadow under north wall
+    g.rect(16, 92, 808, 8);
+    g.fill({ color: 0x000000, alpha: 0.3 });
 
-    // Interior architectural glass partition between Planning and Spec Corner
-    g.moveTo(215, 30);
-    g.lineTo(215, 310);
-    g.stroke({ width: 3, color: 0x3b2b20, alpha: 0.7 });
+    // 7. Outer perimeter thick wall casing
+    g.roundRect(12, 12, 816, 508, 8);
+    g.stroke({ width: 6, color: 0x1a0e07 });
 
     this.floorLayer.addChild(g);
   }
 
   /**
-   * Builds and places handcrafted pixel furniture into the scene.
+   * Builds and places handcrafted pixel furniture and fixtures into the scene.
    */
   private buildOfficeFurniture(): void {
-    // 1. North Wall Art & Signs
-    const officeSign = new Sprite(SpriteGenerator.getOfficeSignTexture());
-    officeSign.position.set(400 - officeSign.width / 2, 28);
-    this.furnitureLayer.addChild(officeSign);
+    // 1. North Wall Windows to Night Sky
+    const leftWindow = new Sprite(SpriteGenerator.getOfficeWindowTexture());
+    leftWindow.position.set(70, 26);
+    this.furnitureLayer.addChild(leftWindow);
 
+    const rightWindow = new Sprite(SpriteGenerator.getOfficeWindowTexture());
+    rightWindow.position.set(650, 26);
+    this.furnitureLayer.addChild(rightWindow);
+
+    // 2. North Wall Whiteboard, Neon Sign & Poster
     const whiteboard = new Sprite(SpriteGenerator.getWhiteboardTexture());
-    whiteboard.position.set(240, 34);
+    whiteboard.position.set(220, 26);
     this.furnitureLayer.addChild(whiteboard);
 
+    const officeSign = new Sprite(SpriteGenerator.getOfficeSignTexture());
+    officeSign.position.set(360, 24);
+    this.furnitureLayer.addChild(officeSign);
+
     const poster = new Sprite(SpriteGenerator.getWallPosterTexture());
-    poster.position.set(780, 28);
+    poster.position.set(510, 22);
     this.furnitureLayer.addChild(poster);
 
-    // 2. Planning Studio: Executive walnut table
+    // 3. Planning Studio: Executive walnut conference table
     const planningTable = new Sprite(SpriteGenerator.getPlanningTableTexture());
-    planningTable.position.set(310, 175);
+    planningTable.position.set(330, 190);
     this.furnitureLayer.addChild(planningTable);
 
-    // 3. Product & Spec Corner (Top-Left)
+    // 4. Product & Spec Corner (Top-Left)
     const pmDesk = new Sprite(SpriteGenerator.getPMDeskTexture());
-    pmDesk.position.set(80, 160);
+    pmDesk.position.set(70, 170);
     this.furnitureLayer.addChild(pmDesk);
 
+    const pmChair = new Sprite(SpriteGenerator.getSwivelChairTexture());
+    pmChair.position.set(105, 185);
+    this.furnitureLayer.addChild(pmChair);
+
     const bookshelf1 = new Sprite(SpriteGenerator.getBookshelfTexture());
-    bookshelf1.position.set(30, 80);
+    bookshelf1.position.set(24, 100);
     this.furnitureLayer.addChild(bookshelf1);
 
-    // 4. Approval Lounge (Top-Right)
-    // Cozy patterned area rug
+    const plant1 = new Sprite(SpriteGenerator.getMonsteraTexture());
+    plant1.position.set(28, 255);
+    this.furnitureLayer.addChild(plant1);
+
+    // 5. Approval Lounge (Top-Right)
     const rug = new Sprite(SpriteGenerator.getPatternedRugTexture());
-    rug.position.set(650, 140);
+    rug.position.set(610, 135);
     this.furnitureLayer.addChild(rug);
 
-    // Plush cognac leather sofa
     const sofa = new Sprite(SpriteGenerator.getLeatherSofaTexture());
-    sofa.position.set(675, 125);
+    sofa.position.set(645, 130);
     this.furnitureLayer.addChild(sofa);
 
-    // Round wooden coffee table
     const coffeeTable = new Sprite(SpriteGenerator.getCoffeeTableTexture());
-    coffeeTable.position.set(698, 185);
+    coffeeTable.position.set(675, 190);
     this.furnitureLayer.addChild(coffeeTable);
 
-    // Sleeping orange tabby cat on the rug!
     const cat = new Sprite(SpriteGenerator.getSleepingCatTexture());
-    cat.position.set(745, 195);
+    cat.position.set(725, 200);
     this.furnitureLayer.addChild(cat);
 
-    // Tall brass floor lamp
     const floorLamp = new Sprite(SpriteGenerator.getFloorLampTexture());
-    floorLamp.position.set(625, 110);
+    floorLamp.position.set(615, 105);
     this.furnitureLayer.addChild(floorLamp);
 
-    // 5. Engineering Pit (Bottom-Left)
+    const plant2 = new Sprite(SpriteGenerator.getMonsteraTexture());
+    plant2.position.set(775, 155);
+    this.furnitureLayer.addChild(plant2);
+
+    // 6. Engineering Pit (Bottom-Left)
     const engDesk = new Sprite(SpriteGenerator.getEngineerDeskTexture());
-    engDesk.position.set(255, 435);
+    engDesk.position.set(200, 385);
     this.furnitureLayer.addChild(engDesk);
 
+    const engChair = new Sprite(SpriteGenerator.getSwivelChairTexture());
+    engChair.position.set(245, 400);
+    this.furnitureLayer.addChild(engChair);
+
     const serverRack = new Sprite(SpriteGenerator.getServerRackTexture());
-    serverRack.position.set(400, 430);
+    serverRack.position.set(330, 380);
     this.furnitureLayer.addChild(serverRack);
 
-    // 6. Review Corner (Bottom-Right)
+    // 7. Review Corner (Bottom-Right)
     const revDesk = new Sprite(SpriteGenerator.getReviewerDeskTexture());
-    revDesk.position.set(585, 435);
+    revDesk.position.set(510, 385);
     this.furnitureLayer.addChild(revDesk);
 
+    const revChair = new Sprite(SpriteGenerator.getSwivelChairTexture());
+    revChair.position.set(555, 400);
+    this.furnitureLayer.addChild(revChair);
+
     const bookshelf2 = new Sprite(SpriteGenerator.getBookshelfTexture());
-    bookshelf2.position.set(770, 420);
+    bookshelf2.position.set(765, 380);
     this.furnitureLayer.addChild(bookshelf2);
 
-    // 7. Breakroom / Coffee Bar (Left-Center)
+    const plant3 = new Sprite(SpriteGenerator.getMonsteraTexture());
+    plant3.position.set(455, 410);
+    this.furnitureLayer.addChild(plant3);
+
+    // 8. Breakroom / Refreshments (Bottom-Left Corner)
     const espressoBar = new Sprite(SpriteGenerator.getEspressoBarTexture());
-    espressoBar.position.set(40, 370);
+    espressoBar.position.set(35, 365);
     this.furnitureLayer.addChild(espressoBar);
 
     const waterCooler = new Sprite(SpriteGenerator.getWaterCoolerTexture());
-    waterCooler.position.set(120, 370);
+    waterCooler.position.set(105, 365);
     this.furnitureLayer.addChild(waterCooler);
-
-    // 8. Lush indoor plants
-    const plant1 = new Sprite(SpriteGenerator.getMonsteraTexture());
-    plant1.position.set(35, 270);
-    this.furnitureLayer.addChild(plant1);
-
-    const plant2 = new Sprite(SpriteGenerator.getMonsteraTexture());
-    plant2.position.set(820, 160);
-    this.furnitureLayer.addChild(plant2);
-
-    const plant3 = new Sprite(SpriteGenerator.getMonsteraTexture());
-    plant3.position.set(510, 445);
-    this.furnitureLayer.addChild(plant3);
   }
 
   /**
-   * Warm ambient lighting overlay: Amber glow over lamps and workstations for cozy indie game atmosphere.
+   * Warm ambient illumination: subtle floor lamp glow without blurry translucent circles.
    */
   private buildAmbientLighting(): void {
     const g = new Graphics();
 
-    const drawAmberGlow = (cx: number, cy: number, radius: number, alpha: number) => {
-      // Warm golden glow
-      g.circle(cx, cy, radius);
-      g.fill({ color: 0xfbbf24, alpha });
-    };
-
-    // Glow over Planning table
-    drawAmberGlow(400, 220, 140, 0.08);
-
-    // Glow over Approval Lounge floor lamp
-    drawAmberGlow(640, 150, 110, 0.12);
-
-    // Glow over Engineer monitors (cool tech cyan tint)
-    g.circle(310, 450, 75);
-    g.fill({ color: 0x38bdf8, alpha: 0.08 });
-
-    // Glow over Reviewer monitor
-    g.circle(630, 450, 75);
-    g.fill({ color: 0xca8a04, alpha: 0.08 });
+    // Subtle downlight from lounge lamp
+    g.poly([
+      { x: 620, y: 125 },
+      { x: 650, y: 125 },
+      { x: 665, y: 165 },
+      { x: 605, y: 165 },
+    ]);
+    g.fill({ color: 0xfef08a, alpha: 0.06 });
 
     this.lightingLayer.addChild(g);
   }
@@ -368,7 +403,13 @@ export class OfficeScene {
     selectedAgentId?: string | null,
     _isApprovalPending?: boolean
   ): void {
+    this.latestAgents = agents;
     this.selectedAgentId = selectedAgentId ?? null;
+    this.renderAgentFrame();
+  }
+
+  private renderAgentFrame(): void {
+    const agents = this.latestAgents || {};
 
     for (const [agentId, state] of Object.entries(agents)) {
       let spriteData = this.agentSprites.get(agentId);
@@ -391,7 +432,7 @@ export class OfficeScene {
 
         // Shadow under agent
         const shadow = new Graphics();
-        shadow.ellipse(16, 36, 12, 4);
+        shadow.ellipse(18, 40, 14, 4);
         shadow.fill({ color: 0x000000, alpha: 0.4 });
         container.addChild(shadow);
 
@@ -404,7 +445,7 @@ export class OfficeScene {
         const nameText = new Text({
           text: state.displayName,
           style: new TextStyle({
-            fontFamily: "Inter, sans-serif",
+            fontFamily: "Space Grotesk, Inter, sans-serif",
             fontSize: 11,
             fontWeight: "700",
             fill: 0xffffff,
@@ -412,7 +453,7 @@ export class OfficeScene {
           }),
         });
         nameText.anchor.set(0.5, 0);
-        nameText.position.set(16, 40);
+        nameText.position.set(18, 44);
         container.addChild(nameText);
 
         // Speech / Status bubble
@@ -429,7 +470,7 @@ export class OfficeScene {
         });
         bubbleContainer.addChild(bubbleBackground);
         bubbleContainer.addChild(bubbleText);
-        bubbleContainer.position.set(16, -20);
+        bubbleContainer.position.set(18, -20);
         container.addChild(bubbleContainer);
 
         this.characterLayer.addChild(container);
@@ -459,12 +500,12 @@ export class OfficeScene {
       }
 
       spriteData.container.position.set(
-        state.currentPosition.x - 16,
-        state.currentPosition.y - 20
+        state.currentPosition.x - 18,
+        state.currentPosition.y - 22
       );
 
-      // Unactivated / off-duty agents rendered truthfully with dim opacity
-      spriteData.container.alpha = state.enabled ? 1.0 : 0.5;
+      // Unactivated / off-duty agents rendered truthfully with legible 0.85 opacity
+      spriteData.container.alpha = state.enabled ? 1.0 : 0.85;
 
       // Update frame based on state & animation tick
       let frameIndex = 0;
@@ -484,7 +525,7 @@ export class OfficeScene {
       const isSelected = this.selectedAgentId === agentId;
       spriteData.selectionRing.clear();
       if (isSelected) {
-        spriteData.selectionRing.ellipse(16, 36, 16, 6);
+        spriteData.selectionRing.ellipse(18, 40, 18, 7);
         spriteData.selectionRing.stroke({ width: 2.5, color: 0xd2f832 }); // Acid chartreuse
         spriteData.selectionRing.fill({ color: 0xd2f832, alpha: 0.2 });
       }
@@ -529,10 +570,22 @@ export class OfficeScene {
         spriteData.bubbleContainer.visible = false;
       }
     }
+
+    // Remove stale agent sprites if any agents are removed
+    for (const [cachedId, cachedData] of this.agentSprites.entries()) {
+      if (!agents[cachedId]) {
+        this.characterLayer.removeChild(cachedData.container);
+        cachedData.container.destroy({ children: true });
+        this.agentSprites.delete(cachedId);
+      }
+    }
   }
 
   private update(): void {
     this.animTick++;
+    if (this.latestAgents) {
+      this.renderAgentFrame();
+    }
   }
 
   public resize(width: number, height: number): void {
@@ -551,8 +604,14 @@ export class OfficeScene {
   public destroy(): void {
     this.isDestroyed = true;
     if (this.app) {
-      this.app.ticker.remove(this.update, this);
-      this.app.destroy(true, { children: true, texture: false });
+      try {
+        if (this.app.ticker) {
+          this.app.ticker.remove(this.update, this);
+        }
+        this.app.destroy(true, { children: true, texture: false });
+      } catch {
+        // Ignore errors from partially initialized app during teardown
+      }
       this.app = null;
     }
     this.agentSprites.clear();

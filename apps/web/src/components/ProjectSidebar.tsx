@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
+import { AgentPixelAvatar } from "./AgentPixelAvatar";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 
 export const ProjectSidebar: React.FC = () => {
@@ -154,16 +155,6 @@ export const ProjectSidebar: React.FC = () => {
               const isSelected = selectedAgentId === agent.id;
               const isWorking = liveState?.status === "ACTIVE";
 
-              // Pixel icon emoji representation for sidebar
-              const iconEmoji =
-                agent.role === "MANAGER"
-                  ? "👔"
-                  : agent.role === "PRODUCT_MANAGER"
-                  ? "📋"
-                  : agent.role === "ENGINEER"
-                  ? "💻"
-                  : "🔍";
-
               return (
                 <button
                   key={agent.id}
@@ -176,7 +167,9 @@ export const ProjectSidebar: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-sm select-none shrink-0">{iconEmoji}</span>
+                    <div className="w-5 h-6 shrink-0 flex items-center justify-center">
+                      <AgentPixelAvatar role={agent.role} size={18} />
+                    </div>
                     <div className="truncate">
                       <div className="text-xs font-semibold truncate leading-tight">
                         {agent.display_name}

@@ -2,9 +2,9 @@ import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   ExternalLink,
-  CheckCircle2,
-  Clock,
-  TrendingUp,
+  Compass,
+  Workflow,
+  Sparkles,
 } from "lucide-react";
 import { AgentDetailsPanel } from "../components/AgentDetailsPanel";
 import { AgentRoster } from "../components/AgentRoster";
@@ -19,10 +19,10 @@ import { useProjects } from "../context/ProjectContext";
 
 export const ProjectDashboardPage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
-  const { currentProject, selectProject, isLoading, previewMode } = useProjects();
+  const { currentProject, selectProject, isLoading, previewMode, enablePreviewMode } = useProjects();
   const { runSnapshot, isApprovalPending, selectedAgent } = useOffice();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "missions" | "files" | "activity" | "settings">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "missions" | "activity" | "settings">("overview");
 
   useEffect(() => {
     if (projectId && currentProject?.id !== projectId) {
@@ -51,12 +51,6 @@ export const ProjectDashboardPage: React.FC = () => {
     );
   }
 
-  // Truthful metrics based on real state
-  const totalMissions = previewMode ? 12 : runSnapshot ? 1 : 0;
-  const inProgressMissions = previewMode ? 3 : runSnapshot?.run.state === "PLANNING" ? 1 : 0;
-  const completedMissions = previewMode ? 8 : 0;
-  const awaitingReviewMissions = previewMode ? 1 : runSnapshot?.run.state === "AWAITING_APPROVAL" ? 1 : 0;
-
   const currentPlan = runSnapshot?.current_plan;
 
   return (
@@ -65,32 +59,48 @@ export const ProjectDashboardPage: React.FC = () => {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-brand-accent bg-workspace-card px-2 py-0.5 border border-workspace-border">
+                Project Workspace
+              </span>
+              <span className="text-xs font-mono text-workspace-muted truncate max-w-[140px] sm:max-w-none">
+                {currentProject?.id || "personal-os"}
+              </span>
+            </div>
             <h1 className="font-display text-3xl font-black text-workspace-text tracking-tight">
               {currentProject?.name || "personal-os"}
             </h1>
             <p className="text-xs text-workspace-muted mt-1 max-w-xl">
               {currentProject?.description ||
-                "A personal operating system for my ideas, tasks and knowledge."}
+                "A personal operating system for autonomous multi-agent task execution and code generation."}
             </p>
           </div>
 
+          {/* Action Bar */}
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={openOfficeInNewWindow}
-              className="px-3 py-1.5 rounded bg-workspace-surface hover:bg-workspace-card text-workspace-text border border-workspace-border text-xs font-semibold flex items-center gap-2 transition-colors"
+              className="px-3.5 py-1.5 rounded bg-workspace-surface hover:bg-workspace-card text-workspace-text border border-workspace-border text-xs font-semibold flex items-center gap-2 transition-colors group"
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Live Office</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 group-hover:animate-ping" />
+              <span>Daftar Live</span>
               <ExternalLink className="w-3.5 h-3.5 text-brand-accent ml-0.5" />
             </button>
 
-            <a
-              href="#composer"
-              className="btn-neo bg-brand-accent text-brand-ink text-xs px-4 py-1.5 uppercase font-bold tracking-wider flex items-center gap-1.5"
-            >
-              <span>+ New Mission</span>
-            </a>
+            {previewMode ? (
+              <span className="px-2.5 py-1 text-[11px] font-mono text-amber-300 bg-amber-950/40 border border-amber-800 rounded">
+                Sample Preview Active
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={enablePreviewMode}
+                className="px-3 py-1.5 text-xs font-mono text-workspace-muted hover:text-workspace-text bg-workspace-surface border border-workspace-border hover:border-zinc-600 rounded transition-colors"
+              >
+                Sample Preview
+              </button>
+            )}
           </div>
         </div>
 
@@ -127,7 +137,7 @@ export const ProjectDashboardPage: React.FC = () => {
                 : "text-workspace-muted hover:text-workspace-text"
             }`}
           >
-            Activity
+            Audit Log
           </button>
           <button
             type="button"
@@ -143,49 +153,6 @@ export const ProjectDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Metrics Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="border border-workspace-border bg-workspace-surface p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-mono text-workspace-muted uppercase">Total Missions</div>
-            <div className="font-display text-2xl font-black text-workspace-text mt-0.5">
-              {totalMissions}
-            </div>
-          </div>
-          <TrendingUp className="w-5 h-5 text-workspace-muted/60" />
-        </div>
-
-        <div className="border border-workspace-border bg-workspace-surface p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-mono text-workspace-muted uppercase">In Progress</div>
-            <div className="font-display text-2xl font-black text-blue-400 mt-0.5">
-              {inProgressMissions}
-            </div>
-          </div>
-          <span className="w-2.5 h-2.5 rounded-full bg-blue-400 animate-pulse" />
-        </div>
-
-        <div className="border border-workspace-border bg-workspace-surface p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-mono text-workspace-muted uppercase">Completed</div>
-            <div className="font-display text-2xl font-black text-emerald-400 mt-0.5">
-              {completedMissions}
-            </div>
-          </div>
-          <CheckCircle2 className="w-5 h-5 text-emerald-400/70" />
-        </div>
-
-        <div className="border border-workspace-border bg-workspace-surface p-4 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-mono text-workspace-muted uppercase">Awaiting Review</div>
-            <div className="font-display text-2xl font-black text-amber-400 mt-0.5">
-              {awaitingReviewMissions}
-            </div>
-          </div>
-          <Clock className="w-5 h-5 text-amber-400/70" />
-        </div>
-      </div>
-
       {/* Primary Canvas: Mission Composer */}
       <MissionComposer />
 
@@ -197,55 +164,58 @@ export const ProjectDashboardPage: React.FC = () => {
         />
       )}
 
-      {/* Two Column Grid: Active Missions & Team/Activity */}
+      {/* Two Column Grid: Active Missions / Quickstart & Team/Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Active Missions & Execution Plans */}
+        {/* Left Column: Active Missions & Execution Plans OR Onboarding Guide */}
         <div className="lg:col-span-7 space-y-6">
           <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-workspace-border">
-              <h3 className="font-display font-bold text-sm text-workspace-text uppercase tracking-wide">
-                Active Missions
-              </h3>
+              <div className="flex items-center gap-2">
+                <Workflow className="w-4 h-4 text-brand-accent" />
+                <h3 className="font-display font-bold text-sm text-workspace-text uppercase tracking-wide">
+                  Active Mission Queue
+                </h3>
+              </div>
               <span className="text-xs font-mono text-workspace-muted">
-                {previewMode ? "Sample Workflow" : runSnapshot ? "1 Active Run" : "0 Active Runs"}
+                {previewMode ? "2 Sample Runs" : runSnapshot ? "1 Active Run" : "0 Runs"}
               </span>
             </div>
 
             {previewMode ? (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <Link
                   to={`/app/projects/${currentProject?.id}/missions/run-auth-01`}
-                  className="p-3 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-hover flex items-center justify-between transition-colors group"
+                  className="p-3.5 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-card flex items-center justify-between transition-colors group"
                 >
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-mono font-bold text-brand-accent">#M-1042</span>
                       <span className="text-xs font-bold text-workspace-text group-hover:text-white">
-                        Improve authentication flow
+                        Improve authentication flow & token rotation
                       </span>
                     </div>
                     <div className="text-[11px] text-workspace-muted font-mono">
-                      Assigned to Manager & Engineer
+                      Lead: Priya Sharma (Manager) • Engineer: Dev Patel
                     </div>
                   </div>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
-                    ● In Progress
+                    ● In Planning
                   </span>
                 </Link>
 
                 <Link
                   to={`/app/projects/${currentProject?.id}/missions/run-auth-01`}
-                  className="p-3 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-hover flex items-center justify-between transition-colors group"
+                  className="p-3.5 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-card flex items-center justify-between transition-colors group"
                 >
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-mono font-bold text-brand-accent">#M-1041</span>
                       <span className="text-xs font-bold text-workspace-text group-hover:text-white">
-                        Add mobile responsive layout
+                        Add mobile responsive layout with fluid breakpoints
                       </span>
                     </div>
                     <div className="text-[11px] text-workspace-muted font-mono">
-                      Plan awaiting human sign-off
+                      Lead: Marcus Chen (PM) • Reviewer: Aisha Khan
                     </div>
                   </div>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
@@ -256,7 +226,7 @@ export const ProjectDashboardPage: React.FC = () => {
             ) : runSnapshot ? (
               <Link
                 to={`/app/projects/${currentProject?.id}/missions/${runSnapshot.run.id}`}
-                className="p-3.5 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-hover flex items-center justify-between transition-colors group"
+                className="p-3.5 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-card flex items-center justify-between transition-colors group"
               >
                 <div>
                   <div className="flex items-center gap-2">
@@ -274,12 +244,57 @@ export const ProjectDashboardPage: React.FC = () => {
                 <StatusBadge status={runSnapshot.run.state} type="run" size="sm" />
               </Link>
             ) : (
-              <div className="p-8 text-center border border-dashed border-workspace-border space-y-2">
-                <Clock className="w-8 h-8 text-workspace-muted/40 mx-auto" />
-                <p className="text-xs font-bold text-workspace-muted">No active missions right now</p>
-                <p className="text-[11px] text-workspace-muted max-w-sm mx-auto">
-                  Use the composer above to submit a task to your AI team.
-                </p>
+              /* Truthful Developer Onboarding / First Mission Guide */
+              <div className="p-6 border border-dashed border-workspace-border space-y-5">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Compass className="w-4 h-4 text-brand-accent" />
+                    <span className="text-xs font-bold font-mono uppercase text-brand-accent">
+                      Ready For Your First Mission
+                    </span>
+                  </div>
+                  <p className="text-xs text-workspace-muted leading-relaxed">
+                    Daftar orchestrates multi-agent engineering teams with human-in-the-loop guardrails. Follow this lifecycle to ship features:
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-workspace-bg border border-workspace-border space-y-1.5">
+                    <div className="text-[10px] font-mono font-bold text-brand-accent">STEP 01</div>
+                    <div className="text-xs font-bold text-workspace-text">Scope in Dispatcher</div>
+                    <p className="text-[11px] text-workspace-muted leading-snug">
+                      Enter requirements or click a quick starter above to initiate planning.
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-workspace-bg border border-workspace-border space-y-1.5">
+                    <div className="text-[10px] font-mono font-bold text-brand-accent">STEP 02</div>
+                    <div className="text-xs font-bold text-workspace-text">Team Decomposition</div>
+                    <p className="text-[11px] text-workspace-muted leading-snug">
+                      Manager & PM draft tasks, acceptance criteria, and technical diffs.
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-workspace-bg border border-workspace-border space-y-1.5">
+                    <div className="text-[10px] font-mono font-bold text-brand-accent">STEP 03</div>
+                    <div className="text-xs font-bold text-workspace-text">Human Sign-Off</div>
+                    <p className="text-[11px] text-workspace-muted leading-snug">
+                      Inspect architectural plans and approve before any code is modified.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between text-[11px] font-mono text-workspace-muted border-t border-workspace-border">
+                  <span>Backend contracts: v1.0.0 (Strict OpenAPI)</span>
+                  <button
+                    type="button"
+                    onClick={enablePreviewMode}
+                    className="text-brand-accent hover:underline flex items-center gap-1"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Load Sample Preview
+                  </button>
+                </div>
               </div>
             )}
           </div>

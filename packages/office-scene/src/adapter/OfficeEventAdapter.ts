@@ -15,42 +15,42 @@ export const OFFICE_ZONES: Record<OfficeZone, ZoneDefinition> = {
     id: "PLANNING_HUB",
     name: "Planning Studio",
     description: "Central executive table with architectural diagrams, papers, and whiteboard",
-    bounds: { x: 230, y: 110, width: 340, height: 230 },
+    bounds: { x: 240, y: 100, width: 340, height: 230 },
     accentColor: "#38bdf8",
   },
   PM_LAB: {
     id: "PM_LAB",
     name: "Product & Spec Corner",
     description: "Task decomposition, requirements definition, and user story research",
-    bounds: { x: 60, y: 110, width: 160, height: 210 },
+    bounds: { x: 40, y: 100, width: 180, height: 210 },
     accentColor: "#a3e635",
   },
   APPROVAL_ZONE: {
     id: "APPROVAL_ZONE",
     name: "Approval Lounge",
     description: "Cozy waiting area with leather sofa, rug, and coffee table for paused tasks",
-    bounds: { x: 610, y: 110, width: 230, height: 210 },
+    bounds: { x: 600, y: 100, width: 200, height: 210 },
     accentColor: "#facc15",
   },
   ENGINEERING_PIT: {
     id: "ENGINEERING_PIT",
     name: "Engineering Station",
     description: "Dual-monitor workstations with syntax displays and mechanical keyboards",
-    bounds: { x: 180, y: 380, width: 280, height: 220 },
+    bounds: { x: 170, y: 330, width: 280, height: 180 },
     accentColor: "#94a3b8",
   },
   REVIEW_CORNER: {
     id: "REVIEW_CORNER",
     name: "Review Corner",
     description: "Diff inspection monitor, verification station, and quality audit desk",
-    bounds: { x: 500, y: 380, width: 280, height: 220 },
+    bounds: { x: 480, y: 330, width: 280, height: 180 },
     accentColor: "#c084fc",
   },
   LOUNGE_AREA: {
     id: "LOUNGE_AREA",
     name: "Breakroom & Refreshments",
     description: "Espresso machine, mug rack, water cooler, and ambient chill zone",
-    bounds: { x: 50, y: 360, width: 110, height: 240 },
+    bounds: { x: 30, y: 330, width: 120, height: 180 },
     accentColor: "#2dd4bf",
   },
 };
@@ -60,29 +60,29 @@ export const DEFAULT_STATION_COORDINATES: Record<
   { home: { x: number; y: number }; working: { x: number; y: number }; stationName: string }
 > = {
   MANAGER: {
-    home: { x: 400, y: 180 },
-    working: { x: 400, y: 220 }, // Central planning table
+    home: { x: 420, y: 195 },
+    working: { x: 420, y: 225 }, // Central planning table
     stationName: "Planning Studio",
   },
   PRODUCT_MANAGER: {
-    home: { x: 130, y: 200 },
-    working: { x: 130, y: 200 }, // Product desk
+    home: { x: 120, y: 195 },
+    working: { x: 120, y: 195 }, // Product desk
     stationName: "Product & Spec Station",
   },
   ENGINEER: {
-    home: { x: 310, y: 470 },
-    working: { x: 310, y: 470 }, // Dual monitor desk
+    home: { x: 260, y: 410 },
+    working: { x: 260, y: 410 }, // Dual monitor desk
     stationName: "Engineering Station 01",
   },
   REVIEWER: {
-    home: { x: 630, y: 470 },
-    working: { x: 630, y: 470 }, // Review desk
+    home: { x: 570, y: 410 },
+    working: { x: 570, y: 410 }, // Review desk
     stationName: "Review Station",
   },
 };
 
 // Approval area: Cozy waiting sofa in the lounge
-export const APPROVAL_PODIUM_POS = { x: 710, y: 220 };
+export const APPROVAL_PODIUM_POS = { x: 690, y: 180 };
 
 /**
  * Pure, deterministic adapter converting backend domain snapshots and events into visual agent state.

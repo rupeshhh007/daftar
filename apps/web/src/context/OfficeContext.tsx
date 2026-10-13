@@ -7,6 +7,7 @@ import {
 import {
   FIXTURE_EVENTS,
   FIXTURE_RUN_SNAPSHOT,
+  FIXTURE_AGENTS,
 } from "../fixtures/contractFixtures";
 import type {
   ConnectionStatus,
@@ -71,8 +72,9 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setRunSnapshot(FIXTURE_RUN_SNAPSHOT);
       setEvents(FIXTURE_EVENTS);
       setConnectionStatus("preview_mode");
+      const previewAgents = agents.length > 0 ? agents : FIXTURE_AGENTS;
       const initial = OfficeEventAdapter.reconcileFromSnapshot(
-        agents,
+        previewAgents,
         FIXTURE_RUN_SNAPSHOT
       );
       setAgentsState(initial);

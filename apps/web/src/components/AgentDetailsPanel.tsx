@@ -1,5 +1,7 @@
+import React from "react";
 import { X } from "lucide-react";
 import { useOffice } from "../context/OfficeContext";
+import { AgentPixelAvatar } from "./AgentPixelAvatar";
 import { StatusBadge } from "./StatusBadge";
 
 export const AgentDetailsPanel: React.FC = () => {
@@ -18,27 +20,18 @@ export const AgentDetailsPanel: React.FC = () => {
       "Performs code review, inspects syntax diffs, and ensures quality gates. (Milestone 3 review agent).",
   };
 
-  const agentEmoji =
-    selectedAgent.role === "MANAGER"
-      ? "👔"
-      : selectedAgent.role === "PRODUCT_MANAGER"
-      ? "📋"
-      : selectedAgent.role === "ENGINEER"
-      ? "💻"
-      : "🔍";
-
   // Filter events related to this agent or run
   const agentEvents = events.filter(
     (e) => e.agent_id === selectedAgent.id || e.payload.role === selectedAgent.role
   );
 
   return (
-    <div className="border border-workspace-border bg-workspace-surface p-5 shadow-neo-dark w-full max-w-sm flex flex-col space-y-4 animate-in fade-in slide-in-from-right-4 duration-150">
+    <div className="border border-brand-accent bg-workspace-surface p-5 shadow-neo-dark w-full flex flex-col space-y-4 animate-in fade-in duration-150">
       {/* Inspector Header */}
       <div className="flex items-start justify-between pb-3 border-b border-workspace-border">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded bg-workspace-bg border border-workspace-border flex items-center justify-center text-xl select-none">
-            {agentEmoji}
+          <div className="w-10 h-12 bg-workspace-bg border border-workspace-border flex items-center justify-center p-1 shrink-0 overflow-hidden">
+            <AgentPixelAvatar role={selectedAgent.role} size={32} />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -76,7 +69,7 @@ export const AgentDetailsPanel: React.FC = () => {
       {/* Current Mission Block */}
       <div className="border border-workspace-border bg-workspace-bg p-3 space-y-1.5 font-mono text-xs">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted block">
-          Current Mission
+          Current Activity
         </span>
         {selectedAgent.activeRunId ? (
           <div>
@@ -89,8 +82,8 @@ export const AgentDetailsPanel: React.FC = () => {
           </div>
         ) : (
           <div className="text-workspace-muted">
-            <div>No active mission</div>
-            <div className="text-[11px] text-workspace-faint">Waiting for new tasks...</div>
+            <div>Stationary / Ready</div>
+            <div className="text-[11px] text-workspace-muted/60">Waiting for next mission dispatch</div>
           </div>
         )}
       </div>
@@ -98,7 +91,7 @@ export const AgentDetailsPanel: React.FC = () => {
       {/* Recent Activity List */}
       <div className="space-y-1.5 font-mono text-xs">
         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted block">
-          Recent Activity
+          Agent Event Audit
         </span>
         {agentEvents.length > 0 ? (
           <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
@@ -115,9 +108,9 @@ export const AgentDetailsPanel: React.FC = () => {
             ))}
           </div>
         ) : (
-          <div className="p-2.5 rounded bg-workspace-bg border border-workspace-border text-[11px] text-workspace-muted flex items-center justify-between">
-            <span>Ready for work</span>
-            <span className="text-[10px] text-workspace-faint">Station idle</span>
+          <div className="p-2.5 bg-workspace-bg border border-workspace-border text-[11px] text-workspace-muted flex items-center justify-between">
+            <span>No unacknowledged events</span>
+            <span className="text-[10px] text-workspace-muted/60">Audit clean</span>
           </div>
         )}
       </div>

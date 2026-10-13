@@ -16,11 +16,23 @@ export class SpriteGenerator {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    ctx.imageSmoothingEnabled = false;
-    return { canvas, ctx };
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (ctx) {
+      ctx.imageSmoothingEnabled = false;
+    }
+    return { canvas, ctx: (ctx || {}) as CanvasRenderingContext2D };
   }
 
+  /**
+   * Character frame generator.
+   * Distinct silhouettes, haircuts, clothing, and desk interactions.
+   * Frame 0: Idle-1
+   * Frame 1: Idle-2 (breath bob)
+   * Frame 2: Working-1 (typing / drafting)
+   * Frame 3: Working-2 (alternate typing + monitor glow spark)
+   * Frame 4: Waiting (thoughtful pose in lounge)
+   * Frame 5: Error / Alert
+   */
   /**
    * Character frame generator.
    * Distinct silhouettes, haircuts, clothing, and desk interactions.
@@ -37,8 +49,8 @@ export class SpriteGenerator {
       return this.textureCache.get(cacheKey)!;
     }
 
-    const width = 32;
-    const height = 40;
+    const width = 36;
+    const height = 44;
     const { canvas, ctx } = this.createCanvas(width, height);
 
     // Role-specific palettes
@@ -51,20 +63,20 @@ export class SpriteGenerator {
     if (role === "PRODUCT_MANAGER") {
       hairColor = "#26150b";
       skinColor = "#fed7aa";
-      shirtColor = "#166534"; // Forest green cozy sweater
-      secondaryColor = "#bbf7d0"; // Mint collar
+      shirtColor = "#15803d"; // Forest green cozy sweater
+      secondaryColor = "#bbf7d0"; // Mint collar peek
       pantsColor = "#334155";
     } else if (role === "ENGINEER") {
-      hairColor = "#1f2937";
+      hairColor = "#18181b";
       skinColor = "#fef08a";
-      shirtColor = "#18181b"; // Charcoal hoodie
+      shirtColor = "#18181b"; // Deep charcoal hoodie
       secondaryColor = "#d2f832"; // Acid chartreuse cord / logo
-      pantsColor = "#09090b";
+      pantsColor = "#0f172a";
     } else if (role === "REVIEWER") {
-      hairColor = "#6b21a8";
+      hairColor = "#581c87";
       skinColor = "#ffedd5";
-      shirtColor = "#581c87"; // Deep plum cardigan
-      secondaryColor = "#f3e8ff"; // Lavender scarf
+      shirtColor = "#6b21a8"; // Chic plum cardigan
+      secondaryColor = "#e9d5ff"; // Lavender scarf
       pantsColor = "#1e1b4b";
     }
 
@@ -74,119 +86,238 @@ export class SpriteGenerator {
     const isError = frameIndex === 5;
 
     // Drop shadow under character
-    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
     ctx.beginPath();
-    ctx.ellipse(16, 36, 10, 3.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(18, 40, 12, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Shoes
     ctx.fillStyle = "#09090b";
-    ctx.fillRect(11, 34 + bob, 4, 3);
-    ctx.fillRect(17, 34 + bob, 4, 3);
+    ctx.fillRect(12, 38 + bob, 5, 4);
+    ctx.fillRect(19, 38 + bob, 5, 4);
 
     // Pants / Legs
     ctx.fillStyle = pantsColor;
-    ctx.fillRect(12, 26 + bob, 3, 9);
-    ctx.fillRect(17, 26 + bob, 3, 9);
+    ctx.fillRect(13, 28 + bob, 4, 11);
+    ctx.fillRect(19, 28 + bob, 4, 11);
 
     // Torso / Jacket
     ctx.fillStyle = shirtColor;
-    ctx.fillRect(10, 16 + bob, 12, 11);
+    ctx.fillRect(11, 18 + bob, 14, 12);
 
     // Secondary Accent (Tie / Scarf / Collar)
     ctx.fillStyle = secondaryColor;
     if (role === "MANAGER") {
-      ctx.fillRect(15, 17 + bob, 2, 7); // Gold tie
+      ctx.fillRect(17, 19 + bob, 2, 8); // Gold tie
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(15, 18 + bob, 2, 3); // White collar left
+      ctx.fillRect(19, 18 + bob, 2, 3); // White collar right
     } else if (role === "PRODUCT_MANAGER") {
-      ctx.fillRect(14, 16 + bob, 4, 2); // Collar
+      ctx.fillRect(15, 18 + bob, 6, 2); // Mint collar
+      // Clipboard in hand
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(23, 22 + bob, 6, 8);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(24, 23 + bob, 4, 6);
     } else if (role === "ENGINEER") {
-      ctx.fillRect(15, 18 + bob, 2, 5); // Hoodie zipper
+      ctx.fillRect(17, 19 + bob, 2, 6); // Hoodie zipper
+      ctx.fillStyle = "#d2f832";
+      ctx.fillRect(15, 23 + bob, 2, 1); // Acid chartreuse emblem
     } else if (role === "REVIEWER") {
-      ctx.fillRect(13, 17 + bob, 6, 3); // Scarf
+      ctx.fillRect(14, 19 + bob, 8, 4); // Lavender scarf
+      ctx.fillRect(17, 23 + bob, 2, 4); // Scarf tail
     }
 
     // Arms & Hands
     ctx.fillStyle = shirtColor;
     if (isWorking) {
       const typeBob = frameIndex === 3 ? 1 : 0;
-      ctx.fillRect(8, 17 + bob, 3, 6);
-      ctx.fillRect(21, 17 + bob, 3, 6);
+      ctx.fillRect(8, 19 + bob, 4, 6);
+      ctx.fillRect(24, 19 + bob, 4, 6);
 
       // Hands reaching forward to type
       ctx.fillStyle = skinColor;
-      ctx.fillRect(8, 22 + bob + typeBob, 4, 3);
-      ctx.fillRect(20, 22 + bob - typeBob, 4, 3);
+      ctx.fillRect(9, 24 + bob + typeBob, 4, 3);
+      ctx.fillRect(23, 24 + bob - typeBob, 4, 3);
 
-      // Keyboard spark / interaction glow
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(12, 24 + bob, 2, 1);
-      ctx.fillRect(18, 24 + bob, 2, 1);
+      // Keystroke illumination sparks
+      ctx.fillStyle = role === "ENGINEER" ? "#d2f832" : "#38bdf8";
+      ctx.fillRect(14, 26 + bob, 2, 1);
+      ctx.fillRect(20, 26 + bob, 2, 1);
     } else if (isWaiting) {
       // Thoughtful hands folded
-      ctx.fillRect(8, 17 + bob, 3, 7);
-      ctx.fillRect(21, 17 + bob, 3, 7);
+      ctx.fillRect(9, 19 + bob, 4, 7);
+      ctx.fillRect(23, 19 + bob, 4, 7);
       ctx.fillStyle = skinColor;
-      ctx.fillRect(13, 23 + bob, 6, 3);
+      ctx.fillRect(14, 25 + bob, 8, 3);
     } else {
       // Natural resting arms
-      ctx.fillRect(7, 17 + bob, 3, 8);
-      ctx.fillRect(22, 17 + bob, 3, 8);
+      ctx.fillRect(8, 19 + bob, 3, 9);
+      ctx.fillRect(25, 19 + bob, 3, 9);
       ctx.fillStyle = skinColor;
-      ctx.fillRect(7, 25 + bob, 3, 2);
-      ctx.fillRect(22, 25 + bob, 3, 2);
+      ctx.fillRect(8, 27 + bob, 3, 2);
+      ctx.fillRect(25, 27 + bob, 3, 2);
     }
 
     // Head / Face
     ctx.fillStyle = skinColor;
-    ctx.fillRect(11, 7 + bob, 10, 10);
+    ctx.fillRect(12, 9 + bob, 12, 10);
 
     // Hair
     ctx.fillStyle = hairColor;
-    ctx.fillRect(10, 4 + bob, 12, 5);
-    ctx.fillRect(9, 7 + bob, 3, 6);
-    ctx.fillRect(20, 7 + bob, 3, 6);
+    ctx.fillRect(11, 5 + bob, 14, 6);
+    ctx.fillRect(10, 8 + bob, 3, 7);
+    ctx.fillRect(23, 8 + bob, 3, 7);
 
-    // Distinct character hairstyles
+    // Distinct character hairstyles & accessories
     if (role === "MANAGER") {
-      // Professional side-part
-      ctx.fillRect(12, 3 + bob, 8, 2);
+      // Polished side-part
+      ctx.fillRect(13, 4 + bob, 10, 3);
     } else if (role === "PRODUCT_MANAGER") {
-      // Wavy bob with glasses
-      ctx.fillRect(9, 5 + bob, 14, 3);
+      // Wavy bob with tortoise glasses
+      ctx.fillRect(10, 6 + bob, 16, 4);
       ctx.fillStyle = "#1e293b"; // Glasses frames
-      ctx.fillRect(12, 10 + bob, 3, 2);
-      ctx.fillRect(17, 10 + bob, 3, 2);
-      ctx.fillRect(15, 11 + bob, 2, 1);
+      ctx.fillRect(13, 12 + bob, 4, 2);
+      ctx.fillRect(19, 12 + bob, 4, 2);
+      ctx.fillRect(17, 13 + bob, 2, 1);
     } else if (role === "ENGINEER") {
-      // Messy hair + over-ear studio headphones
-      ctx.fillRect(10, 3 + bob, 12, 3);
-      ctx.fillStyle = "#2563eb"; // Blue headphones
-      ctx.fillRect(8, 8 + bob, 3, 6);
-      ctx.fillRect(21, 8 + bob, 3, 6);
-      ctx.fillRect(10, 3 + bob, 12, 2); // Headband
+      // Messy tufts + over-ear studio headphones
+      ctx.fillRect(12, 4 + bob, 12, 3);
+      ctx.fillStyle = "#2563eb"; // Blue studio headphones
+      ctx.fillRect(9, 9 + bob, 3, 7);
+      ctx.fillRect(24, 9 + bob, 3, 7);
+      ctx.fillRect(11, 4 + bob, 14, 2); // Headband
     } else if (role === "REVIEWER") {
-      // Neat spectacles & chic hairstyle
-      ctx.fillStyle = "#0f172a"; // Glasses
-      ctx.fillRect(12, 10 + bob, 3, 2);
-      ctx.fillRect(17, 10 + bob, 3, 2);
-      ctx.fillRect(15, 11 + bob, 2, 1);
+      // Chic bun hairstyle & circular glasses
+      ctx.fillRect(15, 2 + bob, 6, 4); // Hair bun
+      ctx.fillStyle = "#ca8a04"; // Gold spectacles
+      ctx.fillRect(13, 12 + bob, 4, 2);
+      ctx.fillRect(19, 12 + bob, 4, 2);
+      ctx.fillRect(17, 13 + bob, 2, 1);
     }
 
-    // Eyes
+    // Eyes with subtle expression
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(13, 10 + bob, 2, 2);
-    ctx.fillRect(17, 10 + bob, 2, 2);
+    ctx.fillRect(14, 12 + bob, 2, 2);
+    ctx.fillRect(20, 12 + bob, 2, 2);
 
     // Error Alert badge
     if (isError) {
       ctx.fillStyle = "#ef4444";
-      ctx.fillRect(23, 2 + bob, 3, 6);
-      ctx.fillRect(23, 9 + bob, 3, 2);
+      ctx.fillRect(26, 2 + bob, 4, 7);
+      ctx.fillRect(26, 10 + bob, 4, 2);
     }
 
     const texture = Texture.from(canvas);
     texture.source.scaleMode = "nearest";
     this.textureCache.set(cacheKey, texture);
+    return texture;
+  }
+
+  /**
+   * Double-hung office window showing midnight sky and city skyline.
+   */
+  static getOfficeWindowTexture(): Texture {
+    const key = "furniture_office_window";
+    if (this.textureCache.has(key)) return this.textureCache.get(key)!;
+
+    const width = 100;
+    const height = 54;
+    const { canvas, ctx } = this.createCanvas(width, height);
+
+    // Deep midnight sky
+    ctx.fillStyle = "#090d1a";
+    ctx.fillRect(4, 4, 92, 46);
+
+    // Twinkling stars
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(14, 10, 2, 2);
+    ctx.fillRect(38, 14, 1, 1);
+    ctx.fillRect(72, 8, 2, 2);
+    ctx.fillRect(84, 16, 1, 1);
+    ctx.fillRect(22, 20, 1, 1);
+
+    // Distant city skyline rooftops
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(8, 26, 18, 24);
+    ctx.fillRect(24, 20, 20, 30);
+    ctx.fillRect(42, 30, 16, 20);
+    ctx.fillRect(56, 18, 22, 32);
+    ctx.fillRect(76, 24, 18, 26);
+
+    // Glowing warm building windows
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(12, 30, 2, 2);
+    ctx.fillRect(16, 30, 2, 2);
+    ctx.fillRect(28, 24, 2, 2);
+    ctx.fillRect(34, 24, 2, 2);
+    ctx.fillRect(28, 32, 2, 2);
+    ctx.fillRect(62, 22, 2, 2);
+    ctx.fillRect(68, 22, 2, 2);
+    ctx.fillRect(62, 30, 2, 2);
+    ctx.fillRect(80, 28, 2, 2);
+
+    // Window frame (warm dark walnut)
+    ctx.fillStyle = "#382316";
+    ctx.fillRect(2, 2, 96, 4); // Top casing
+    ctx.fillRect(2, 48, 96, 4); // Sill
+    ctx.fillRect(2, 2, 4, 50); // Left jamb
+    ctx.fillRect(94, 2, 4, 50); // Right jamb
+    ctx.fillRect(48, 2, 4, 50); // Center vertical mullion
+    ctx.fillRect(2, 25, 96, 3); // Center horizontal sash rail
+
+    // Window glass highlights
+    ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+    ctx.fillRect(8, 8, 36, 2);
+    ctx.fillRect(56, 8, 34, 2);
+
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = "nearest";
+    this.textureCache.set(key, texture);
+    return texture;
+  }
+
+  /**
+   * Ergonomic swivel office chair with pneumatic base.
+   */
+  static getSwivelChairTexture(): Texture {
+    const key = "furniture_swivel_chair";
+    if (this.textureCache.has(key)) return this.textureCache.get(key)!;
+
+    const width = 28;
+    const height = 30;
+    const { canvas, ctx } = this.createCanvas(width, height);
+
+    // Drop shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(14, 26, 10, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5-star casters base
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(10, 23, 8, 4);
+    ctx.fillRect(6, 25, 16, 2);
+
+    // Seat cushion
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.roundRect(5, 14, 18, 10, 4);
+    ctx.fill();
+
+    // Mesh backrest
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.roundRect(6, 4, 16, 12, 3);
+    ctx.fill();
+
+    // Lumbar spine support
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(13, 6, 2, 10);
+
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = "nearest";
+    this.textureCache.set(key, texture);
     return texture;
   }
 
