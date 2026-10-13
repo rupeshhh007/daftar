@@ -1,0 +1,13 @@
+{
+  "name": "daftar",
+  "private": true,
+  "packageManager": "pnpm@10.13.1",
+  "scripts": {
+    "contracts:generate": "pnpm --filter @daftar/contracts generate",
+    "contracts:check": "pnpm --filter @daftar/contracts check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.10.1",
+    "typescript": "^5.9.3"
+  }
+}

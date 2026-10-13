@@ -1,0 +1,243 @@
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Header, Request, Response, status
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, selectinload
+
+from daftar_api import __version__
+from daftar_api.db import get_db
+from daftar_api.domain import AgentRole, AgentStatus
+from daftar_api.errors import ApiError
+from daftar_api.models import LOCAL_WORKSPACE_ID, Agent, Project
+from daftar_api.schemas import (
+    AgentResponse,
+    AgentRosterResponse,
+    ApprovalDecisionRequest,
+    ApprovalResponse,
+    ContractNotImplementedResponse,
+    ErrorEnvelope,
+    HealthResponse,
+    PlanHistoryResponse,
+    ProjectCreate,
+    ProjectDetailResponse,
+    ProjectListResponse,
+    ProjectResponse,
+    RunCreate,
+    RunSnapshotResponse,
+)
+
+router = APIRouter(prefix="/api/v1")
+DbSession = Annotated[Session, Depends(get_db)]
+
+AGENT_SEED = (
+    (AgentRole.MANAGER, "Manager", True),
+    (AgentRole.PRODUCT_MANAGER, "Product Manager", True),
+    (AgentRole.ENGINEER, "Engineer", False),
+    (AgentRole.REVIEWER, "Reviewer", False),
+)
+
+
+def get_project_or_404(db: Session, project_id: uuid.UUID) -> Project:
+    project = db.scalar(
+        select(Project).where(Project.id == project_id).options(selectinload(Project.agents))
+    )
+    if project is None:
+        raise ApiError(404, "PROJECT_NOT_FOUND", "Project was not found")
+    return project
+
+
+def agent_response(agent: Agent) -> AgentResponse:
+    effective_status = AgentStatus.IDLE if agent.enabled else AgentStatus.NOT_ACTIVATED
+    return AgentResponse.model_validate(
+        {
+            "id": agent.id,
+            "project_id": agent.project_id,
+            "role": agent.role,
+            "display_name": agent.display_name,
+            "persona_version": agent.persona_version,
+            "enabled": agent.enabled,
+            "status": effective_status,
+            "active_run_id": None,
+            "last_event": None,
+            "created_at": agent.created_at,
+        }
+    )
+
+
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    responses={503: {"model": ErrorEnvelope}},
+    tags=["system"],
+)
+def health(db: DbSession) -> HealthResponse:
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise ApiError(503, "DATABASE_UNAVAILABLE", "Database is not reachable") from exc
+    return HealthResponse(status="ok", database="reachable", version=__version__)
+
+
+@router.post(
+    "/projects",
+    response_model=ProjectResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={422: {"model": ErrorEnvelope}},
+    tags=["projects"],
+)
+def create_project(payload: ProjectCreate, db: DbSession) -> Project:
+    project = Project(
+        workspace_id=LOCAL_WORKSPACE_ID,
+        name=payload.name,
+        description=payload.description or None,
+    )
+    for role, display_name, enabled in AGENT_SEED:
+        project.agents.append(
+            Agent(
+                role=role.value,
+                display_name=display_name,
+                persona_version="v1",
+                enabled=enabled,
+            )
+        )
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+@router.get("/projects", response_model=ProjectListResponse, tags=["projects"])
+def list_projects(db: DbSession) -> ProjectListResponse:
+    projects = db.scalars(select(Project).order_by(Project.created_at, Project.id)).all()
+    return ProjectListResponse(items=[ProjectResponse.model_validate(item) for item in projects])
+
+
+@router.get(
+    "/projects/{project_id}",
+    response_model=ProjectDetailResponse,
+    responses={404: {"model": ErrorEnvelope}},
+    tags=["projects"],
+)
+def project_detail(project_id: uuid.UUID, db: DbSession) -> ProjectDetailResponse:
+    project = get_project_or_404(db, project_id)
+    return ProjectDetailResponse(
+        project=ProjectResponse.model_validate(project),
+        agents=[agent_response(agent) for agent in project.agents],
+    )
+
+
+@router.get(
+    "/projects/{project_id}/agents",
+    response_model=AgentRosterResponse,
+    responses={404: {"model": ErrorEnvelope}},
+    tags=["agents"],
+)
+def agent_roster(project_id: uuid.UUID, db: DbSession) -> AgentRosterResponse:
+    project = get_project_or_404(db, project_id)
+    return AgentRosterResponse(
+        project_id=project.id,
+        agents=[agent_response(agent) for agent in project.agents],
+    )
+
+
+def phase_b_not_implemented() -> None:
+    raise ApiError(501, "PHASE_B_NOT_IMPLEMENTED", "This endpoint is contracted for Phase B")
+
+
+phase_b_responses: dict[int | str, dict[str, Any]] = {
+    501: {"model": ContractNotImplementedResponse}
+}
+
+
+@router.post(
+    "/projects/{project_id}/runs",
+    response_model=RunSnapshotResponse,
+    status_code=201,
+    responses=phase_b_responses,
+    tags=["phase-b-contracts"],
+    summary="Create a mission (Phase B contract)",
+)
+def create_run_contract(
+    project_id: uuid.UUID,
+    payload: RunCreate,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> None:
+    del project_id, payload, idempotency_key
+    phase_b_not_implemented()
+
+
+@router.get(
+    "/runs/{run_id}",
+    response_model=RunSnapshotResponse,
+    responses=phase_b_responses,
+    tags=["phase-b-contracts"],
+    summary="Get a mission snapshot (Phase B contract)",
+)
+def get_run_contract(run_id: uuid.UUID) -> None:
+    del run_id
+    phase_b_not_implemented()
+
+
+@router.get(
+    "/runs/{run_id}/plans",
+    response_model=PlanHistoryResponse,
+    responses=phase_b_responses,
+    tags=["phase-b-contracts"],
+    summary="Get plan history (Phase B contract)",
+)
+def get_plans_contract(run_id: uuid.UUID) -> None:
+    del run_id
+    phase_b_not_implemented()
+
+
+@router.get(
+    "/runs/{run_id}/events",
+    responses={
+        200: {
+            "description": "Server-sent EventEnvelope messages; event id equals run_seq",
+            "content": {"text/event-stream": {}},
+        },
+        **phase_b_responses,
+    },
+    tags=["phase-b-contracts"],
+    summary="Stream resumable run events (Phase B contract)",
+)
+def get_events_contract(
+    run_id: uuid.UUID,
+    request: Request,
+    last_event_id: Annotated[int | None, Header(alias="Last-Event-ID")] = None,
+) -> None:
+    del run_id, request, last_event_id
+    phase_b_not_implemented()
+
+
+@router.post(
+    "/approvals/{approval_id}/decisions",
+    response_model=ApprovalResponse,
+    responses=phase_b_responses,
+    tags=["phase-b-contracts"],
+    summary="Resolve a pending approval (Phase B contract)",
+)
+def decide_approval_contract(
+    approval_id: uuid.UUID,
+    payload: ApprovalDecisionRequest,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+) -> None:
+    del approval_id, payload, idempotency_key
+    phase_b_not_implemented()
+
+
+@router.post(
+    "/runs/{run_id}/cancel",
+    response_model=RunSnapshotResponse,
+    responses=phase_b_responses,
+    tags=["phase-b-contracts"],
+    summary="Cancel a nonterminal mission (Phase B contract)",
+)
+def cancel_run_contract(run_id: uuid.UUID, response: Response) -> None:
+    del run_id, response
+    phase_b_not_implemented()

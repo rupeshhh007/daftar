@@ -1,0 +1,10 @@
+{
+  "name": "@daftar/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/schema.ts",
+    "check": "tsc --noEmit"
+  }
+}
