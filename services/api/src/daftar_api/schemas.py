@@ -95,6 +95,7 @@ class RunResponse(ApiModel):
     id: uuid.UUID
     project_id: uuid.UUID
     request_text: str
+    title: str | None
     state: RunState
     next_seq: int
     error_code: str | None
@@ -156,6 +157,8 @@ class ApprovalDecisionRequest(ApiModel):
 class EventPayload(ApiModel):
     role: AgentRole | None = None
     activity: str | None = None
+    previous_status: AgentStatus | None = None
+    status: AgentStatus | None = None
     previous_state: RunState | None = None
     state: RunState | None = None
     plan_id: uuid.UUID | None = None

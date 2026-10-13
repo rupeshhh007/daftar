@@ -28,6 +28,15 @@ def test_baseline_migration_created_nine_domain_tables(database_engine) -> None:
     assert "ix_run_events_replay" in index_names
     unique_names = {constraint["name"] for constraint in inspector.get_unique_constraints("runs")}
     assert "uq_runs_project_idempotency" in unique_names
+    assert "title" in {column["name"] for column in inspector.get_columns("runs")}
+
+    approval_unique_names = {
+        constraint["name"] for constraint in inspector.get_unique_constraints("approvals")
+    }
+    assert "uq_approvals_run_decision_idempotency" in approval_unique_names
+    assert "decision_idempotency_key" in {
+        column["name"] for column in inspector.get_columns("approvals")
+    }
 
 
 def test_local_workspace_is_seeded(db_session: Session) -> None:

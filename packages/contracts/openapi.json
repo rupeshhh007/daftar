@@ -441,6 +441,16 @@
               }
             ]
           },
+          "previous_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "anyOf": [
               {
@@ -455,6 +465,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RunState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentStatus"
               },
               {
                 "type": "null"
@@ -828,6 +848,17 @@
           "state": {
             "$ref": "#/components/schemas/RunState"
           },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -838,6 +869,7 @@
           "id",
           "project_id",
           "request_text",
+          "title",
           "state",
           "next_seq",
           "error_code",
@@ -1406,9 +1438,6 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
-              },
               "text/event-stream": {}
             },
             "description": "Server-sent EventEnvelope messages; event id equals run_seq"

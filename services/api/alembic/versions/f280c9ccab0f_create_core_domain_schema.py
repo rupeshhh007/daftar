@@ -61,6 +61,7 @@ def upgrade() -> None:
     sa.Column('id', sa.UUID(), nullable=False),
     sa.Column('project_id', sa.UUID(), nullable=False),
     sa.Column('request_text', sa.Text(), nullable=False),
+    sa.Column('title', sa.String(length=200), nullable=True),
     sa.Column('state', sa.String(length=32), nullable=False),
     sa.Column('next_seq', sa.Integer(), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
@@ -131,15 +132,17 @@ def upgrade() -> None:
     sa.Column('state', sa.String(length=20), nullable=False),
     sa.Column('decision', sa.String(length=32), nullable=True),
     sa.Column('feedback', sa.Text(), nullable=True),
+    sa.Column('decision_idempotency_key', sa.String(length=200), nullable=True),
     sa.Column('decided_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.CheckConstraint("(state = 'PENDING' AND decision IS NULL AND decided_at IS NULL) OR (state = 'RESOLVED' AND decision IS NOT NULL AND decided_at IS NOT NULL)", name=op.f('ck_approvals_resolution_consistent')),
+    sa.CheckConstraint("(state = 'PENDING' AND decision IS NULL AND decided_at IS NULL AND decision_idempotency_key IS NULL) OR (state = 'RESOLVED' AND decision IS NOT NULL AND decided_at IS NOT NULL AND decision_idempotency_key IS NOT NULL)", name=op.f('ck_approvals_resolution_consistent')),
     sa.CheckConstraint("decision IS NULL OR decision IN ('approve', 'request_changes', 'reject')", name=op.f('ck_approvals_decision_valid')),
     sa.CheckConstraint("state IN ('PENDING', 'RESOLVED')", name=op.f('ck_approvals_state_valid')),
     sa.ForeignKeyConstraint(['plan_id'], ['plans.id'], name=op.f('fk_approvals_plan_id_plans'), ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['run_id'], ['runs.id'], name=op.f('fk_approvals_run_id_runs'), ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_approvals')),
-    sa.UniqueConstraint('plan_id', name='uq_approvals_plan')
+    sa.UniqueConstraint('plan_id', name='uq_approvals_plan'),
+    sa.UniqueConstraint('run_id', 'decision_idempotency_key', name='uq_approvals_run_decision_idempotency')
     )
     op.create_index('ix_approvals_run_state', 'approvals', ['run_id', 'state'], unique=False)
     op.create_table('plan_tasks',

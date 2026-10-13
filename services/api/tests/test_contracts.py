@@ -5,7 +5,14 @@ from pathlib import Path
 
 import pytest
 from daftar_api.main import app
-from daftar_api.schemas import ApprovalDecisionRequest, EventEnvelope, ProjectCreate, RunCreate
+from daftar_api.schemas import (
+    ApprovalDecisionRequest,
+    EventEnvelope,
+    EventPayload,
+    ProjectCreate,
+    RunCreate,
+    RunResponse,
+)
 from pydantic import BaseModel, ValidationError
 
 FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "contracts" / "fixtures"
@@ -44,3 +51,19 @@ def test_openapi_contains_working_and_frozen_routes() -> None:
     assert phase_b_operation["responses"]["501"]
     assert "EventEnvelope" in schema["components"]["schemas"]
     assert "ApprovalDecisionRequest" in schema["components"]["schemas"]
+    event_content = schema["paths"]["/api/v1/runs/{run_id}/events"]["get"]["responses"]["200"][
+        "content"
+    ]
+    assert set(event_content) == {"text/event-stream"}
+
+
+def test_run_title_is_part_of_persisted_response_contract() -> None:
+    assert "title" in RunResponse.model_fields
+
+
+def test_status_change_payload_declares_both_states() -> None:
+    payload = EventPayload.model_validate(
+        {"previous_status": "IDLE", "status": "ACTIVE", "activity": "outlining"}
+    )
+    assert payload.previous_status == "IDLE"
+    assert payload.status == "ACTIVE"

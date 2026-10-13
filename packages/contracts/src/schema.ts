@@ -341,8 +341,10 @@ export interface components {
             /** Plan Version */
             plan_version?: number | null;
             previous_state?: components["schemas"]["RunState"] | null;
+            previous_status?: components["schemas"]["AgentStatus"] | null;
             role?: components["schemas"]["AgentRole"] | null;
             state?: components["schemas"]["RunState"] | null;
+            status?: components["schemas"]["AgentStatus"] | null;
         };
         /**
          * EventType
@@ -502,6 +504,8 @@ export interface components {
             /** Request Text */
             request_text: string;
             state: components["schemas"]["RunState"];
+            /** Title */
+            title: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -899,7 +903,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
                     "text/event-stream": unknown;
                 };
             };

@@ -4,6 +4,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
@@ -196,6 +197,7 @@ def get_plans_contract(run_id: uuid.UUID) -> None:
 
 @router.get(
     "/runs/{run_id}/events",
+    response_class=StreamingResponse,
     responses={
         200: {
             "description": "Server-sent EventEnvelope messages; event id equals run_seq",

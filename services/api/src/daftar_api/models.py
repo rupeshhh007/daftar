@@ -107,6 +107,7 @@ class Run(TimestampMixin, Base):
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
     )
     request_text: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     state: Mapped[str] = mapped_column(String(32), nullable=False, default=RunState.CREATED.value)
     next_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     updated_at: Mapped[datetime] = mapped_column(
@@ -167,14 +168,19 @@ class Approval(TimestampMixin, Base):
     __tablename__ = "approvals"
     __table_args__ = (
         UniqueConstraint("plan_id", name="uq_approvals_plan"),
+        UniqueConstraint(
+            "run_id", "decision_idempotency_key", name="uq_approvals_run_decision_idempotency"
+        ),
         CheckConstraint(f"state IN ({enum_values(ApprovalState)})", name="state_valid"),
         CheckConstraint(
             f"decision IS NULL OR decision IN ({enum_values(ApprovalDecision)})",
             name="decision_valid",
         ),
         CheckConstraint(
-            "(state = 'PENDING' AND decision IS NULL AND decided_at IS NULL) OR "
-            "(state = 'RESOLVED' AND decision IS NOT NULL AND decided_at IS NOT NULL)",
+            "(state = 'PENDING' AND decision IS NULL AND decided_at IS NULL AND "
+            "decision_idempotency_key IS NULL) OR "
+            "(state = 'RESOLVED' AND decision IS NOT NULL AND decided_at IS NOT NULL AND "
+            "decision_idempotency_key IS NOT NULL)",
             name="resolution_consistent",
         ),
         Index("ix_approvals_run_state", "run_id", "state"),
@@ -192,6 +198,7 @@ class Approval(TimestampMixin, Base):
     )
     decision: Mapped[str | None] = mapped_column(String(32), nullable=True)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decision_idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     run: Mapped[Run] = relationship(back_populates="approvals")
     plan: Mapped[Plan] = relationship(back_populates="approval")
