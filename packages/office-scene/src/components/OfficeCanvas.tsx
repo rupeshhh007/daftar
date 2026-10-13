@@ -1,0 +1,168 @@
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import { OfficeScene } from "../OfficeScene";
+import { AccessibleOfficeFallback } from "./AccessibleOfficeFallback";
+import type { OfficeCanvasProps } from "../types";
+
+export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
+  const {
+    agents,
+    selectedAgentId,
+    onSelectAgent,
+    reducedMotion = false,
+    isApprovalPending = false,
+    className = "",
+  } = props;
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<OfficeScene | null>(null);
+
+  const [hasWebGL, setHasWebGL] = useState<boolean>(true);
+  const [initFailed, setInitFailed] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<"canvas" | "accessible">("canvas");
+
+  // Check WebGL availability safely
+  useEffect(() => {
+    try {
+      const c = document.createElement("canvas");
+      const gl =
+        c.getContext("webgl2") ||
+        c.getContext("webgl") ||
+        c.getContext("experimental-webgl");
+      if (!gl) {
+        setHasWebGL(false);
+      }
+    } catch {
+      setHasWebGL(false);
+    }
+  }, []);
+
+  // Initialize Scene
+  useEffect(() => {
+    if (!hasWebGL || viewMode === "accessible") return;
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    let scene: OfficeScene | null = null;
+
+    const width = container.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 800);
+    const height = container.clientHeight || (typeof window !== "undefined" ? window.innerHeight - 50 : 600);
+
+    scene = new OfficeScene({
+      canvas,
+      width,
+      height,
+      reducedMotion,
+      onSelectAgent,
+    });
+
+    sceneRef.current = scene;
+
+    scene
+      .init()
+      .then(() => {
+        if (scene) {
+          scene.updateAgents(agents, selectedAgentId, isApprovalPending);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to initialize PixiJS Office scene:", err);
+        setInitFailed(true);
+      });
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentBoxSize) {
+          const w = entry.contentRect.width;
+          const h = entry.contentRect.height;
+          if (w > 0 && h > 0 && sceneRef.current) {
+            sceneRef.current.resize(w, h);
+          }
+        }
+      }
+    });
+
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+      if (sceneRef.current) {
+        sceneRef.current.destroy();
+        sceneRef.current = null;
+      }
+    };
+  }, [hasWebGL, viewMode]);
+
+  // Propagate state changes to active scene
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.updateAgents(agents, selectedAgentId, isApprovalPending);
+    }
+  }, [agents, selectedAgentId, isApprovalPending]);
+
+  // Reduced motion toggle
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.setReducedMotion(reducedMotion);
+    }
+  }, [reducedMotion]);
+
+  const handleResetCamera = useCallback(() => {
+    if (sceneRef.current) {
+      sceneRef.current.resetCamera();
+    }
+  }, []);
+
+  if (!hasWebGL || initFailed || viewMode === "accessible") {
+    return (
+      <div className={`relative w-full h-full ${className}`}>
+        <AccessibleOfficeFallback {...props} />
+        {hasWebGL && !initFailed && (
+          <button
+            type="button"
+            onClick={() => setViewMode("canvas")}
+            className="absolute top-4 right-4 z-20 px-3 py-1.5 text-xs font-mono font-medium rounded-lg bg-graphite-800 hover:bg-graphite-700 text-offwhite border border-graphite-600 transition-colors"
+          >
+            Switch to 2D Pixel Canvas
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className={`relative w-full h-full min-h-[500px] overflow-hidden bg-graphite-950 select-none ${className}`}
+    >
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full min-h-[500px] block cursor-grab active:cursor-grabbing outline-none"
+        tabIndex={0}
+        aria-label="Interactive 2D Pixel-Art Office"
+      />
+
+      {/* Floating HUD Controls */}
+      <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handleResetCamera}
+          title="Reset Camera View (R)"
+          className="px-2.5 py-1.5 bg-graphite-900/90 hover:bg-graphite-800 border border-graphite-700 text-offwhite-dim hover:text-offwhite text-xs font-mono rounded-md shadow-lg backdrop-blur transition-colors"
+        >
+          Reset View
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setViewMode("accessible")}
+          title="Switch to Accessible List View"
+          className="px-2.5 py-1.5 bg-graphite-900/90 hover:bg-graphite-800 border border-graphite-700 text-offwhite-dim hover:text-offwhite text-xs font-mono rounded-md shadow-lg backdrop-blur transition-colors"
+        >
+          Grid View
+        </button>
+      </div>
+    </div>
+  );
+};

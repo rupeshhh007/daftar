@@ -1,0 +1,72 @@
+import React from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { AppShell } from "./components/AppShell";
+import { OfficeProvider } from "./context/OfficeContext";
+import { ProjectProvider } from "./context/ProjectContext";
+import { DedicatedOfficePage } from "./pages/DedicatedOfficePage";
+import { LandingPage } from "./pages/LandingPage";
+import { MissionDetailPage } from "./pages/MissionDetailPage";
+import { ProjectDashboardPage } from "./pages/ProjectDashboardPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
+
+const AppRoutes: React.FC = () => {
+  const location = useLocation();
+  const isPopup = location.search.includes("window=true") || location.search.includes("popup=true");
+
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route
+        path="/app"
+        element={
+          <AppShell hideSidebar={true}>
+            <ProjectsPage />
+          </AppShell>
+        }
+      />
+      <Route
+        path="/app/projects/:projectId"
+        element={
+          <AppShell>
+            <ProjectDashboardPage />
+          </AppShell>
+        }
+      />
+      <Route
+        path="/app/projects/:projectId/missions/:runId"
+        element={
+          <AppShell>
+            <MissionDetailPage />
+          </AppShell>
+        }
+      />
+      <Route
+        path="/app/projects/:projectId/office"
+        element={
+          isPopup ? (
+            <DedicatedOfficePage />
+          ) : (
+            <AppShell>
+              <DedicatedOfficePage />
+            </AppShell>
+          )
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <ProjectProvider>
+        <OfficeProvider>
+          <AppRoutes />
+        </OfficeProvider>
+      </ProjectProvider>
+    </BrowserRouter>
+  );
+};
+
+export default App;
