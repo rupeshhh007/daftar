@@ -1,0 +1,13 @@
+{
+  "schema_version": "1",
+  "event_id": "00000000-0000-0000-0000-000000000301",
+  "run_id": "00000000-0000-0000-0000-000000000201",
+  "run_seq": 2,
+  "type": "run.queued",
+  "agent_id": null,
+  "occurred_at": "2026-10-13T10:30:00Z",
+  "payload": {
+    "previous_state": "CREATED",
+    "state": "QUEUED"
+  }
+}

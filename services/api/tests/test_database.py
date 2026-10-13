@@ -38,6 +38,17 @@ def test_baseline_migration_created_nine_domain_tables(database_engine) -> None:
         column["name"] for column in inspector.get_columns("approvals")
     }
 
+    job_columns = {column["name"] for column in inspector.get_columns("jobs")}
+    assert {"lease_owner", "lease_token", "max_attempts"} <= job_columns
+    job_indexes = {index["name"] for index in inspector.get_indexes("jobs")}
+    assert "ix_jobs_expired_lease" in job_indexes
+    job_checks = {constraint["name"] for constraint in inspector.get_check_constraints("jobs")}
+    assert {
+        "ck_jobs_attempts_within_limit",
+        "ck_jobs_lease_consistent",
+        "ck_jobs_max_attempts_positive",
+    } <= job_checks
+
 
 def test_local_workspace_is_seeded(db_session: Session) -> None:
     workspace = db_session.scalar(select(Workspace).where(Workspace.id == LOCAL_WORKSPACE_ID))

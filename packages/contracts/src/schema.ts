@@ -97,10 +97,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List project missions */
+        get: operations["list_runs_api_v1_projects__project_id__runs_get"];
         put?: never;
-        /** Create a mission (Phase B contract) */
-        post: operations["create_run_contract_api_v1_projects__project_id__runs_post"];
+        /** Create and enqueue a mission */
+        post: operations["create_run_api_v1_projects__project_id__runs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -114,8 +115,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a mission snapshot (Phase B contract) */
-        get: operations["get_run_contract_api_v1_runs__run_id__get"];
+        /** Get a mission snapshot */
+        get: operations["get_run_api_v1_runs__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -133,8 +134,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel a nonterminal mission (Phase B contract) */
-        post: operations["cancel_run_contract_api_v1_runs__run_id__cancel_post"];
+        /** Cancel a nonterminal mission */
+        post: operations["cancel_run_api_v1_runs__run_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -148,8 +149,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stream resumable run events (Phase B contract) */
-        get: operations["get_events_contract_api_v1_runs__run_id__events_get"];
+        /** Replay and stream mission events */
+        get: operations["get_events_api_v1_runs__run_id__events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -480,6 +481,16 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** RunListResponse */
+        RunListResponse: {
+            /** Items */
+            items: components["schemas"]["RunResponse"][];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+        };
         /** RunResponse */
         RunResponse: {
             /**
@@ -758,7 +769,47 @@ export interface operations {
             };
         };
     };
-    create_run_contract_api_v1_projects__project_id__runs_post: {
+    list_runs_api_v1_projects__project_id__runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_run_api_v1_projects__project_id__runs_post: {
         parameters: {
             query?: never;
             header: {
@@ -775,6 +826,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Idempotent replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSnapshotResponse"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {
@@ -784,6 +844,24 @@ export interface operations {
                     "application/json": components["schemas"]["RunSnapshotResponse"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Unprocessable Content */
             422: {
                 headers: {
@@ -793,18 +871,9 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractNotImplementedResponse"];
-                };
-            };
         };
     };
-    get_run_contract_api_v1_runs__run_id__get: {
+    get_run_api_v1_runs__run_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -824,6 +893,15 @@ export interface operations {
                     "application/json": components["schemas"]["RunSnapshotResponse"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Unprocessable Content */
             422: {
                 headers: {
@@ -833,18 +911,9 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractNotImplementedResponse"];
-                };
-            };
         };
     };
-    cancel_run_contract_api_v1_runs__run_id__cancel_post: {
+    cancel_run_api_v1_runs__run_id__cancel_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -864,6 +933,24 @@ export interface operations {
                     "application/json": components["schemas"]["RunSnapshotResponse"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Unprocessable Content */
             422: {
                 headers: {
@@ -873,20 +960,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractNotImplementedResponse"];
-                };
-            };
         };
     };
-    get_events_contract_api_v1_runs__run_id__events_get: {
+    get_events_api_v1_runs__run_id__events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                after_seq?: number | null;
+            };
             header?: {
                 "Last-Event-ID"?: number | null;
             };
@@ -906,8 +986,8 @@ export interface operations {
                     "text/event-stream": unknown;
                 };
             };
-            /** @description Unprocessable Content */
-            422: {
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -915,13 +995,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContractNotImplementedResponse"];
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };

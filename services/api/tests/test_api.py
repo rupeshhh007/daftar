@@ -26,7 +26,8 @@ def test_project_lifecycle_seeds_truthful_agent_roster(client: TestClient) -> No
 
     list_response = client.get("/api/v1/projects")
     assert list_response.status_code == 200
-    assert [item["id"] for item in list_response.json()["items"]] == [project["id"]]
+    listed_projects = {item["id"]: item for item in list_response.json()["items"]}
+    assert listed_projects[project["id"]] == project
 
     detail_response = client.get(f"/api/v1/projects/{project['id']}")
     assert detail_response.status_code == 200
@@ -75,11 +76,11 @@ def test_framework_http_errors_use_standard_error(client: TestClient) -> None:
     assert response.json()["error"]["request_id"] == response.headers["X-Request-ID"]
 
 
-def test_phase_b_endpoint_is_explicitly_not_implemented(client: TestClient) -> None:
+def test_unimplemented_planning_endpoint_remains_explicit(client: TestClient) -> None:
     response = client.post(
-        f"/api/v1/projects/{uuid.uuid4()}/runs",
-        headers={"Idempotency-Key": "mission-1"},
-        json={"request_text": "Build an accessible habit tracker", "title": "Habit Tracker"},
+        f"/api/v1/approvals/{uuid.uuid4()}/decisions",
+        headers={"Idempotency-Key": "approval-1"},
+        json={"decision": "approve", "expected_plan_version": 1},
     )
 
     assert response.status_code == 501
