@@ -17,6 +17,8 @@ interface ProjectContextValue {
   refreshProjects: () => Promise<void>;
   selectProject: (id: string) => Promise<void>;
   createProject: (name: string, description?: string) => Promise<ProjectResponse>;
+  enablePreviewMode: () => void;
+  disablePreviewMode: () => void;
   togglePreviewMode: () => void;
 }
 
@@ -51,11 +53,12 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch (err) {
       console.warn("Backend unavailable or returned error:", err);
       setIsBackendAvailable(false);
-      // Auto-fallback to preview fixtures if no backend is running
-      setProjects([FIXTURE_PROJECT]);
-      setCurrentProject(FIXTURE_PROJECT);
-      setAgents(FIXTURE_AGENTS);
-      setPreviewMode(true);
+      setError("Local backend server is offline or unreachable on http://localhost:8000.");
+      // IMPORTANT: Strictly avoid silent fallback to fake data!
+      // Live state remains empty unless user explicitly enables preview mode.
+      setProjects([]);
+      setCurrentProject(null);
+      setAgents([]);
     } finally {
       setIsLoading(false);
     }
@@ -74,6 +77,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     try {
       setIsLoading(true);
+      setError(null);
       const detail = await api.getProject(id);
       setCurrentProject(detail.project);
       setAgents(detail.agents);
@@ -111,19 +115,26 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return created;
   }, [previewMode]);
 
-  const togglePreviewMode = useCallback(() => {
-    setPreviewMode((prev) => {
-      const next = !prev;
-      if (next) {
-        setProjects([FIXTURE_PROJECT]);
-        setCurrentProject(FIXTURE_PROJECT);
-        setAgents(FIXTURE_AGENTS);
-      } else {
-        loadProjects();
-      }
-      return next;
-    });
+  const enablePreviewMode = useCallback(() => {
+    setPreviewMode(true);
+    setProjects([FIXTURE_PROJECT]);
+    setCurrentProject(FIXTURE_PROJECT);
+    setAgents(FIXTURE_AGENTS);
+    setError(null);
+  }, []);
+
+  const disablePreviewMode = useCallback(() => {
+    setPreviewMode(false);
+    loadProjects();
   }, [loadProjects]);
+
+  const togglePreviewMode = useCallback(() => {
+    if (previewMode) {
+      disablePreviewMode();
+    } else {
+      enablePreviewMode();
+    }
+  }, [previewMode, enablePreviewMode, disablePreviewMode]);
 
   return (
     <ProjectContext.Provider
@@ -138,6 +149,8 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
         refreshProjects: loadProjects,
         selectProject,
         createProject,
+        enablePreviewMode,
+        disablePreviewMode,
         togglePreviewMode,
       }}
     >

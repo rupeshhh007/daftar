@@ -2,22 +2,29 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
+  CheckSquare,
+  FolderGit2,
   Building2,
+  Settings,
   ExternalLink,
+  ChevronRight,
 } from "lucide-react";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
+import { ProjectSwitcher } from "./ProjectSwitcher";
 
 export const ProjectSidebar: React.FC = () => {
   const location = useLocation();
-  const { currentProject, isBackendAvailable } = useProjects();
-  const { reducedMotion, toggleReducedMotion } = useOffice();
+  const { currentProject, agents, isBackendAvailable } = useProjects();
+  const { agentsState, selectAgent, selectedAgentId } = useOffice();
 
-  const projectId = currentProject?.id || "default";
+  const projectId = currentProject?.id || "10000000-0000-4000-8000-000000000001";
 
-  const isOverview =
+  const isDashboard =
     location.pathname === `/app/projects/${projectId}` ||
-    location.pathname === `/app/projects/${projectId}/`;
+    location.pathname === `/app/projects/${projectId}/` ||
+    location.pathname === "/app";
+  const isMissions = location.pathname.includes("/missions");
   const isOffice = location.pathname.includes("/office");
 
   const openOfficeInNewWindow = () => {
@@ -28,95 +35,208 @@ export const ProjectSidebar: React.FC = () => {
       "width=1280,height=820,resizable=yes,scrollbars=no,status=no"
     );
     if (!popup || popup.closed || typeof popup.closed === "undefined") {
-      // Fallback if popup blocked: open in new tab
       window.open(url, "_blank");
     }
   };
 
   return (
-    <aside className="w-60 bg-graphite-900 border-r border-graphite-750 flex flex-col justify-between shrink-0 font-sans">
+    <aside className="w-64 bg-workspace-surface border-r border-workspace-border flex flex-col justify-between shrink-0 font-sans z-20">
       <div className="p-4 space-y-6">
-        <div>
-          <span className="text-[10px] font-mono uppercase tracking-wider text-offwhite-subtle block px-2.5 mb-2">
-            Workspace Surfaces
-          </span>
-          <nav className="space-y-1">
-            <Link
-              to={`/app/projects/${projectId}`}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                isOverview
-                  ? "bg-accent-lime/10 text-accent-lime border border-accent-lime/20"
-                  : "text-offwhite-dim hover:bg-graphite-850 hover:text-offwhite border border-transparent"
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
-              <span>Project Dashboard</span>
-            </Link>
-
-            <Link
-              to={`/app/projects/${projectId}/office`}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                isOffice
-                  ? "bg-accent-lime/10 text-accent-lime border border-accent-lime/20"
-                  : "text-offwhite-dim hover:bg-graphite-850 hover:text-offwhite border border-transparent"
-              }`}
-            >
-              <Building2 className="w-4 h-4 shrink-0" />
-              <span>Living Pixel Office</span>
-            </Link>
-          </nav>
+        {/* Brand header */}
+        <div className="flex items-center justify-between px-1">
+          <Link to="/" className="flex items-center gap-2 group">
+            <span className="font-display text-2xl font-black tracking-tight text-workspace-text group-hover:text-white transition-colors">
+              daftar<span className="text-brand-accent">.</span>
+            </span>
+            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 border border-black bg-brand-terracotta text-white rounded">
+              दफ़्तर
+            </span>
+          </Link>
+          <span
+            className={`w-2 h-2 rounded-full ${
+              isBackendAvailable ? "bg-emerald-400" : "bg-brand-accent"
+            }`}
+            title={isBackendAvailable ? "Backend Connected" : "Local Preview Mode"}
+          />
         </div>
 
-        <div>
-          <span className="text-[10px] font-mono uppercase tracking-wider text-offwhite-subtle block px-2.5 mb-2">
-            Dual-Surface Actions
-          </span>
-          <button
-            type="button"
-            onClick={openOfficeInNewWindow}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-offwhite bg-graphite-850 hover:bg-graphite-800 border border-graphite-750 transition-colors group text-left"
-            title="Open Daftar Live in a dedicated browser window (Two first-class surfaces)"
+        {/* Project Selector dropdown */}
+        <div className="px-1">
+          <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted block mb-1.5">
+            Project
+          </label>
+          <ProjectSwitcher />
+        </div>
+
+        {/* Primary Navigation */}
+        <nav className="space-y-1">
+          <Link
+            to={`/app/projects/${projectId}`}
+            className={`flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold transition-all ${
+              isDashboard && !isOffice && !isMissions
+                ? "bg-brand-accent text-brand-ink shadow-neo-sm"
+                : "text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover"
+            }`}
           >
-            <div className="flex items-center gap-2">
-              <ExternalLink className="w-3.5 h-3.5 text-accent-lime group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-              <span>Office in New Window</span>
+            <LayoutDashboard className="w-4 h-4 shrink-0" />
+            <span>Dashboard</span>
+          </Link>
+
+          <Link
+            to={currentProject ? `/app/projects/${projectId}#missions` : "/app"}
+            className={`flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold transition-all ${
+              isMissions
+                ? "bg-brand-accent text-brand-ink shadow-neo-sm"
+                : "text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover"
+            }`}
+          >
+            <CheckSquare className="w-4 h-4 shrink-0" />
+            <span>Missions</span>
+          </Link>
+
+          <Link
+            to="/app"
+            className="flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover transition-all"
+          >
+            <FolderGit2 className="w-4 h-4 shrink-0" />
+            <span>Projects</span>
+          </Link>
+
+          <Link
+            to={`/app/projects/${projectId}/office`}
+            className={`flex items-center justify-between px-3 py-2 rounded-md text-xs font-bold transition-all ${
+              isOffice
+                ? "bg-brand-accent text-brand-ink shadow-neo-sm"
+                : "text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span>Office</span>
             </div>
-            <span className="text-[10px] font-mono text-offwhite-faint">Popout</span>
-          </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openOfficeInNewWindow();
+              }}
+              title="Pop out in separate browser window"
+              className="text-workspace-muted hover:text-white"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          </Link>
+
+          <Link
+            to="/app/settings"
+            className="flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover transition-all"
+          >
+            <Settings className="w-4 h-4 shrink-0" />
+            <span>Settings</span>
+          </Link>
+        </nav>
+
+        {/* YOUR TEAM Agent Summary in Sidebar */}
+        <div className="pt-2 border-t border-workspace-border space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
+              Your Team
+            </span>
+            <span className="text-[10px] font-mono text-workspace-faint">
+              {agents.filter((a) => a.enabled).length}/{agents.length} Online
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            {agents.map((agent) => {
+              const liveState = agentsState[agent.id];
+              const isSelected = selectedAgentId === agent.id;
+              const isWorking = liveState?.status === "ACTIVE";
+
+              // Pixel icon emoji representation for sidebar
+              const iconEmoji =
+                agent.role === "MANAGER"
+                  ? "👔"
+                  : agent.role === "PRODUCT_MANAGER"
+                  ? "📋"
+                  : agent.role === "ENGINEER"
+                  ? "💻"
+                  : "🔍";
+
+              return (
+                <button
+                  key={agent.id}
+                  type="button"
+                  onClick={() => selectAgent(agent.id)}
+                  className={`w-full flex items-center justify-between p-2 rounded-md text-left transition-all ${
+                    isSelected
+                      ? "bg-workspace-card border border-brand-accent/50 text-white"
+                      : "hover:bg-workspace-hover text-workspace-text"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-sm select-none shrink-0">{iconEmoji}</span>
+                    <div className="truncate">
+                      <div className="text-xs font-semibold truncate leading-tight">
+                        {agent.display_name}
+                      </div>
+                      <div className="text-[10px] text-workspace-muted font-mono truncate">
+                        {agent.role === "MANAGER"
+                          ? "Planning & direction"
+                          : agent.role === "PRODUCT_MANAGER"
+                          ? "Product & research"
+                          : agent.role === "ENGINEER"
+                          ? "Implementation"
+                          : "Quality & review"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 pl-1">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        isWorking
+                          ? "bg-emerald-400 animate-pulse"
+                          : agent.enabled
+                          ? "bg-emerald-500/80"
+                          : "bg-zinc-600"
+                      }`}
+                    />
+                    <span className="text-[10px] font-mono text-workspace-muted hidden xl:inline">
+                      {isWorking ? "Active" : agent.enabled ? "Idle" : "M1"}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      <div className="p-4 border-t border-graphite-750/80 space-y-3">
-        <div className="flex items-center justify-between text-xs text-offwhite-muted">
-          <span className="text-[11px] font-mono text-offwhite-subtle">Reduced Motion</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={reducedMotion}
-            onClick={toggleReducedMotion}
-            className={`w-8 h-4 rounded-full transition-colors relative ${
-              reducedMotion ? "bg-accent-lime" : "bg-graphite-750"
-            }`}
-          >
-            <span
-              className={`block w-3 h-3 rounded-full bg-graphite-950 transition-transform ${
-                reducedMotion ? "translate-x-4" : "translate-x-0.5"
-              }`}
-            />
-          </button>
+      {/* Bottom Profile / Account Pill */}
+      <div className="p-4 border-t border-workspace-border flex items-center justify-between bg-workspace-card/40">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-brand-accent text-brand-ink font-bold flex items-center justify-center text-xs font-display">
+            R
+          </div>
+          <div className="truncate">
+            <div className="text-xs font-bold text-workspace-text truncate leading-tight">
+              rupesh
+            </div>
+            <div className="text-[10px] font-mono text-workspace-muted truncate">
+              @rupeshhh007
+            </div>
+          </div>
         </div>
 
-        <div className="pt-2 border-t border-graphite-750/60 flex items-center justify-between text-[10px] font-mono text-offwhite-subtle">
-          <span className="flex items-center gap-1.5">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isBackendAvailable ? "bg-emerald-400" : "bg-purple-400"
-              }`}
-            />
-            <span>{isBackendAvailable ? "Backend Live" : "Contract Fixture"}</span>
-          </span>
-          <span>v0.1.0</span>
-        </div>
+        <Link
+          to="/"
+          className="text-workspace-muted hover:text-white transition-colors"
+          title="Return to Landing Page"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </Link>
       </div>
     </aside>
   );

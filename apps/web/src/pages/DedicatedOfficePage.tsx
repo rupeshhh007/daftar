@@ -3,8 +3,8 @@ import { useParams, Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ExternalLink,
-  Activity,
   Info,
+  Activity,
 } from "lucide-react";
 import { OfficeCanvas } from "@daftar/office-scene";
 import { AgentDetailsPanel } from "../components/AgentDetailsPanel";
@@ -19,7 +19,7 @@ export const DedicatedOfficePage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const isPopup = searchParams.get("window") === "true" || searchParams.get("popup") === "true";
 
-  const { currentProject } = useProjects();
+  const { currentProject, isBackendAvailable } = useProjects();
   const {
     agentsState,
     selectedAgentId,
@@ -29,7 +29,7 @@ export const DedicatedOfficePage: React.FC = () => {
     connectionStatus,
   } = useOffice();
 
-  const [showLegend, setShowLegend] = useState(true);
+  const [showLegend, setShowLegend] = useState(false);
   const [showTimeline, setShowTimeline] = useState(false);
 
   const openOfficeInNewWindow = () => {
@@ -46,42 +46,47 @@ export const DedicatedOfficePage: React.FC = () => {
   };
 
   return (
-    <div className="relative w-full h-screen min-h-screen flex flex-col bg-graphite-950 overflow-hidden font-sans select-none">
-      {/* Top Floating Control Bar */}
-      <header className="h-12 border-b border-graphite-800 bg-graphite-900/90 backdrop-blur-md px-4 flex items-center justify-between z-30 shrink-0">
-        <div className="flex items-center gap-3">
+    <div className="relative w-full h-screen min-h-screen flex flex-col bg-workspace-bg overflow-hidden font-sans select-none">
+      {/* Top HUD Control Bar */}
+      <header className="h-14 border-b border-workspace-border bg-workspace-surface/95 backdrop-blur-md px-5 flex items-center justify-between z-30 shrink-0">
+        <div className="flex items-center gap-4">
           {!isPopup && (
             <Link
               to={`/app/projects/${projectId || currentProject?.id}`}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-graphite-850 hover:bg-graphite-800 text-offwhite-dim hover:text-offwhite text-xs font-medium border border-graphite-750 transition-colors"
+              className="p-1.5 rounded bg-workspace-card hover:bg-workspace-hover text-workspace-text border border-workspace-border text-xs flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Dashboard</span>
+              <span className="font-bold text-xs">Dashboard</span>
             </Link>
           )}
 
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-semibold text-offwhite">
-              {currentProject?.name || "Daftar Live"}
+          <div className="flex items-center gap-2.5">
+            <span className="font-display text-lg font-black text-white tracking-tight">
+              daftar<span className="text-brand-accent">.</span>live
             </span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-accent-lime/10 text-accent-lime border border-accent-lime/20">
-              Interactive 2D Office
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Live Office</span>
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Right HUD Controls */}
+        <div className="flex items-center gap-3">
           <EventConnectionStatus status={connectionStatus} />
+
+          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded bg-workspace-bg border border-workspace-border text-xs font-mono text-workspace-muted">
+            <span>4 agents online</span>
+          </div>
 
           <button
             type="button"
             onClick={() => setShowLegend((prev) => !prev)}
-            className={`px-2.5 py-1 rounded-md text-xs font-mono border transition-colors flex items-center gap-1 ${
+            className={`px-2.5 py-1 rounded text-xs font-mono border transition-colors flex items-center gap-1.5 ${
               showLegend
-                ? "bg-accent-lime/10 text-accent-lime border-accent-lime/30"
-                : "bg-graphite-850 text-offwhite-dim hover:text-offwhite border-graphite-750"
+                ? "bg-brand-accent text-brand-ink border-brand-accent"
+                : "bg-workspace-card text-workspace-muted hover:text-white border-workspace-border"
             }`}
-            title="Toggle Zone Legend"
           >
             <Info className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Legend</span>
@@ -90,33 +95,31 @@ export const DedicatedOfficePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowTimeline((prev) => !prev)}
-            className={`px-2.5 py-1 rounded-md text-xs font-mono border transition-colors flex items-center gap-1 ${
+            className={`px-2.5 py-1 rounded text-xs font-mono border transition-colors flex items-center gap-1.5 ${
               showTimeline
-                ? "bg-accent-lime/10 text-accent-lime border-accent-lime/30"
-                : "bg-graphite-850 text-offwhite-dim hover:text-offwhite border-graphite-750"
+                ? "bg-brand-accent text-brand-ink border-brand-accent"
+                : "bg-workspace-card text-workspace-muted hover:text-white border-workspace-border"
             }`}
-            title="Toggle Mini Timeline"
           >
             <Activity className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Activity</span>
+            <span className="hidden sm:inline">Stream</span>
           </button>
 
           {!isPopup && (
             <button
               type="button"
               onClick={openOfficeInNewWindow}
-              className="px-2.5 py-1 rounded-md bg-graphite-850 hover:bg-graphite-800 text-offwhite-dim hover:text-offwhite text-xs font-mono border border-graphite-750 transition-colors flex items-center gap-1"
-              title="Pop out into separate browser window"
+              className="btn-neo bg-brand-accent text-brand-ink text-xs px-3 py-1 uppercase font-bold tracking-wider flex items-center gap-1.5"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-accent-lime" />
-              <span className="hidden sm:inline">Popout</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Popout</span>
             </button>
           )}
         </div>
       </header>
 
       {/* Main PixiJS 2D Canvas Surface */}
-      <div className="relative flex-1 w-full h-full overflow-hidden bg-graphite-950">
+      <div className="relative flex-1 w-full h-full overflow-hidden bg-[#090a0f]">
         <OfficeCanvas
           agents={agentsState}
           selectedAgentId={selectedAgentId}
@@ -126,27 +129,50 @@ export const DedicatedOfficePage: React.FC = () => {
           className="w-full h-full"
         />
 
-        {/* Floating Agent Details Panel (Top-Right) */}
+        {/* Right Slide-out Agent Inspector Drawer */}
         {selectedAgentId && (
           <div className="absolute top-4 right-4 z-20 max-w-sm w-full">
             <AgentDetailsPanel />
           </div>
         )}
 
-        {/* Floating Zone Legend (Bottom-Left) */}
+        {/* Floating Zone Legend (Left-Bottom) */}
         {showLegend && (
-          <div className="absolute bottom-4 left-4 z-20 max-w-xs w-full">
+          <div className="absolute bottom-16 left-4 z-20 max-w-xs w-full">
             <OfficeLegend />
           </div>
         )}
 
-        {/* Floating Mini Activity Timeline (Bottom-Right) */}
+        {/* Floating Mini Activity Timeline (Right-Bottom) */}
         {showTimeline && (
-          <div className="absolute bottom-16 right-4 z-20 w-80 max-h-[360px] shadow-2xl">
+          <div className="absolute bottom-16 right-4 z-20 w-80 max-h-[380px] shadow-2xl">
             <LiveActivityTimeline />
           </div>
         )}
       </div>
+
+      {/* Bottom HUD Status Bar */}
+      <footer className="h-10 border-t border-workspace-border bg-workspace-surface/90 px-4 flex items-center justify-between text-xs font-mono text-workspace-muted z-20 shrink-0">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            <span>4 agents online</span>
+          </div>
+
+          <div className="hidden sm:flex items-center gap-1.5">
+            <span className="text-workspace-faint">•</span>
+            <span>{isBackendAvailable ? "Connected to local backend" : "Sample Preview Mode"}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 text-[11px] text-workspace-faint">
+          <span className="hidden md:inline">Click agent to inspect</span>
+          <span className="hidden md:inline">•</span>
+          <span>Drag to pan</span>
+          <span>•</span>
+          <span>Scroll to zoom</span>
+        </div>
+      </footer>
     </div>
   );
 };

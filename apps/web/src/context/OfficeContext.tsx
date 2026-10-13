@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import {
   OfficeEventAdapter,
   type AgentVisualState,
@@ -14,6 +14,7 @@ import type {
   RunSnapshotResponse,
 } from "../types";
 import { useProjects } from "./ProjectContext";
+import { RunEventSubscriber } from "../api/events";
 
 interface OfficeContextValue {
   agentsState: AgentVisualStateMap;
@@ -24,18 +25,20 @@ interface OfficeContextValue {
   connectionStatus: ConnectionStatus;
   reducedMotion: boolean;
   isApprovalPending: boolean;
+  activeRunId: string | null;
   selectAgent: (agentId: string | null) => void;
   applyEvent: (event: EventEnvelope) => void;
   setSnapshot: (snapshot: RunSnapshotResponse | null) => void;
-  setConnectionStatus: (status: ConnectionStatus) => void;
+  setActiveRunId: (runId: string | null) => void;
   toggleReducedMotion: () => void;
 }
 
 const OfficeContext = createContext<OfficeContextValue | null>(null);
 
 export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { agents, previewMode } = useProjects();
+  const { agents, currentProject, previewMode, isBackendAvailable } = useProjects();
 
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [runSnapshot, setRunSnapshot] = useState<RunSnapshotResponse | null>(null);
   const [events, setEvents] = useState<EventEnvelope[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
@@ -47,29 +50,81 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return false;
   });
 
-  // Agents visual state
   const [agentsState, setAgentsState] = useState<AgentVisualStateMap>({});
+  const subscriberRef = useRef<RunEventSubscriber | null>(null);
 
-  // Initialize or reconcile when project agents or runSnapshot changes
+  // Clear events and run state when switching projects to prevent state leakage
   useEffect(() => {
-    if (agents.length === 0) return;
+    setActiveRunId(null);
+    setRunSnapshot(null);
+    setEvents([]);
+    setSelectedAgentId(null);
+    if (subscriberRef.current) {
+      subscriberRef.current.disconnect();
+      subscriberRef.current = null;
+    }
+  }, [currentProject?.id]);
 
+  // Initialize and reconcile visual state from agents and current snapshot
+  useEffect(() => {
     if (previewMode) {
       setRunSnapshot(FIXTURE_RUN_SNAPSHOT);
       setEvents(FIXTURE_EVENTS);
       setConnectionStatus("preview_mode");
-
       const initial = OfficeEventAdapter.reconcileFromSnapshot(
         agents,
         FIXTURE_RUN_SNAPSHOT
       );
       setAgentsState(initial);
-    } else {
-      const initial = OfficeEventAdapter.reconcileFromSnapshot(agents, runSnapshot);
-      setAgentsState(initial);
-      setConnectionStatus("connected");
+      return;
     }
-  }, [agents, previewMode, runSnapshot]);
+
+    if (agents.length === 0) {
+      setAgentsState({});
+      setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
+      return;
+    }
+
+    const initial = OfficeEventAdapter.reconcileFromSnapshot(agents, runSnapshot);
+    setAgentsState(initial);
+
+    // If no active run is being streamed, report backend connectivity status truthfully
+    if (!activeRunId) {
+      setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
+    }
+  }, [agents, previewMode, runSnapshot, isBackendAvailable, activeRunId]);
+
+  // Wire live event subscriber lifecycle when activeRunId is set and not in preview mode
+  useEffect(() => {
+    if (previewMode || !activeRunId || !isBackendAvailable) {
+      if (subscriberRef.current) {
+        subscriberRef.current.disconnect();
+        subscriberRef.current = null;
+      }
+      return;
+    }
+
+    const subscriber = new RunEventSubscriber({
+      runId: activeRunId,
+      onEvent: (event) => {
+        applyEvent(event);
+      },
+      onStatusChange: (status) => {
+        setConnectionStatus(status);
+      },
+      onError: (err) => {
+        console.warn("Event subscriber encountered error:", err);
+      },
+    });
+
+    subscriberRef.current = subscriber;
+    subscriber.connect();
+
+    return () => {
+      subscriber.disconnect();
+      subscriberRef.current = null;
+    };
+  }, [activeRunId, previewMode, isBackendAvailable]);
 
   const selectAgent = useCallback((agentId: string | null) => {
     setSelectedAgentId(agentId);
@@ -77,8 +132,8 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const applyEvent = useCallback((event: EventEnvelope) => {
     setEvents((prev) => {
-      // Deduplicate
-      if (prev.some((e) => e.run_seq === event.run_seq)) return prev;
+      const key = `${event.run_id}:${event.run_seq}`;
+      if (prev.some((e) => `${e.run_id}:${e.run_seq}` === key)) return prev;
       return [...prev, event];
     });
 
@@ -113,10 +168,11 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         connectionStatus,
         reducedMotion,
         isApprovalPending,
+        activeRunId,
         selectAgent,
         applyEvent,
         setSnapshot,
-        setConnectionStatus,
+        setActiveRunId,
         toggleReducedMotion,
       }}
     >

@@ -27,7 +27,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
       - run: uv sync --frozen --extra dev
@@ -55,3 +54,22 @@ jobs:
       - run: pnpm contracts:generate
       - run: pnpm contracts:check
       - run: git diff --exit-code -- packages/contracts/src/schema.ts
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: TypeScript typecheck
+        run: pnpm -r check
+      - name: Unit & Integration tests
+        run: pnpm test
+      - name: Production build
+        run: pnpm -r build

@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, FolderGit2, ArrowRight, Building2, Bot } from "lucide-react";
+import { Plus, Search, ArrowRight, AlertCircle } from "lucide-react";
 import { useProjects } from "../context/ProjectContext";
 
 export const ProjectsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { projects, createProject, selectProject } = useProjects();
+  const { projects, createProject, selectProject, isBackendAvailable, previewMode, enablePreviewMode } = useProjects();
 
+  const [search, setSearch] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
@@ -27,33 +28,74 @@ export const ProjectsPage: React.FC = () => {
     }
   };
 
+  const filteredProjects = projects.filter((p) =>
+    p.name.toLowerCase().includes(search.toLowerCase())
+  );
+
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8 font-sans">
-      <div className="flex items-center justify-between pb-6 border-b border-graphite-800">
+    <div className="p-6 md:p-8 max-w-6xl mx-auto w-full space-y-8 font-sans">
+      {/* Top Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-workspace-border">
         <div>
-          <h1 className="text-2xl font-bold text-offwhite tracking-tight">Daftar Workspaces</h1>
-          <p className="text-xs text-offwhite-muted mt-1">
-            Select a project or create a new workspace to begin multi-agent mission planning.
+          <h1 className="font-display text-3xl font-black text-workspace-text tracking-tight">
+            Projects
+          </h1>
+          <p className="text-xs text-workspace-muted mt-1">
+            Your multi-agent AI engineering workspaces.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setIsCreating(true)}
-          className="px-4 py-2 rounded-lg bg-accent-lime hover:bg-accent-lime-hover text-graphite-950 font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-sm shadow-accent-lime/10"
+          className="btn-neo bg-brand-accent text-brand-ink text-xs px-4 py-2 uppercase font-bold tracking-wider flex items-center gap-1.5"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4 stroke-[3]" />
           <span>New Project</span>
         </button>
       </div>
 
+      {/* Backend Status Notice if Offline */}
+      {!isBackendAvailable && !previewMode && (
+        <div className="p-4 border border-amber-800/60 bg-amber-950/20 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>Local backend is offline on http://localhost:8000. Start PostgreSQL & FastAPI to sync real projects.</span>
+          </div>
+          <button
+            type="button"
+            onClick={enablePreviewMode}
+            className="btn-neo bg-amber-400 text-black text-xs px-3 py-1 font-mono uppercase"
+          >
+            Explore with Sample Projects
+          </button>
+        </div>
+      )}
+
+      {/* Search and Filters Bar */}
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-workspace-muted absolute left-3 top-2.5" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search projects..."
+            className="w-full pl-9 pr-3 py-2 bg-workspace-surface border border-workspace-border text-xs text-workspace-text placeholder:text-workspace-muted focus:outline-none focus:border-brand-accent transition-colors"
+          />
+        </div>
+      </div>
+
+      {/* Quick Create Dialog */}
       {isCreating && (
-        <div className="p-6 rounded-xl bg-graphite-900 border border-graphite-750 shadow-xl space-y-4">
-          <h2 className="text-sm font-semibold text-offwhite">Initialize New Engineering Project</h2>
+        <div className="p-6 border-2 border-brand-accent bg-workspace-surface shadow-neo space-y-4">
+          <h2 className="font-display font-bold text-sm text-workspace-text uppercase">
+            Initialize New Engineering Project
+          </h2>
           <form onSubmit={handleCreate} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-mono text-offwhite-muted mb-1">
+                <label className="block text-xs font-mono text-workspace-muted mb-1">
                   Project Name
                 </label>
                 <input
@@ -61,13 +103,13 @@ export const ProjectsPage: React.FC = () => {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Distributed Task Queue"
-                  className="w-full px-3.5 py-2 rounded-lg bg-graphite-850 border border-graphite-700 text-offwhite text-xs placeholder:text-offwhite-subtle focus:outline-none focus:border-accent-lime"
+                  placeholder="e.g. distributed-task-queue"
+                  className="w-full p-2.5 bg-workspace-bg border border-workspace-border text-xs text-workspace-text placeholder:text-workspace-muted focus:outline-none focus:border-brand-accent"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono text-offwhite-muted mb-1">
+                <label className="block text-xs font-mono text-workspace-muted mb-1">
                   Description
                 </label>
                 <input
@@ -75,25 +117,25 @@ export const ProjectsPage: React.FC = () => {
                   value={desc}
                   onChange={(e) => setDesc(e.target.value)}
                   placeholder="Goals and scope for this repository..."
-                  className="w-full px-3.5 py-2 rounded-lg bg-graphite-850 border border-graphite-700 text-offwhite text-xs placeholder:text-offwhite-subtle focus:outline-none focus:border-accent-lime"
+                  className="w-full p-2.5 bg-workspace-bg border border-workspace-border text-xs text-workspace-text placeholder:text-workspace-muted focus:outline-none focus:border-brand-accent"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setIsCreating(false)}
-                className="px-3 py-1.5 text-xs text-offwhite-muted hover:text-offwhite"
+                className="px-3 py-1.5 text-xs text-workspace-muted hover:text-white"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting || !name.trim()}
-                className="px-4 py-2 rounded-lg bg-accent-lime hover:bg-accent-lime-hover text-graphite-950 font-semibold text-xs disabled:opacity-50"
+                className="btn-neo bg-brand-accent text-brand-ink text-xs px-4 py-1.5 uppercase font-bold disabled:opacity-50"
               >
-                {submitting ? "Initializing..." : "Create Project"}
+                {submitting ? "Creating..." : "Create Project"}
               </button>
             </div>
           </form>
@@ -101,53 +143,51 @@ export const ProjectsPage: React.FC = () => {
       )}
 
       {/* Projects Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {projects.map((proj) => (
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {filteredProjects.map((proj) => (
           <div
             key={proj.id}
-            className="p-6 rounded-xl bg-graphite-900 border border-graphite-800 hover:border-graphite-700 transition-all flex flex-col justify-between space-y-4 group"
+            className="border border-workspace-border bg-workspace-surface p-5 flex flex-col justify-between space-y-4 hover:border-zinc-500 transition-colors group"
           >
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <FolderGit2 className="w-4 h-4 text-accent-lime" />
-                  <h3 className="text-base font-semibold text-offwhite group-hover:text-accent-lime transition-colors">
-                    {proj.name}
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-offwhite-subtle">
-                  ID: {proj.id.slice(0, 8)}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-display font-bold text-base text-workspace-text group-hover:text-brand-accent transition-colors">
+                  {proj.name}
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                  Active
                 </span>
               </div>
 
-              <p className="text-xs text-offwhite-muted leading-relaxed">
-                {proj.description || "No description provided."}
+              <p className="text-xs text-workspace-muted leading-relaxed line-clamp-2">
+                {proj.description || "The core multi-agent AI engineering platform workspace."}
               </p>
             </div>
 
-            <div className="pt-4 border-t border-graphite-800 flex items-center justify-between">
-              <span className="text-[11px] font-mono text-offwhite-subtle flex items-center gap-1">
-                <Bot className="w-3.5 h-3.5" />
-                <span>4 AI Agents Configured</span>
-              </span>
+            {/* Project metadata & agent avatars */}
+            <div className="pt-3 border-t border-workspace-border space-y-3">
+              <div className="flex items-center justify-between text-[11px] font-mono text-workspace-muted">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm">👔</span>
+                  <span className="text-sm">📋</span>
+                  <span className="text-sm">💻</span>
+                  <span className="text-sm">🔍</span>
+                </div>
+                <span>4 agents</span>
+              </div>
 
-              <div className="flex items-center gap-2">
-                <Link
-                  to={`/app/projects/${proj.id}/office`}
-                  className="px-2.5 py-1.5 rounded-lg bg-graphite-800 hover:bg-graphite-750 text-offwhite-dim hover:text-offwhite text-xs font-mono flex items-center gap-1 transition-colors"
-                  title="Open Living Office"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-accent-lime" />
-                  <span>Office</span>
-                </Link>
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[10px] font-mono text-workspace-muted">
+                  Updated recently
+                </span>
 
                 <Link
                   to={`/app/projects/${proj.id}`}
                   onClick={() => selectProject(proj.id)}
-                  className="px-3 py-1.5 rounded-lg bg-graphite-800 hover:bg-graphite-750 text-offwhite text-xs font-medium flex items-center gap-1.5 transition-colors"
+                  className="btn-neo bg-workspace-card text-workspace-text group-hover:bg-brand-accent group-hover:text-brand-ink text-xs px-3 py-1 flex items-center gap-1.5"
                 >
-                  <span>Dashboard</span>
-                  <ArrowRight className="w-3 h-3 text-accent-lime" />
+                  <span>Open</span>
+                  <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
             </div>

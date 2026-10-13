@@ -13,45 +13,45 @@ import type {
 export const OFFICE_ZONES: Record<OfficeZone, ZoneDefinition> = {
   PLANNING_HUB: {
     id: "PLANNING_HUB",
-    name: "Planning Hub",
-    description: "Central executive table for mission scoping & architectural outlines",
-    bounds: { x: 210, y: 100, width: 320, height: 210 },
-    accentColor: "#38bdf8", // Sky
+    name: "Planning Studio",
+    description: "Central executive table with architectural diagrams, papers, and whiteboard",
+    bounds: { x: 230, y: 110, width: 340, height: 230 },
+    accentColor: "#38bdf8",
   },
   PM_LAB: {
     id: "PM_LAB",
-    name: "Product & Spec Lab",
-    description: "Task decomposition, user story breakdown, and requirements definition",
-    bounds: { x: 570, y: 100, width: 280, height: 210 },
-    accentColor: "#a3e635", // Lime
+    name: "Product & Spec Corner",
+    description: "Task decomposition, requirements definition, and user story research",
+    bounds: { x: 60, y: 110, width: 160, height: 210 },
+    accentColor: "#a3e635",
   },
   APPROVAL_ZONE: {
     id: "APPROVAL_ZONE",
-    name: "Approval & Decision Gate",
-    description: "Formal sign-off podium where plan proposals await human decision",
-    bounds: { x: 400, y: 320, width: 200, height: 120 },
-    accentColor: "#facc15", // Amber
+    name: "Approval Lounge",
+    description: "Cozy waiting area with leather sofa, rug, and coffee table for paused tasks",
+    bounds: { x: 610, y: 110, width: 230, height: 210 },
+    accentColor: "#facc15",
   },
   ENGINEERING_PIT: {
     id: "ENGINEERING_PIT",
-    name: "Engineering Pit",
-    description: "Workstations for future implementation agents (Milestone 2+)",
-    bounds: { x: 160, y: 440, width: 340, height: 180 },
-    accentColor: "#94a3b8", // Slate
+    name: "Engineering Station",
+    description: "Dual-monitor workstations with syntax displays and mechanical keyboards",
+    bounds: { x: 180, y: 380, width: 280, height: 220 },
+    accentColor: "#94a3b8",
   },
   REVIEW_CORNER: {
     id: "REVIEW_CORNER",
-    name: "Quality & Review Station",
-    description: "Diff inspection and verification station (Milestone 3+)",
-    bounds: { x: 550, y: 440, width: 300, height: 180 },
-    accentColor: "#c084fc", // Purple
+    name: "Review Corner",
+    description: "Diff inspection monitor, verification station, and quality audit desk",
+    bounds: { x: 500, y: 380, width: 280, height: 220 },
+    accentColor: "#c084fc",
   },
   LOUNGE_AREA: {
     id: "LOUNGE_AREA",
-    name: "Breakroom & Coffee Bar",
-    description: "Espresso machine, water cooler, and ambient recharge space",
-    bounds: { x: 50, y: 220, width: 140, height: 200 },
-    accentColor: "#2dd4bf", // Teal
+    name: "Breakroom & Refreshments",
+    description: "Espresso machine, mug rack, water cooler, and ambient chill zone",
+    bounds: { x: 50, y: 360, width: 110, height: 240 },
+    accentColor: "#2dd4bf",
   },
 };
 
@@ -60,34 +60,36 @@ export const DEFAULT_STATION_COORDINATES: Record<
   { home: { x: number; y: number }; working: { x: number; y: number }; stationName: string }
 > = {
   MANAGER: {
-    home: { x: 290, y: 210 },
-    working: { x: 380, y: 205 }, // Planning table
-    stationName: "Planning Conference Hub",
+    home: { x: 400, y: 180 },
+    working: { x: 400, y: 220 }, // Central planning table
+    stationName: "Planning Studio",
   },
   PRODUCT_MANAGER: {
-    home: { x: 670, y: 200 },
-    working: { x: 670, y: 200 }, // PM Desk
-    stationName: "Product Specification Desk",
+    home: { x: 130, y: 200 },
+    working: { x: 130, y: 200 }, // Product desk
+    stationName: "Product & Spec Station",
   },
   ENGINEER: {
-    home: { x: 320, y: 530 },
-    working: { x: 320, y: 530 }, // Workstation 1
+    home: { x: 310, y: 470 },
+    working: { x: 310, y: 470 }, // Dual monitor desk
     stationName: "Engineering Station 01",
   },
   REVIEWER: {
-    home: { x: 680, y: 530 },
-    working: { x: 680, y: 530 }, // Review station
-    stationName: "Review & Quality Station",
+    home: { x: 630, y: 470 },
+    working: { x: 630, y: 470 }, // Review desk
+    stationName: "Review Station",
   },
 };
 
-export const APPROVAL_PODIUM_POS = { x: 500, y: 370 };
+// Approval area: Cozy waiting sofa in the lounge
+export const APPROVAL_PODIUM_POS = { x: 710, y: 220 };
 
 /**
  * Pure, deterministic adapter converting backend domain snapshots and events into visual agent state.
- * Strictly adheres to Milestone 1 rules:
+ * Strictly adheres to truth in engineering:
  * - No fake activity invented.
  * - Engineers and Reviewers remain idle/unactivated until live events dictate.
+ * - No assuming both Manager and PM are working simultaneously unless individual status or events verify.
  * - Deduplication via sequence and event ID.
  */
 export class OfficeEventAdapter {
@@ -117,14 +119,16 @@ export class OfficeEventAdapter {
       // Reconcile with run snapshot if present
       if (runSnapshot && runSnapshot.run) {
         const run = runSnapshot.run;
+
         if (run.state === "PLANNING") {
-          if (agent.role === "MANAGER") {
+          // Only mark the agent active if its explicit status is ACTIVE, or if it is Manager leading planning
+          if (agent.role === "MANAGER" && agent.enabled) {
             status = "ACTIVE";
             currentActivity = "outlining";
             bubbleText = "Outlining project plan";
             bubbleType = "working";
             targetPos = { ...station.working };
-          } else if (agent.role === "PRODUCT_MANAGER") {
+          } else if (agent.role === "PRODUCT_MANAGER" && agent.status === "ACTIVE") {
             status = "ACTIVE";
             currentActivity = "drafting_tasks";
             bubbleText = "Drafting task breakdown";
@@ -132,10 +136,16 @@ export class OfficeEventAdapter {
             targetPos = { ...station.working };
           }
         } else if (run.state === "AWAITING_APPROVAL") {
-          if (agent.role === "MANAGER" || agent.role === "PRODUCT_MANAGER") {
+          if (agent.role === "MANAGER") {
             status = "WAITING_FOR_APPROVAL";
             currentActivity = "awaiting_approval";
             bubbleText = "Plan proposed • Waiting for approval";
+            bubbleType = "waiting";
+            targetPos = { ...APPROVAL_PODIUM_POS };
+          } else if (agent.role === "PRODUCT_MANAGER" && agent.status === "ACTIVE") {
+            status = "WAITING_FOR_APPROVAL";
+            currentActivity = "awaiting_approval";
+            bubbleText = "Waiting for human sign-off";
             bubbleType = "waiting";
             targetPos = { ...APPROVAL_PODIUM_POS };
           }
@@ -152,9 +162,11 @@ export class OfficeEventAdapter {
             bubbleType = "info";
           }
         } else if (run.state === "FAILED") {
-          status = "ERROR";
-          bubbleText = run.error_code ? `Error: ${run.error_code}` : "Planning failed";
-          bubbleType = "error";
+          if (agent.status === "ACTIVE" || agent.role === "MANAGER") {
+            status = "ERROR";
+            bubbleText = run.error_code ? `Error: ${run.error_code}` : "Planning failed";
+            bubbleType = "error";
+          }
         }
       }
 
@@ -260,9 +272,9 @@ export class OfficeEventAdapter {
       }
 
       case "approval.requested": {
-        // Move active planners to approval podium
+        // Move active planning agent to approval waiting area
         for (const [id, agentState] of Object.entries(nextState)) {
-          if (agentState.role === "MANAGER" || agentState.role === "PRODUCT_MANAGER") {
+          if (agentState.status === "ACTIVE" && (agentState.role === "MANAGER" || agentState.role === "PRODUCT_MANAGER")) {
             nextState[id] = {
               ...agentState,
               status: "WAITING_FOR_APPROVAL",
@@ -357,7 +369,7 @@ export class OfficeEventAdapter {
       case "run.state_changed": {
         if (payload.state === "AWAITING_APPROVAL") {
           for (const [id, agentState] of Object.entries(nextState)) {
-            if (agentState.role === "MANAGER" || agentState.role === "PRODUCT_MANAGER") {
+            if (agentState.status === "ACTIVE" && (agentState.role === "MANAGER" || agentState.role === "PRODUCT_MANAGER")) {
               nextState[id] = {
                 ...agentState,
                 status: "WAITING_FOR_APPROVAL",

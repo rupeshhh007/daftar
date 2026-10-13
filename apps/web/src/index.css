@@ -15,8 +15,8 @@
   }
 
   body {
-    background-color: #0b0c10;
-    color: #f5f6f8;
+    background-color: #0c0d11;
+    color: #edebe6;
     overflow-x: hidden;
   }
 }
@@ -28,14 +28,44 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #111318;
+  background: #12141a;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #282e3d;
-  border-radius: 3px;
+  background: #232634;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #384156;
+  background: #3d445c;
+}
+
+/* Neobrutalist button & element classes */
+.btn-neo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  border: 2px solid #000000;
+  box-shadow: 3px 3px 0px #000000;
+  transition: all 0.1s ease-in-out;
+}
+
+.btn-neo:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #000000;
+}
+
+.btn-neo:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px #000000;
+}
+
+/* Pixel art crisp rendering */
+.pixelated {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
