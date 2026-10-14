@@ -60,24 +60,24 @@ export const DEFAULT_STATION_COORDINATES: Record<
   { home: { x: number; y: number }; working: { x: number; y: number }; stationName: string }
 > = {
   MANAGER: {
-    home: { x: 420, y: 195 },
-    working: { x: 420, y: 225 }, // Central planning table
-    stationName: "Planning Studio",
+    home: { x: 420, y: 185 },
+    working: { x: 420, y: 185 }, // Central collaboration table - North Head
+    stationName: "Collaboration Hub (Lead)",
   },
   PRODUCT_MANAGER: {
-    home: { x: 120, y: 195 },
-    working: { x: 120, y: 195 }, // Product desk
-    stationName: "Product & Spec Station",
+    home: { x: 335, y: 220 },
+    working: { x: 335, y: 220 }, // Central collaboration table - West Side
+    stationName: "Collaboration Hub (Product)",
   },
   ENGINEER: {
-    home: { x: 260, y: 410 },
-    working: { x: 260, y: 410 }, // Dual monitor desk
-    stationName: "Engineering Station 01",
+    home: { x: 505, y: 220 },
+    working: { x: 505, y: 220 }, // Central collaboration table - East Side
+    stationName: "Collaboration Hub (Engineering)",
   },
   REVIEWER: {
-    home: { x: 570, y: 410 },
-    working: { x: 570, y: 410 }, // Review desk
-    stationName: "Review Station",
+    home: { x: 420, y: 260 },
+    working: { x: 420, y: 260 }, // Central collaboration table - South Head
+    stationName: "Collaboration Hub (Quality)",
   },
 };
 

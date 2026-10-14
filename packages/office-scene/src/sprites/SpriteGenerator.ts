@@ -1116,4 +1116,85 @@ export class SpriteGenerator {
     this.textureCache.set(key, texture);
     return texture;
   }
+
+  /**
+   * Adorable sleeping dog curled on pet rug with bone (Reference 03).
+   */
+  static getSleepingDogTexture(): Texture {
+    const key = "furniture_sleeping_dog";
+    if (this.textureCache.has(key)) return this.textureCache.get(key)!;
+
+    const width = 44;
+    const height = 28;
+    const { canvas, ctx } = this.createCanvas(width, height);
+
+    // Oval pet rug
+    ctx.fillStyle = "#78350f";
+    ctx.beginPath();
+    ctx.ellipse(22, 16, 20, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sleeping puppy body
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath();
+    ctx.ellipse(18, 14, 11, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // White chest & muzzle
+    ctx.fillStyle = "#fffbeb";
+    ctx.beginPath();
+    ctx.ellipse(13, 12, 5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brown floppy ear
+    ctx.fillStyle = "#92400e";
+    ctx.beginPath();
+    ctx.ellipse(15, 8, 4, 3, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute bone
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(30, 15, 8, 3);
+    ctx.fillRect(29, 14, 3, 5);
+    ctx.fillRect(36, 14, 3, 5);
+
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = "nearest";
+    this.textureCache.set(key, texture);
+    return texture;
+  }
+
+  /**
+   * Entryway doormat with "GOOD IDEAS DESERVE A WHOLE TEAM." (Reference 03).
+   */
+  static getDoormatTexture(): Texture {
+    const key = "furniture_entry_doormat";
+    if (this.textureCache.has(key)) return this.textureCache.get(key)!;
+
+    const width = 110;
+    const height = 44;
+    const { canvas, ctx } = this.createCanvas(width, height);
+
+    // Dark woven coir mat
+    ctx.fillStyle = "#271c14";
+    ctx.fillRect(2, 2, 106, 40);
+
+    // Border
+    ctx.strokeStyle = "#451a03";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(3, 3, 104, 38);
+
+    // Text in golden thread
+    ctx.fillStyle = "#d4a373";
+    ctx.font = "bold 7px 'Inter', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GOOD IDEAS", 55, 16);
+    ctx.fillText("DESERVE A", 55, 26);
+    ctx.fillText("WHOLE TEAM.", 55, 36);
+
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = "nearest";
+    this.textureCache.set(key, texture);
+    return texture;
+  }
 }

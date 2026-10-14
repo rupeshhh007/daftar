@@ -6,7 +6,6 @@ import {
   Text,
   TextStyle,
 } from "pixi.js";
-import { OFFICE_ZONES } from "./adapter/OfficeEventAdapter";
 import { SpriteGenerator } from "./sprites/SpriteGenerator";
 import type { AgentVisualStateMap } from "./types";
 
@@ -226,34 +225,7 @@ export class OfficeScene {
       }
     }
 
-    // 3. Planning Studio Area: Executive dark walnut parquet inlay
-    const pBounds = OFFICE_ZONES.PLANNING_HUB.bounds;
-    g.roundRect(pBounds.x - 6, pBounds.y - 6, pBounds.width + 12, pBounds.height + 12, 8);
-    g.fill({ color: 0x543621 });
-    g.stroke({ width: 2, color: 0xca8a04, alpha: 0.6 }); // Subtle brass border inlay
-
-    // 4. Engineering Pit: Modern dark slate / graphite tile flooring
-    g.roundRect(170, 330, 275, 175, 6);
-    g.fill({ color: 0x181a20 });
-    g.stroke({ width: 1.5, color: 0x272b35 });
-    // Slate tile grid (32px squares)
-    for (let tx = 170; tx <= 445; tx += 34) {
-      g.moveTo(tx, 330);
-      g.lineTo(tx, 505);
-      g.stroke({ width: 1, color: 0x242833, alpha: 0.5 });
-    }
-    for (let ty = 330; ty <= 505; ty += 35) {
-      g.moveTo(170, ty);
-      g.lineTo(445, ty);
-      g.stroke({ width: 1, color: 0x242833, alpha: 0.5 });
-    }
-
-    // 5. Breakroom / Coffee Bar: Terracotta tiles
-    g.roundRect(24, 330, 132, 175, 6);
-    g.fill({ color: 0x78350f });
-    g.stroke({ width: 1.5, color: 0x451a03 });
-
-    // 6. Wall shadow under north wall
+    // 3. Wall shadow under north wall
     g.rect(16, 92, 808, 8);
     g.fill({ color: 0x000000, alpha: 0.3 });
 
@@ -290,12 +262,26 @@ export class OfficeScene {
     poster.position.set(510, 22);
     this.furnitureLayer.addChild(poster);
 
-    // 3. Planning Studio: Executive walnut conference table
+    // 3. Central Collaboration Studio: Large Persian Area Rug & Table (Reference 03)
+    const centralRug = new Sprite(SpriteGenerator.getPatternedRugTexture());
+    centralRug.scale.set(1.5, 1.4);
+    centralRug.position.set(310, 155);
+    this.furnitureLayer.addChild(centralRug);
+
     const planningTable = new Sprite(SpriteGenerator.getPlanningTableTexture());
-    planningTable.position.set(330, 190);
+    planningTable.position.set(330, 185);
     this.furnitureLayer.addChild(planningTable);
 
-    // 4. Product & Spec Corner (Top-Left)
+    // 4. North Wall Lounge Sofa & Sleeping Cat (directly beneath illuminated sign)
+    const sofa = new Sprite(SpriteGenerator.getLeatherSofaTexture());
+    sofa.position.set(340, 75);
+    this.furnitureLayer.addChild(sofa);
+
+    const cat = new Sprite(SpriteGenerator.getSleepingCatTexture());
+    cat.position.set(415, 85);
+    this.furnitureLayer.addChild(cat);
+
+    // 5. Product & Spec Corner (West)
     const pmDesk = new Sprite(SpriteGenerator.getPMDeskTexture());
     pmDesk.position.set(70, 170);
     this.furnitureLayer.addChild(pmDesk);
@@ -312,51 +298,39 @@ export class OfficeScene {
     plant1.position.set(28, 255);
     this.furnitureLayer.addChild(plant1);
 
-    // 5. Approval Lounge (Top-Right)
-    const rug = new Sprite(SpriteGenerator.getPatternedRugTexture());
-    rug.position.set(610, 135);
-    this.furnitureLayer.addChild(rug);
-
-    const sofa = new Sprite(SpriteGenerator.getLeatherSofaTexture());
-    sofa.position.set(645, 130);
-    this.furnitureLayer.addChild(sofa);
-
-    const coffeeTable = new Sprite(SpriteGenerator.getCoffeeTableTexture());
-    coffeeTable.position.set(675, 190);
-    this.furnitureLayer.addChild(coffeeTable);
-
-    const cat = new Sprite(SpriteGenerator.getSleepingCatTexture());
-    cat.position.set(725, 200);
-    this.furnitureLayer.addChild(cat);
-
+    // 6. Approval Corner (Top-Right)
     const floorLamp = new Sprite(SpriteGenerator.getFloorLampTexture());
-    floorLamp.position.set(615, 105);
+    floorLamp.position.set(640, 95);
     this.furnitureLayer.addChild(floorLamp);
 
+    const coffeeTable = new Sprite(SpriteGenerator.getCoffeeTableTexture());
+    coffeeTable.position.set(675, 160);
+    this.furnitureLayer.addChild(coffeeTable);
+
     const plant2 = new Sprite(SpriteGenerator.getMonsteraTexture());
-    plant2.position.set(775, 155);
+    plant2.position.set(775, 135);
     this.furnitureLayer.addChild(plant2);
 
-    // 6. Engineering Pit (Bottom-Left)
+    // 7. Engineering Station (Bottom-Left)
     const engDesk = new Sprite(SpriteGenerator.getEngineerDeskTexture());
-    engDesk.position.set(200, 385);
+    engDesk.position.set(170, 385);
     this.furnitureLayer.addChild(engDesk);
 
     const engChair = new Sprite(SpriteGenerator.getSwivelChairTexture());
-    engChair.position.set(245, 400);
+    engChair.position.set(215, 400);
     this.furnitureLayer.addChild(engChair);
 
     const serverRack = new Sprite(SpriteGenerator.getServerRackTexture());
-    serverRack.position.set(330, 380);
+    serverRack.position.set(285, 380);
     this.furnitureLayer.addChild(serverRack);
 
-    // 7. Review Corner (Bottom-Right)
+    // 8. Review Corner (Bottom-Right)
     const revDesk = new Sprite(SpriteGenerator.getReviewerDeskTexture());
-    revDesk.position.set(510, 385);
+    revDesk.position.set(530, 385);
     this.furnitureLayer.addChild(revDesk);
 
     const revChair = new Sprite(SpriteGenerator.getSwivelChairTexture());
-    revChair.position.set(555, 400);
+    revChair.position.set(575, 400);
     this.furnitureLayer.addChild(revChair);
 
     const bookshelf2 = new Sprite(SpriteGenerator.getBookshelfTexture());
@@ -364,10 +338,10 @@ export class OfficeScene {
     this.furnitureLayer.addChild(bookshelf2);
 
     const plant3 = new Sprite(SpriteGenerator.getMonsteraTexture());
-    plant3.position.set(455, 410);
+    plant3.position.set(480, 410);
     this.furnitureLayer.addChild(plant3);
 
-    // 8. Breakroom / Refreshments (Bottom-Left Corner)
+    // 9. Breakroom / Refreshments (West Bottom)
     const espressoBar = new Sprite(SpriteGenerator.getEspressoBarTexture());
     espressoBar.position.set(35, 365);
     this.furnitureLayer.addChild(espressoBar);
@@ -375,6 +349,23 @@ export class OfficeScene {
     const waterCooler = new Sprite(SpriteGenerator.getWaterCoolerTexture());
     waterCooler.position.set(105, 365);
     this.furnitureLayer.addChild(waterCooler);
+
+    // 10. South Entrance: Doormat, Sleeping Puppy & Entryway Ficus (Reference 03)
+    const doormat = new Sprite(SpriteGenerator.getDoormatTexture());
+    doormat.position.set(365, 465);
+    this.furnitureLayer.addChild(doormat);
+
+    const sleepingDog = new Sprite(SpriteGenerator.getSleepingDogTexture());
+    sleepingDog.position.set(240, 445);
+    this.furnitureLayer.addChild(sleepingDog);
+
+    const ficusLeft = new Sprite(SpriteGenerator.getMonsteraTexture());
+    ficusLeft.position.set(315, 445);
+    this.furnitureLayer.addChild(ficusLeft);
+
+    const ficusRight = new Sprite(SpriteGenerator.getMonsteraTexture());
+    ficusRight.position.set(485, 445);
+    this.furnitureLayer.addChild(ficusRight);
   }
 
   /**
@@ -441,20 +432,34 @@ export class OfficeScene {
         const sprite = new Sprite(texture);
         container.addChild(sprite);
 
-        // Name tag (crisp, readable typography)
+        // Floating Name Badge pill above agent head (Reference 03)
+        const nameBadgeContainer = new Container();
+        const badgeBg = new Graphics();
+        const dot = new Graphics();
+        dot.circle(8, 8, 2.5);
+        dot.fill({ color: 0x22c55e });
+
         const nameText = new Text({
           text: state.displayName,
           style: new TextStyle({
-            fontFamily: "Space Grotesk, Inter, sans-serif",
-            fontSize: 11,
+            fontFamily: "Inter, sans-serif",
+            fontSize: 9.5,
             fontWeight: "700",
             fill: 0xffffff,
-            stroke: { color: 0x000000, width: 3 },
           }),
         });
-        nameText.anchor.set(0.5, 0);
-        nameText.position.set(18, 44);
-        container.addChild(nameText);
+        nameText.position.set(15, 1.5);
+
+        const badgeWidth = nameText.width + 22;
+        badgeBg.roundRect(0, 0, badgeWidth, 16, 8);
+        badgeBg.fill({ color: 0x0c0e14, alpha: 0.95 });
+        badgeBg.stroke({ width: 1, color: 0x272b38 });
+
+        nameBadgeContainer.addChild(badgeBg);
+        nameBadgeContainer.addChild(dot);
+        nameBadgeContainer.addChild(nameText);
+        nameBadgeContainer.position.set(18 - badgeWidth / 2, -18);
+        container.addChild(nameBadgeContainer);
 
         // Speech / Status bubble
         const bubbleContainer = new Container();

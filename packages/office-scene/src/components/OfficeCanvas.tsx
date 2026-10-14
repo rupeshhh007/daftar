@@ -20,12 +20,13 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
   const [hasWebGL] = useState<boolean>(() => {
     if (typeof document === "undefined") return false;
     try {
-      const c = document.createElement("canvas");
+      const c1 = document.createElement("canvas");
       const gl =
-        c.getContext("webgl2") ||
-        c.getContext("webgl") ||
-        c.getContext("experimental-webgl");
-      const ctx2d = c.getContext("2d");
+        c1.getContext("webgl2") ||
+        c1.getContext("webgl") ||
+        c1.getContext("experimental-webgl");
+      const c2 = document.createElement("canvas");
+      const ctx2d = c2.getContext("2d");
       return !!(gl && ctx2d);
     } catch {
       return false;

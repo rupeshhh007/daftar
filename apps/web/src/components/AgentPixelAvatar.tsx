@@ -5,6 +5,7 @@ interface AgentPixelAvatarProps {
   size?: number;
   className?: string;
   isWorking?: boolean;
+  variant?: "full" | "face";
 }
 
 export const AgentPixelAvatar: React.FC<AgentPixelAvatarProps> = ({
@@ -12,36 +13,37 @@ export const AgentPixelAvatar: React.FC<AgentPixelAvatarProps> = ({
   size = 40,
   className = "",
   isWorking = false,
+  variant = "full",
 }) => {
   const normRole = role.toUpperCase();
 
-  // Color palette matching packages/office-scene/src/sprites/SpriteGenerator.ts
+  // Color palette matching Reference 01, 02, 03
   const skinColor =
     normRole === "MANAGER"
-      ? "#fbcfe8"
+      ? "#fed7aa"
       : normRole === "PRODUCT_MANAGER"
       ? "#fed7aa"
       : normRole === "ENGINEER"
       ? "#fed7aa"
-      : "#fef08a";
+      : "#fed7aa";
 
   const hairColor =
     normRole === "MANAGER"
-      ? "#0f172a"
+      ? "#09090b"
       : normRole === "PRODUCT_MANAGER"
-      ? "#b45309"
+      ? "#78350f"
       : normRole === "ENGINEER"
-      ? "#1c1917"
-      : "#312e81";
+      ? "#18181b"
+      : "#1e1b4b";
 
   const shirtColor =
     normRole === "MANAGER"
-      ? "#1e293b" // Navy suit
+      ? "#0f172a" // Dark suit/hoodie
       : normRole === "PRODUCT_MANAGER"
-      ? "#065f46" // Emerald blazer
+      ? "#15803d" // Emerald green sweater
       : normRole === "ENGINEER"
-      ? "#27272a" // Charcoal hoodie
-      : "#4c1d95"; // Burgundy/Plum knit
+      ? "#18181b" // Dark tech hoodie
+      : "#6b21a8"; // Plum/Purple knit
 
   const pantsColor =
     normRole === "MANAGER"
@@ -51,6 +53,86 @@ export const AgentPixelAvatar: React.FC<AgentPixelAvatarProps> = ({
       : normRole === "ENGINEER"
       ? "#18181b"
       : "#1e1b4b";
+
+  if (variant === "face") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width={size}
+        height={size}
+        className={`inline-block select-none ${className}`}
+        style={{ shapeRendering: "crispEdges" }}
+        aria-label={`${role} portrait`}
+      >
+        {/* Dark head silhouette & hair base */}
+        <rect x="5" y="3" width="14" height="15" fill={hairColor} />
+        {/* Face skin */}
+        <rect x="6" y="7" width="12" height="10" fill={skinColor} />
+
+        {/* Role-specific headgear/hair/accessories */}
+        {normRole === "MANAGER" && (
+          <>
+            {/* Dark hair crown */}
+            <rect x="6" y="3" width="12" height="4" fill="#09090b" />
+            {/* Beard & Mustache */}
+            <rect x="6" y="13" width="12" height="4" fill="#09090b" />
+            <rect x="7" y="11" width="10" height="2" fill="#09090b" opacity="0.3" />
+            {/* Eyes */}
+            <rect x="8" y="9" width="2" height="2" fill="#000000" />
+            <rect x="14" y="9" width="2" height="2" fill="#000000" />
+          </>
+        )}
+
+        {normRole === "PRODUCT_MANAGER" && (
+          <>
+            {/* Brown side part hair */}
+            <rect x="5" y="3" width="14" height="4" fill="#78350f" />
+            <rect x="5" y="7" width="2" height="5" fill="#78350f" />
+            {/* Eyeglasses */}
+            <rect x="7" y="8" width="4" height="3" fill="none" stroke="#0f172a" strokeWidth="1" />
+            <rect x="13" y="8" width="4" height="3" fill="none" stroke="#0f172a" strokeWidth="1" />
+            <line x1="11" y1="9" x2="13" y2="9" stroke="#0f172a" strokeWidth="1" />
+            {/* Eyes behind glasses */}
+            <rect x="8" y="9" width="2" height="1" fill="#0f172a" />
+            <rect x="14" y="9" width="2" height="1" fill="#0f172a" />
+          </>
+        )}
+
+        {normRole === "ENGINEER" && (
+          <>
+            {/* Green baseball cap visor */}
+            <rect x="4" y="2" width="16" height="5" fill="#22c55e" />
+            <rect x="3" y="6" width="6" height="2" fill="#16a34a" />
+            {/* Blue headphones */}
+            <rect x="3" y="7" width="2" height="5" fill="#2563eb" />
+            <rect x="19" y="7" width="2" height="5" fill="#2563eb" />
+            <path d="M 4 3 Q 12 0 20 3" stroke="#1d4ed8" strokeWidth="1" fill="none" />
+            {/* Eyes */}
+            <rect x="8" y="9" width="2" height="2" fill="#0f172a" />
+            <rect x="14" y="9" width="2" height="2" fill="#0f172a" />
+          </>
+        )}
+
+        {normRole === "REVIEWER" && (
+          <>
+            {/* Purple / Dark bob hair */}
+            <rect x="5" y="2" width="14" height="5" fill="#1e1b4b" />
+            <rect x="4" y="6" width="3" height="8" fill="#1e1b4b" />
+            <rect x="17" y="6" width="3" height="8" fill="#1e1b4b" />
+            {/* Eyes */}
+            <rect x="8" y="9" width="2" height="2" fill="#0f172a" />
+            <rect x="14" y="9" width="2" height="2" fill="#0f172a" />
+            {/* Subtle blush */}
+            <rect x="7" y="12" width="2" height="1" fill="#f43f5e" opacity="0.4" />
+            <rect x="15" y="12" width="2" height="1" fill="#f43f5e" opacity="0.4" />
+          </>
+        )}
+
+        {/* Collar & upper garment */}
+        <rect x="6" y="17" width="12" height="6" fill={shirtColor} />
+      </svg>
+    );
+  }
 
   return (
     <svg

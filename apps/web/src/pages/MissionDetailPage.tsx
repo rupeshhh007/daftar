@@ -229,62 +229,103 @@ export const MissionDetailPage: React.FC = () => {
           </div>
 
           <div className="lg:col-span-5 space-y-6">
-            {/* Current Task Details Card with Pixel Avatar */}
-            <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-workspace-border">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
-                  Assigned Task In Progress
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
-                  Step 2 of 4
-                </span>
-              </div>
-
-              <h3 className="font-display font-bold text-base text-workspace-text">
-                Implement OAuth 2.0 PKCE token rotation
-              </h3>
-
-              <div className="space-y-2 text-xs font-mono">
-                <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
-                  <span className="flex items-center gap-2 text-workspace-text">
-                    <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                    <span>services/api/auth/oauth.py</span>
+            {/* Current Task Details: Truthful rendering depending on previewMode vs live run */}
+            {previewMode ? (
+              <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-workspace-border">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400">
+                    Sample Task (Fixture Preview)
                   </span>
-                  <span className="text-emerald-400">+142 -12</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
+                    Preview Spec
+                  </span>
                 </div>
 
-                <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
-                  <span className="flex items-center gap-2 text-workspace-text">
-                    <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                    <span>services/api/models/token.py</span>
-                  </span>
-                  <span className="text-emerald-400">+45 -3</span>
-                </div>
+                <h3 className="font-sans font-bold text-base text-workspace-text">
+                  Implement OAuth 2.0 PKCE token rotation
+                </h3>
 
-                <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
-                  <span className="flex items-center gap-2 text-workspace-text">
-                    <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                    <span>apps/web/src/api/authClient.ts</span>
-                  </span>
-                  <span className="text-emerald-400">+87 -6</span>
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between border-t border-workspace-border/60">
-                <div className="flex items-center gap-2.5 text-xs font-mono text-workspace-text">
-                  <div className="w-7 h-9 bg-workspace-bg border border-workspace-border flex items-center justify-center p-0.5">
-                    <AgentPixelAvatar role="ENGINEER" size={20} />
+                <div className="space-y-2 text-xs font-mono">
+                  <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
+                    <span className="flex items-center gap-2 text-workspace-text">
+                      <FileCode className="w-3.5 h-3.5 text-blue-400" />
+                      <span>services/api/auth/oauth.py</span>
+                    </span>
+                    <span className="text-emerald-400">Sample Diff</span>
                   </div>
-                  <div>
-                    <div className="font-bold">Dev Patel</div>
-                    <div className="text-[10px] text-workspace-muted">Engineer Station</div>
+                  <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
+                    <span className="flex items-center gap-2 text-workspace-text">
+                      <FileCode className="w-3.5 h-3.5 text-blue-400" />
+                      <span>apps/web/src/api/authClient.ts</span>
+                    </span>
+                    <span className="text-emerald-400">Sample Diff</span>
                   </div>
                 </div>
-                <span className="text-[11px] font-mono text-brand-accent font-bold">
-                  Diff Verification
-                </span>
+
+                <div className="pt-2 flex items-center justify-between border-t border-workspace-border/60">
+                  <div className="flex items-center gap-2.5 text-xs font-mono text-workspace-text">
+                    <div className="w-7 h-9 bg-workspace-bg border border-workspace-border flex items-center justify-center p-0.5">
+                      <AgentPixelAvatar role="ENGINEER" variant="face" size={20} />
+                    </div>
+                    <div>
+                      <div className="font-bold">Engineer Persona</div>
+                      <div className="text-[10px] text-workspace-muted">Sample Station</div>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono text-amber-400 font-bold">
+                    Fixture Data
+                  </span>
+                </div>
               </div>
-            </div>
+            ) : (
+              /* Truthful live run inspection without invented diffs */
+              <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-workspace-border">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
+                    Live Mission Execution State
+                  </span>
+                  <StatusBadge status={activeSnapshot.run.state} type="run" size="sm" />
+                </div>
+
+                <div>
+                  <h3 className="font-sans font-bold text-base text-workspace-text">
+                    {activeSnapshot.run.title || "Active Mission"}
+                  </h3>
+                  <p className="text-xs text-workspace-muted mt-1">
+                    {activeSnapshot.run.state === "QUEUED"
+                      ? "Mission is queued in PostgreSQL job infrastructure awaiting lease fencing."
+                      : activeSnapshot.run.state === "PLANNING"
+                      ? "AI Manager and Product Manager are formulating architectural decomposition."
+                      : activeSnapshot.run.state === "AWAITING_APPROVAL"
+                      ? "Plan proposed. Awaiting explicit human authorization before execution."
+                      : activeSnapshot.run.state === "PLAN_APPROVED"
+                      ? "Plan approved by operator. Background code execution ready."
+                      : `Mission run state: ${activeSnapshot.run.state}`}
+                  </p>
+                </div>
+
+                {currentPlan?.tasks && currentPlan.tasks.length > 0 ? (
+                  <div className="space-y-2 text-xs font-mono">
+                    <div className="text-[10px] text-workspace-muted uppercase font-bold">
+                      Planned Tasks ({currentPlan.tasks.length})
+                    </div>
+                    {currentPlan.tasks.slice(0, 3).map((task) => (
+                      <div
+                        key={task.id}
+                        className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border"
+                      >
+                        <span className="truncate text-workspace-text">{task.title}</span>
+                        <StatusBadge status={task.assignee_role} type="role" size="sm" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-3 bg-workspace-bg border border-workspace-border text-[11px] font-mono text-workspace-muted">
+                    No task diffs recorded yet. Tasks will appear once execution begins.
+                  </div>
+                )}
+              </div>
+            )}
 
             <LiveActivityTimeline />
           </div>

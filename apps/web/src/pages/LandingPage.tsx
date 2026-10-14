@@ -1,302 +1,313 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ShieldCheck, Sparkles, Building2, CheckCircle2 } from "lucide-react";
+import { Play, Sparkles, Building2, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { OfficeCanvas, OfficeEventAdapter } from "@daftar/office-scene";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
+import { IsometricOfficeIllustration } from "../components/IsometricOfficeIllustration";
 import { FIXTURE_AGENTS } from "../fixtures/contractFixtures";
 
 export const LandingPage: React.FC = () => {
+  const [viewMode, setViewMode] = useState<"isometric" | "interactive">("isometric");
+
   const previewAgents = React.useMemo(() => {
     return OfficeEventAdapter.reconcileFromSnapshot(FIXTURE_AGENTS);
   }, []);
 
-  return (
-    <div className="min-h-screen bg-brand-paper text-brand-ink font-sans selection:bg-brand-accent selection:text-brand-ink">
-      {/* Top Editorial Header */}
-      <header className="h-20 border-b-2 border-brand-ink px-6 md:px-12 flex items-center justify-between max-w-7xl mx-auto">
-        <div className="flex items-center gap-3">
-          <span className="font-display text-3xl font-black tracking-tight text-brand-ink">
-            daftar<span className="text-brand-accent">.</span>
-          </span>
-          <span className="text-[11px] font-mono font-bold px-2 py-0.5 border-2 border-brand-ink bg-brand-terracotta text-white shadow-neo-sm">
-            दफ़्तर
-          </span>
-        </div>
+  const openOfficePopout = () => {
+    const url = "/app/projects/10000000-0000-4000-8000-000000000001/office?preview=true&window=true";
+    const popup = window.open(
+      url,
+      "daftar_office_preview",
+      "width=1280,height=820,resizable=yes,scrollbars=no,status=no"
+    );
+    if (!popup || popup.closed || typeof popup.closed === "undefined") {
+      window.open(url, "_blank");
+    }
+  };
 
-        <nav className="hidden md:flex items-center gap-8 text-xs font-mono font-bold uppercase tracking-wider text-brand-ink">
-          <a href="#how-it-works" className="hover:text-brand-terracotta transition-colors">
-            Product
+  return (
+    <div className="min-h-screen bg-[#f7f4ed] text-[#0e1017] font-sans selection:bg-[#d2f832] selection:text-[#0e1017] overflow-x-hidden w-full">
+      {/* Authoritative Reference 01 Header */}
+      <header className="h-16 sm:h-20 px-4 sm:px-6 md:px-12 flex items-center justify-between max-w-7xl mx-auto w-full">
+        {/* Brand Logo */}
+        <Link to="/" className="flex items-center gap-1.5 group shrink-0">
+          <span className="font-sans text-xl sm:text-3xl font-black tracking-tight text-[#0e1017]">
+            daftar<span className="text-[#0e1017]">.</span>
+          </span>
+        </Link>
+
+        {/* Center Nav Links */}
+        <nav className="hidden md:flex items-center gap-9 text-xs font-mono font-bold uppercase tracking-[0.16em] text-[#0e1017]">
+          <a href="#product" className="hover:opacity-70 transition-opacity">
+            PRODUCT
           </a>
-          <a href="#milestone-status" className="hover:text-brand-terracotta transition-colors">
-            Architecture
-          </a>
-          <a href="#team" className="hover:text-brand-terracotta transition-colors">
-            Team
+          <a href="#pricing" className="hover:opacity-70 transition-opacity">
+            PRICING
           </a>
           <a
             href="https://github.com/rupeshhh007/daftar"
             target="_blank"
             rel="noreferrer"
-            className="hover:text-brand-terracotta transition-colors flex items-center gap-1"
+            className="hover:opacity-70 transition-opacity"
           >
-            <span>Docs</span>
-            <ExternalLink className="w-3 h-3" />
+            DOCS
+          </a>
+          <a href="#careers" className="hover:opacity-70 transition-opacity">
+            CAREERS
           </a>
         </nav>
 
-        <div className="flex items-center gap-3">
+        {/* Right CTA Actions */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <Link
             to="/app"
-            className="btn-neo bg-brand-accent text-brand-ink text-xs px-5 py-2.5 uppercase font-bold tracking-wider"
+            className="hidden sm:inline-flex btn-neo bg-white text-[#0e1017] text-xs px-4 py-2 font-bold uppercase tracking-wider rounded-md"
           >
-            <span>Open App →</span>
+            LOG IN
+          </Link>
+          <Link
+            to="/app"
+            className="btn-neo bg-[#d2f832] text-[#0e1017] text-[11px] sm:text-xs px-2.5 sm:px-5 py-1.5 sm:py-2 font-bold uppercase tracking-wider rounded-md flex items-center gap-1"
+          >
+            <span className="hidden sm:inline">GET STARTED</span>
+            <span className="sm:hidden">START</span>
+            <span>→</span>
           </Link>
         </div>
       </header>
 
       {/* Hero Section */}
-      <main className="max-w-7xl mx-auto px-6 md:px-12 py-10 md:py-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          {/* Left Column: Bold Editorial Typography */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 border-2 border-brand-ink bg-white shadow-neo-sm text-xs font-mono font-bold uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-brand-accent animate-pulse" />
-              <span>MULTI-AGENT ENGINEERING PLATFORM</span>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 pt-6 pb-12 md:pb-16 w-full overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center w-full min-w-0">
+          {/* Left Column: Authoritative Editorial Condensed Typography */}
+          <div className="lg:col-span-6 space-y-6 min-w-0 w-full">
+            <div className="text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#0e1017]/80">
+              AI AGENTS. REAL WORK.
             </div>
 
             <div className="space-y-1">
-              <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-black text-brand-ink leading-[0.95] tracking-tight uppercase">
-                Good ideas
+              <h1 className="font-condensed text-5xl sm:text-7xl md:text-[84px] font-black text-[#0e1017] leading-[0.92] sm:leading-[0.88] tracking-tight uppercase">
+                GOOD IDEAS
                 <br />
-                deserve a
+                DESERVE A
                 <br />
-                <span className="inline-block bg-brand-accent px-3 py-1 border-2 border-brand-ink shadow-neo mt-1.5">
-                  whole team.
+                <span className="inline-block bg-[#d2f832] px-3.5 py-0.5 border-2 sm:border-[3px] border-[#0e1017] mt-1 shadow-neo-sm">
+                  WHOLE TEAM.
                 </span>
               </h1>
             </div>
 
-            <p className="text-base sm:text-lg text-brand-ink/90 font-medium max-w-xl leading-relaxed">
-              Give your AI team a mission. Watch them plan, build and review — inside a focused developer command center and a living pixel-art companion office.
+            <p className="text-base sm:text-lg text-[#0e1017]/90 font-medium max-w-xl leading-relaxed pt-1">
+              Give your AI team a mission. Watch them plan, code, and review it — in a real workspace and a living pixel office.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
               <Link
                 to="/app"
-                className="btn-neo bg-brand-ink text-white hover:text-brand-accent text-sm px-7 py-3.5 tracking-wide font-bold uppercase"
+                className="btn-neo bg-[#d2f832] text-[#0e1017] text-sm px-7 py-3.5 font-bold uppercase tracking-wider shadow-neo justify-center text-center"
               >
-                <span>OPEN WORKSPACE →</span>
+                <span>OPEN DAFTAR →</span>
               </Link>
 
-              <Link
-                to="/app/projects/10000000-0000-4000-8000-000000000001/office"
-                className="btn-neo bg-white text-brand-ink hover:bg-brand-paper text-sm px-6 py-3.5 tracking-wide font-bold uppercase flex items-center gap-2"
+              <button
+                type="button"
+                onClick={openOfficePopout}
+                className="btn-neo bg-white text-[#0e1017] text-sm px-6 py-3.5 font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-neo"
               >
-                <Building2 className="w-4 h-4 text-brand-terracotta" />
-                <span>EXPLORE THE OFFICE ↗</span>
-              </Link>
-            </div>
-
-            {/* Agent Character Showcase with Real Pixel Avatars */}
-            <div id="team" className="pt-6 border-t-2 border-brand-ink/20 space-y-3">
-              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-brand-ink/70">
-                AI Engineering Roster • Handcrafted 2D Pixel Personas
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 border-2 border-brand-ink bg-white shadow-neo-sm flex items-center gap-3">
-                  <div className="w-9 h-11 bg-slate-900 border border-brand-ink flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
-                    <AgentPixelAvatar role="MANAGER" size={26} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold leading-tight">Manager</div>
-                    <div className="text-[10px] font-mono text-emerald-600 font-semibold">Architect</div>
-                  </div>
-                </div>
-
-                <div className="p-3 border-2 border-brand-ink bg-white shadow-neo-sm flex items-center gap-3">
-                  <div className="w-9 h-11 bg-slate-900 border border-brand-ink flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
-                    <AgentPixelAvatar role="PRODUCT_MANAGER" size={26} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold leading-tight">Product Mgr</div>
-                    <div className="text-[10px] font-mono text-emerald-600 font-semibold">Specs & PRD</div>
-                  </div>
-                </div>
-
-                <div className="p-3 border-2 border-brand-ink bg-white shadow-neo-sm flex items-center gap-3">
-                  <div className="w-9 h-11 bg-slate-900 border border-brand-ink flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
-                    <AgentPixelAvatar role="ENGINEER" size={26} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold leading-tight">Engineer</div>
-                    <div className="text-[10px] font-mono text-blue-600 font-semibold">Core Dev</div>
-                  </div>
-                </div>
-
-                <div className="p-3 border-2 border-brand-ink bg-white shadow-neo-sm flex items-center gap-3">
-                  <div className="w-9 h-11 bg-slate-900 border border-brand-ink flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
-                    <AgentPixelAvatar role="REVIEWER" size={26} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold leading-tight">Reviewer</div>
-                    <div className="text-[10px] font-mono text-purple-600 font-semibold">Diff Audit</div>
-                  </div>
-                </div>
-              </div>
+                <span>WATCH DEMO</span>
+                <Play className="w-3.5 h-3.5 fill-[#0e1017] text-[#0e1017]" />
+              </button>
             </div>
           </div>
 
-          {/* Right Column: Live Pixel-Art Companion Office Window */}
-          <div className="lg:col-span-5 relative">
-            {/* Tilted Sticky Note Badge */}
-            <div className="absolute -top-6 -right-2 z-20 transform rotate-6">
-              <div className="bg-brand-accent border-2 border-brand-ink p-2.5 shadow-neo text-center">
-                <span className="font-display font-black text-xs uppercase tracking-wider block text-brand-ink">
-                  PIXIJS V8
-                </span>
-                <span className="font-mono text-[10px] font-bold block text-brand-ink">
-                  LIVING ENGINE
-                </span>
+          {/* Right Column: Pixel Art Office Visual Asset */}
+          <div className="lg:col-span-6 relative min-w-0 w-full">
+            {/* View switcher between Isometric Showcase and Interactive PixiJS */}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#0e1017]/70">
+                <Sparkles className="w-3.5 h-3.5 text-[#0e1017]" />
+                <span className="hidden sm:inline">Pixel Office Showcase</span>
+              </div>
+              <div className="flex items-center gap-1 bg-white border border-[#0e1017] p-0.5 rounded text-[10px] font-mono font-bold">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("isometric")}
+                  className={`px-2 py-0.5 rounded transition-colors ${
+                    viewMode === "isometric"
+                      ? "bg-[#0e1017] text-[#d2f832]"
+                      : "text-[#0e1017] hover:bg-zinc-100"
+                  }`}
+                >
+                  Isometric
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("interactive")}
+                  className={`px-2 py-0.5 rounded transition-colors ${
+                    viewMode === "interactive"
+                      ? "bg-[#0e1017] text-[#d2f832]"
+                      : "text-[#0e1017] hover:bg-zinc-100"
+                  }`}
+                >
+                  PixiJS Engine
+                </button>
               </div>
             </div>
 
-            {/* Office Visual Cutaway Container */}
-            <div className="border-4 border-brand-ink bg-[#090d16] shadow-neo-lg overflow-hidden relative group">
-              {/* Top Window Chrome */}
-              <div className="bg-workspace-surface border-b-2 border-brand-ink px-4 py-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 border border-black/40" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-yellow-500 border border-black/40" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-green-500 border border-black/40" />
-                  <span className="ml-2 font-mono text-[11px] text-workspace-text font-bold">
-                    daftar.live — Companion Office
+            {viewMode === "isometric" ? (
+              <IsometricOfficeIllustration
+                onExploreOffice={openOfficePopout}
+                className="w-full"
+              />
+            ) : (
+              /* Interactive PixiJS Canvas Preview */
+              <div className="rounded-lg overflow-hidden border-2 border-[#0e1017] bg-[#0c0e14] shadow-neo-lg relative group">
+                <div className="bg-[#141722] border-b border-[#222738] px-4 py-2 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/80" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
+                    <span className="ml-2 font-mono text-[11px] text-[#edebe6] font-bold">
+                      daftar.live — Illustrative Scene Preview
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-800 px-2 py-0.5 rounded font-bold">
+                    PREVIEW FIXTURE
                   </span>
                 </div>
-                <span className="text-[10px] font-mono bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded font-bold">
-                  ● LIVE SCENE
-                </span>
-              </div>
 
-              {/* Real Living Pixel Canvas */}
-              <div className="relative h-80 w-full overflow-hidden bg-[#090d16]">
-                <OfficeCanvas
-                  agents={previewAgents}
-                  className="w-full h-full"
-                />
-              </div>
-
-              {/* Bottom Card Footer */}
-              <div className="p-3 bg-workspace-surface border-t-2 border-brand-ink flex items-center justify-between">
-                <div className="text-[11px] font-mono text-workspace-muted flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-brand-accent" />
-                  <span>Interactive 2D Space • Zoom & Pan</span>
+                <div className="relative h-80 w-full overflow-hidden bg-[#0c0e14]">
+                  <OfficeCanvas
+                    agents={previewAgents}
+                    className="w-full h-full"
+                  />
                 </div>
-                <Link
-                  to="/app/projects/10000000-0000-4000-8000-000000000001/office"
-                  className="btn-neo bg-brand-accent text-brand-ink text-xs px-3 py-1 font-bold uppercase tracking-wider"
-                >
-                  Popout Window ↗
-                </Link>
-              </div>
-            </div>
 
-            {/* Bottom Barcode / Tech Stamp */}
-            <div className="mt-4 flex items-center justify-between text-[11px] font-mono font-bold text-brand-ink/80 px-1">
-              <span>ZERO SYNTHETIC TYPING • TRUTHFUL AGENTS</span>
-              <span className="font-bold tracking-widest">||||| ||| ||||||| ||</span>
-            </div>
+                <div className="p-3 bg-[#141722] border-t border-[#222738] flex items-center justify-between">
+                  <span className="text-[11px] font-mono text-[#8d93a5]">
+                    Interactive 2D Space • Drag to pan • Scroll to zoom
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openOfficePopout}
+                    className="btn-neo bg-[#d2f832] text-[#0e1017] text-xs px-3 py-1 font-bold uppercase tracking-wider"
+                  >
+                    Open In New Window ↗
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* 4-Pillar Architectural Philosophy */}
-        <section id="how-it-works" className="mt-20 pt-12 border-t-4 border-brand-ink">
-          <div className="flex flex-col md:flex-row items-baseline justify-between mb-8 gap-4">
-            <div>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-brand-terracotta">
-                How It Works
-              </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-black uppercase text-brand-ink mt-1">
-                Engineering Discipline By Design
-              </h2>
-            </div>
-            <p className="text-xs font-mono text-brand-ink/70 max-w-md">
-              Every phase is governed by clear schemas, persisted PostgreSQL events, and explicit human sign-off gates.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="p-6 border-3 border-brand-ink bg-white shadow-neo space-y-3">
-              <div className="font-display text-4xl font-black text-brand-ink">01</div>
-              <h3 className="font-display font-black text-lg uppercase tracking-tight text-brand-ink">
-                PLAN
-              </h3>
-              <p className="text-xs text-brand-ink/80 leading-relaxed font-sans">
-                Turn your high-level ideas into structured execution plans, decomposed tasks, and explicit acceptance criteria.
-              </p>
+        {/* 4-Step Bottom Process Strip Matching Reference 01 Exactly */}
+        <section className="mt-14 pt-8 border-t-2 border-[#0e1017]/20">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#0e1017]/20">
+            {/* Step 01: PLAN */}
+            <div className="p-4 sm:px-6 flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-condensed text-2xl font-black text-[#0e1017]">01</span>
+                  <span className="font-condensed text-lg font-black uppercase text-[#0e1017] tracking-wider">
+                    PLAN
+                  </span>
+                </div>
+                <p className="text-xs text-[#0e1017]/80 mt-1 font-medium">
+                  Break down your idea.
+                </p>
+              </div>
+              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
+                <AgentPixelAvatar role="MANAGER" variant="face" size={28} />
+              </div>
             </div>
 
-            <div className="p-6 border-3 border-brand-ink bg-white shadow-neo space-y-3">
-              <div className="font-display text-4xl font-black text-brand-ink">02</div>
-              <h3 className="font-display font-black text-lg uppercase tracking-tight text-brand-ink">
-                BUILD
-              </h3>
-              <p className="text-xs text-brand-ink/80 leading-relaxed font-sans">
-                AI engineers write and test code strictly adhering to your project constraints, existing architecture, and lint rules.
-              </p>
+            {/* Step 02: EXECUTE */}
+            <div className="p-4 sm:px-6 flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-condensed text-2xl font-black text-[#0e1017]">02</span>
+                  <span className="font-condensed text-lg font-black uppercase text-[#0e1017] tracking-wider">
+                    EXECUTE
+                  </span>
+                </div>
+                <p className="text-xs text-[#0e1017]/80 mt-1 font-medium">
+                  Your AI team gets to work.
+                </p>
+              </div>
+              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
+                <AgentPixelAvatar role="PRODUCT_MANAGER" variant="face" size={28} />
+              </div>
             </div>
 
-            <div className="p-6 border-3 border-brand-ink bg-white shadow-neo space-y-3">
-              <div className="font-display text-4xl font-black text-brand-ink">03</div>
-              <h3 className="font-display font-black text-lg uppercase tracking-tight text-brand-ink">
-                REVIEW
-              </h3>
-              <p className="text-xs text-brand-ink/80 leading-relaxed font-sans">
-                Dedicated reviewer agents verify syntax, diff changes, and test runs before any pull request is opened.
-              </p>
+            {/* Step 03: REVIEW */}
+            <div className="p-4 sm:px-6 flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-condensed text-2xl font-black text-[#0e1017]">03</span>
+                  <span className="font-condensed text-lg font-black uppercase text-[#0e1017] tracking-wider">
+                    REVIEW
+                  </span>
+                </div>
+                <p className="text-xs text-[#0e1017]/80 mt-1 font-medium">
+                  You stay in control.
+                </p>
+              </div>
+              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
+                <AgentPixelAvatar role="REVIEWER" variant="face" size={28} />
+              </div>
             </div>
 
-            <div className="p-6 border-3 border-brand-ink bg-brand-accent shadow-neo space-y-3">
-              <div className="font-display text-4xl font-black text-brand-ink">04</div>
-              <h3 className="font-display font-black text-lg uppercase tracking-tight text-brand-ink">
-                AUTHORIZE
-              </h3>
-              <p className="text-xs text-brand-ink leading-relaxed font-medium">
-                You approve, request changes, or reject plans before execution starts. Nothing runs without your explicit authorization.
-              </p>
+            {/* Step 04: DEPLOY */}
+            <div className="p-4 sm:px-6 flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-condensed text-2xl font-black text-[#0e1017]">04</span>
+                  <span className="font-condensed text-lg font-black uppercase text-[#0e1017] tracking-wider">
+                    DEPLOY
+                  </span>
+                </div>
+                <p className="text-xs text-[#0e1017]/80 mt-1 font-medium">
+                  Turn ideas into real impact.
+                </p>
+              </div>
+              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
+                <AgentPixelAvatar role="ENGINEER" variant="face" size={28} />
+              </div>
             </div>
           </div>
         </section>
 
         {/* Milestone 1 Truth In Engineering Notice */}
-        <section id="milestone-status" className="mt-16">
-          <div className="border-3 border-brand-ink bg-white p-8 shadow-neo space-y-4">
+        <section id="product" className="mt-14">
+          <div className="border-2 border-[#0e1017] bg-white p-4 sm:p-6 md:p-8 rounded-lg shadow-neo space-y-4">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-brand-terracotta" />
-              <h3 className="font-display font-black text-base uppercase tracking-tight text-brand-ink">
-                Truth In Engineering — Milestone 1 Capability Status
+              <ShieldCheck className="w-5 h-5 text-[#0e1017] shrink-0" />
+              <h3 className="font-condensed font-black text-lg sm:text-xl uppercase tracking-wider text-[#0e1017] break-words">
+                Truth In Engineering — Platform Architecture
               </h3>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-brand-ink/80 leading-relaxed">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-[#0e1017]/80 leading-relaxed">
               <div className="space-y-2">
-                <div className="font-bold text-brand-ink uppercase font-mono text-[11px] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  Currently Available in Milestone 1
+                <div className="font-bold text-[#0e1017] uppercase font-mono text-[11px] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  Live Operational Capabilities
                 </div>
                 <ul className="space-y-1.5 list-disc list-inside">
-                  <li>Full Project Workspace management (Create, select, configure)</li>
-                  <li>Initial Agent Roster inspection (Manager, PM, Engineer, Reviewer)</li>
+                  <li>PostgreSQL durable job leases and fenced mission state machines</li>
+                  <li>Real SSE streaming event bus for live run state synchronization</li>
+                  <li>Developer command center with active mission queue & task inspection</li>
                   <li>Living 2D Pixel Office with PixiJS v8 camera pan, zoom, and popout window</li>
-                  <li>Contract-conformant Sample Preview Mode for exploring plans and approval gates</li>
                 </ul>
               </div>
               <div className="space-y-2">
-                <div className="font-bold text-brand-ink uppercase font-mono text-[11px]">
-                  ⏳ Upcoming in Milestone 1B / 2
+                <div className="font-bold text-[#0e1017] uppercase font-mono text-[11px] flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  Human-in-the-Loop Safeguards
                 </div>
                 <ul className="space-y-1.5 list-disc list-inside">
-                  <li>Live Gemini API planning and autonomous reasoning worker</li>
-                  <li>Real-time SSE event streaming from background worker</li>
-                  <li>Automated code execution and GitHub PR submission</li>
+                  <li>Mandatory human sign-off on synthesized execution plans</li>
+                  <li>Deterministic agent presence (no fake typing or false active claims)</li>
+                  <li>Dual first-class surfaces: developer workbench + living pixel office</li>
                 </ul>
               </div>
             </div>
@@ -304,13 +315,13 @@ export const LandingPage: React.FC = () => {
         </section>
       </main>
 
-      {/* Editorial Footer */}
-      <footer className="mt-20 border-t-2 border-brand-ink py-10 px-6 md:px-12 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono font-bold text-brand-ink/70">
+      {/* Footer */}
+      <footer className="border-t-2 border-[#0e1017]/20 py-8 px-4 sm:px-6 md:px-12 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono font-bold text-[#0e1017]/70 text-center sm:text-left">
         <div className="flex items-center gap-2">
-          <span className="font-display text-lg font-black text-brand-ink">daftar.</span>
+          <span className="font-sans text-lg font-black text-[#0e1017]">daftar.</span>
           <span>— Your AI Engineering Office</span>
         </div>
-        <div>Milestone 1C • Local-First • MIT Licensed Sprites</div>
+        <div>Milestone 1C • Local-First Developer Platform</div>
       </footer>
     </div>
   );

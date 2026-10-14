@@ -68,15 +68,24 @@ export default {
           "Roboto",
           "sans-serif",
         ],
+        condensed: [
+          "Anton",
+          "Barlow Condensed",
+          "Impact",
+          "-apple-system",
+          "sans-serif",
+        ],
         display: [
-          "Syne",
+          "Anton",
+          "Barlow Condensed",
           "Space Grotesk",
           "Inter",
           "sans-serif",
         ],
         headline: [
-          "Space Grotesk",
-          "Syne",
+          "Barlow Condensed",
+          "Anton",
+          "Inter",
           "sans-serif",
         ],
         mono: [

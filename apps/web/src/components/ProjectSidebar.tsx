@@ -3,23 +3,26 @@ import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   CheckSquare,
+  Users,
   FolderGit2,
   Building2,
+  FileText,
+  Activity,
   Settings,
-  ExternalLink,
+  ChevronsLeft,
   ChevronRight,
+  ChevronDown,
 } from "lucide-react";
-import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
-import { AgentPixelAvatar } from "./AgentPixelAvatar";
-import { ProjectSwitcher } from "./ProjectSwitcher";
 
 export const ProjectSidebar: React.FC = () => {
   const location = useLocation();
-  const { currentProject, agents, isBackendAvailable } = useProjects();
-  const { agentsState, selectAgent, selectedAgentId } = useOffice();
+  const { currentProject, projects, selectProject } = useProjects();
+
+  const [projectDropdownOpen, setProjectDropdownOpen] = React.useState(false);
 
   const projectId = currentProject?.id || "10000000-0000-4000-8000-000000000001";
+  const projectName = currentProject?.name || "personal-os";
 
   const isDashboard =
     location.pathname === `/app/projects/${projectId}` ||
@@ -27,205 +30,177 @@ export const ProjectSidebar: React.FC = () => {
     location.pathname === "/app";
   const isMissions = location.pathname.includes("/missions");
   const isOffice = location.pathname.includes("/office");
-
-  const openOfficeInNewWindow = () => {
-    const url = `/app/projects/${projectId}/office?window=true`;
-    const popup = window.open(
-      url,
-      `daftar_office_${projectId}`,
-      "width=1280,height=820,resizable=yes,scrollbars=no,status=no"
-    );
-    if (!popup || popup.closed || typeof popup.closed === "undefined") {
-      window.open(url, "_blank");
-    }
-  };
+  const isSettings = location.pathname.includes("/settings");
 
   return (
-    <aside className="w-64 bg-workspace-surface border-r border-workspace-border flex flex-col justify-between shrink-0 font-sans z-20">
-      <div className="p-4 space-y-6">
-        {/* Brand header */}
+    <aside className="w-60 bg-[#0c0e14] border-r border-[#1e2333] flex flex-col justify-between shrink-0 font-sans z-30 select-none">
+      <div className="p-4 space-y-4">
+        {/* Brand header matching Reference 02 */}
         <div className="flex items-center justify-between px-1">
-          <Link to="/" className="flex items-center gap-2 group">
-            <span className="font-display text-2xl font-black tracking-tight text-workspace-text group-hover:text-white transition-colors">
-              daftar<span className="text-brand-accent">.</span>
-            </span>
-            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 border border-black bg-brand-terracotta text-white rounded">
-              दफ़्तर
+          <Link to="/" className="flex items-center gap-1 group">
+            <span className="font-sans text-2xl font-black tracking-tight text-white group-hover:text-[#d2f832] transition-colors">
+              daftar<span className="text-[#d2f832]">.</span>
             </span>
           </Link>
-          <span
-            className={`w-2 h-2 rounded-full ${
-              isBackendAvailable ? "bg-emerald-400" : "bg-brand-accent"
-            }`}
-            title={isBackendAvailable ? "Backend Connected" : "Local Preview Mode"}
-          />
+          <button
+            type="button"
+            className="text-[#5a627a] hover:text-white transition-colors p-1"
+            title="Collapse sidebar"
+          >
+            <ChevronsLeft className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* Project Selector dropdown */}
-        <div className="px-1">
-          <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted block mb-1.5">
-            Project
-          </label>
-          <ProjectSwitcher />
+        {/* Project Selector pill matching Reference 02 */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setProjectDropdownOpen((prev) => !prev)}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] text-xs font-semibold text-[#edebe6] transition-colors"
+          >
+            <div className="flex items-center gap-2 truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              <span className="truncate">{projectName}</span>
+            </div>
+            <ChevronDown className="w-3.5 h-3.5 text-[#8d93a5] shrink-0" />
+          </button>
+
+          {projectDropdownOpen && (
+            <div className="absolute top-full left-0 w-full mt-1.5 bg-[#141722] border border-[#2b3145] rounded-lg shadow-2xl py-1 z-50">
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    selectProject(p.id);
+                    setProjectDropdownOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between hover:bg-[#1f2436] transition-colors ${
+                    p.id === currentProject?.id ? "text-[#d2f832] font-bold" : "text-[#edebe6]"
+                  }`}
+                >
+                  <span className="truncate">{p.name}</span>
+                  {p.id === currentProject?.id && <span className="text-[10px]">●</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Primary Navigation */}
-        <nav className="space-y-1">
+        {/* Primary Navigation matching Reference 02 exact menu list & active lime style */}
+        <nav className="space-y-1 pt-1">
+          {/* Dashboard (Active solid lime green) */}
           <Link
             to={`/app/projects/${projectId}`}
-            className={`flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold transition-all ${
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isDashboard && !isOffice && !isMissions
-                ? "bg-brand-accent text-brand-ink shadow-neo-sm"
-                : "text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover"
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
             }`}
           >
             <LayoutDashboard className="w-4 h-4 shrink-0" />
             <span>Dashboard</span>
           </Link>
 
+          {/* Missions */}
           <Link
-            to={currentProject ? `/app/projects/${projectId}#missions` : "/app"}
-            className={`flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold transition-all ${
+            to={`/app/projects/${projectId}#missions`}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isMissions
-                ? "bg-brand-accent text-brand-ink shadow-neo-sm"
-                : "text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover"
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
             }`}
           >
             <CheckSquare className="w-4 h-4 shrink-0" />
             <span>Missions</span>
           </Link>
 
+          {/* Agents */}
+          <Link
+            to={`/app/projects/${projectId}#agents`}
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            <span>Agents</span>
+          </Link>
+
+          {/* Projects */}
           <Link
             to="/app"
-            className="flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover transition-all"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
           >
             <FolderGit2 className="w-4 h-4 shrink-0" />
             <span>Projects</span>
           </Link>
 
+          {/* Office */}
           <Link
             to={`/app/projects/${projectId}/office`}
-            className={`flex items-center justify-between px-3 py-2 rounded-md text-xs font-bold transition-all ${
+            className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isOffice
-                ? "bg-brand-accent text-brand-ink shadow-neo-sm"
-                : "text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover"
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
             }`}
           >
             <div className="flex items-center gap-3">
               <Building2 className="w-4 h-4 shrink-0" />
               <span>Office</span>
             </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openOfficeInNewWindow();
-              }}
-              title="Pop out in separate browser window"
-              className="text-workspace-muted hover:text-white"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           </Link>
 
+          {/* Files */}
+          <Link
+            to={`/app/projects/${projectId}#files`}
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
+          >
+            <FileText className="w-4 h-4 shrink-0" />
+            <span>Files</span>
+          </Link>
+
+          {/* Activity */}
+          <Link
+            to={`/app/projects/${projectId}#activity`}
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
+          >
+            <Activity className="w-4 h-4 shrink-0" />
+            <span>Activity</span>
+          </Link>
+
+          {/* Settings */}
           <Link
             to="/app/settings"
-            className="flex items-center gap-3 px-3 py-2 rounded-md text-xs font-bold text-workspace-muted hover:text-workspace-text hover:bg-workspace-hover transition-all"
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+              isSettings
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
+            }`}
           >
             <Settings className="w-4 h-4 shrink-0" />
             <span>Settings</span>
           </Link>
         </nav>
-
-        {/* YOUR TEAM Agent Summary in Sidebar */}
-        <div className="pt-2 border-t border-workspace-border space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
-              Your Team
-            </span>
-            <span className="text-[10px] font-mono text-workspace-faint">
-              {agents.filter((a) => a.enabled).length}/{agents.length} Online
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            {agents.map((agent) => {
-              const liveState = agentsState[agent.id];
-              const isSelected = selectedAgentId === agent.id;
-              const isWorking = liveState?.status === "ACTIVE";
-
-              return (
-                <button
-                  key={agent.id}
-                  type="button"
-                  onClick={() => selectAgent(agent.id)}
-                  className={`w-full flex items-center justify-between p-2 rounded-md text-left transition-all ${
-                    isSelected
-                      ? "bg-workspace-card border border-brand-accent/50 text-white"
-                      : "hover:bg-workspace-hover text-workspace-text"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-5 h-6 shrink-0 flex items-center justify-center">
-                      <AgentPixelAvatar role={agent.role} size={18} />
-                    </div>
-                    <div className="truncate">
-                      <div className="text-xs font-semibold truncate leading-tight">
-                        {agent.display_name}
-                      </div>
-                      <div className="text-[10px] text-workspace-muted font-mono truncate">
-                        {agent.role === "MANAGER"
-                          ? "Planning & direction"
-                          : agent.role === "PRODUCT_MANAGER"
-                          ? "Product & research"
-                          : agent.role === "ENGINEER"
-                          ? "Implementation"
-                          : "Quality & review"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0 pl-1">
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        isWorking
-                          ? "bg-emerald-400 animate-pulse"
-                          : agent.enabled
-                          ? "bg-emerald-500/80"
-                          : "bg-zinc-600"
-                      }`}
-                    />
-                    <span className="text-[10px] font-mono text-workspace-muted hidden xl:inline">
-                      {isWorking ? "Active" : agent.enabled ? "Idle" : "M1"}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
-      {/* Bottom Profile / Account Pill */}
-      <div className="p-4 border-t border-workspace-border flex items-center justify-between bg-workspace-card/40">
+      {/* Bottom Profile Account matching Reference 02 */}
+      <div className="p-3 border-t border-[#1e2333] flex items-center justify-between bg-[#0e1017]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-brand-accent text-brand-ink font-bold flex items-center justify-center text-xs font-display">
+          <div className="w-7 h-7 rounded-full bg-[#edebe6] text-[#0c0e14] font-black flex items-center justify-center text-xs font-sans">
             R
           </div>
           <div className="truncate">
-            <div className="text-xs font-bold text-workspace-text truncate leading-tight">
+            <div className="text-xs font-bold text-[#edebe6] truncate leading-tight">
               rupesh
             </div>
-            <div className="text-[10px] font-mono text-workspace-muted truncate">
-              @rupeshhh007
+            <div className="text-[10px] text-[#8d93a5] truncate">
+              Free plan
             </div>
           </div>
         </div>
 
         <Link
           to="/"
-          className="text-workspace-muted hover:text-white transition-colors"
+          className="text-[#8d93a5] hover:text-white transition-colors p-1"
           title="Return to Landing Page"
         >
           <ChevronRight className="w-4 h-4" />

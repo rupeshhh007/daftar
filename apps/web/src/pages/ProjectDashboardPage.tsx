@@ -1,28 +1,40 @@
 import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
-  ExternalLink,
-  Compass,
-  Workflow,
-  Sparkles,
+  ChevronDown,
+  Plus,
+  BarChart2,
+  Loader2,
+  CheckCircle2,
+  Clock,
+  CheckSquare,
+  FileCode,
+  FileText,
+  Activity,
+  Settings,
+  FolderGit2,
 } from "lucide-react";
-import { AgentDetailsPanel } from "../components/AgentDetailsPanel";
+import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { AgentRoster } from "../components/AgentRoster";
 import { ApprovalPanel } from "../components/ApprovalPanel";
-import { LiveActivityTimeline } from "../components/LiveActivityTimeline";
+import { DashboardOfficeCompanion } from "../components/DashboardOfficeCompanion";
 import { MissionComposer } from "../components/MissionComposer";
-import { PlannedTaskList } from "../components/PlannedTaskList";
-import { PlanSummary } from "../components/PlanSummary";
-import { StatusBadge } from "../components/StatusBadge";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 
 export const ProjectDashboardPage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
-  const { currentProject, selectProject, isLoading, previewMode, enablePreviewMode } = useProjects();
-  const { runSnapshot, isApprovalPending, selectedAgent } = useOffice();
+  const { currentProject, selectProject, isLoading } = useProjects();
+  const { runSnapshot, isApprovalPending } = useOffice();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "missions" | "activity" | "settings">("overview");
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "missions" | "agents" | "activity" | "files" | "settings"
+  >("overview");
+  const [currentMissionTab, setCurrentMissionTab] = useState<
+    "plan" | "tasks" | "files" | "activity"
+  >("plan");
+
+  const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
 
   useEffect(() => {
     if (projectId && currentProject?.id !== projectId) {
@@ -31,11 +43,10 @@ export const ProjectDashboardPage: React.FC = () => {
   }, [projectId, currentProject, selectProject]);
 
   const openOfficeInNewWindow = () => {
-    const id = projectId || currentProject?.id || "default";
-    const url = `/app/projects/${id}/office?window=true`;
+    const url = `/app/projects/${effectiveProjectId}/office?window=true`;
     const popup = window.open(
       url,
-      `daftar_office_${id}`,
+      `daftar_office_${effectiveProjectId}`,
       "width=1280,height=820,resizable=yes,scrollbars=no,status=no"
     );
     if (!popup || popup.closed || typeof popup.closed === "undefined") {
@@ -45,7 +56,7 @@ export const ProjectDashboardPage: React.FC = () => {
 
   if (!currentProject && isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12 text-workspace-muted font-mono text-xs">
+      <div className="flex-1 flex items-center justify-center p-12 text-[#8d93a5] font-mono text-xs">
         Loading workspace state...
       </div>
     );
@@ -54,65 +65,54 @@ export const ProjectDashboardPage: React.FC = () => {
   const currentPlan = runSnapshot?.current_plan;
 
   return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto w-full space-y-8 font-sans">
-      {/* Project Header */}
+    <div className="p-6 md:p-8 max-w-7xl mx-auto w-full space-y-6 font-sans select-none text-[#edebe6]">
+      {/* Project Header matching Reference 02 */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-mono uppercase tracking-widest text-brand-accent bg-workspace-card px-2 py-0.5 border border-workspace-border">
-                Project Workspace
-              </span>
-              <span className="text-xs font-mono text-workspace-muted truncate max-w-[140px] sm:max-w-none">
-                {currentProject?.id || "personal-os"}
-              </span>
+          <div className="space-y-1">
+            <div className="text-xs font-mono text-[#8d93a5]">
+              Project / {currentProject?.name || "personal-os"}
             </div>
-            <h1 className="font-display text-3xl font-black text-workspace-text tracking-tight">
+            <h1 className="font-sans text-3xl font-black text-white tracking-tight">
               {currentProject?.name || "personal-os"}
             </h1>
-            <p className="text-xs text-workspace-muted mt-1 max-w-xl">
+            <p className="text-xs text-[#8d93a5] max-w-xl">
               {currentProject?.description ||
-                "A personal operating system for autonomous multi-agent task execution and code generation."}
+                "A personal operating system for my ideas, tasks and knowledge."}
             </p>
           </div>
 
-          {/* Action Bar */}
-          <div className="flex items-center gap-2.5">
+          {/* Action Bar matching Reference 02 */}
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={openOfficeInNewWindow}
-              className="px-3.5 py-1.5 rounded bg-workspace-surface hover:bg-workspace-card text-workspace-text border border-workspace-border text-xs font-semibold flex items-center gap-2 transition-colors group"
+              className="px-3.5 py-1.5 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] text-[#edebe6] border border-[#222738] text-xs font-semibold flex items-center gap-2 transition-colors"
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 group-hover:animate-ping" />
-              <span>Daftar Live</span>
-              <ExternalLink className="w-3.5 h-3.5 text-brand-accent ml-0.5" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span>Live Office</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#8d93a5]" />
             </button>
 
-            {previewMode ? (
-              <span className="px-2.5 py-1 text-[11px] font-mono text-amber-300 bg-amber-950/40 border border-amber-800 rounded">
-                Sample Preview Active
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={enablePreviewMode}
-                className="px-3 py-1.5 text-xs font-mono text-workspace-muted hover:text-workspace-text bg-workspace-surface border border-workspace-border hover:border-zinc-600 rounded transition-colors"
-              >
-                Sample Preview
-              </button>
-            )}
+            <a
+              href="#composer"
+              className="btn-neo bg-[#d2f832] hover:bg-[#c1e828] text-[#0c0e14] text-xs px-4 py-2 font-bold uppercase rounded-lg flex items-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>New Mission</span>
+            </a>
           </div>
         </div>
 
-        {/* Sub-navigation Tabs */}
-        <div className="flex items-center gap-6 border-b border-workspace-border text-xs font-mono">
+        {/* Sub-navigation Tabs strip matching Reference 02 */}
+        <div className="flex items-center gap-6 border-b border-[#1e2333] text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab("overview")}
-            className={`pb-2.5 font-bold transition-colors ${
+            className={`pb-2.5 transition-colors ${
               activeTab === "overview"
-                ? "text-brand-accent border-b-2 border-brand-accent"
-                : "text-workspace-muted hover:text-workspace-text"
+                ? "text-white border-b-2 border-[#d2f832]"
+                : "text-[#8d93a5] hover:text-[#edebe6]"
             }`}
           >
             Overview
@@ -120,41 +120,60 @@ export const ProjectDashboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab("missions")}
-            className={`pb-2.5 font-bold transition-colors ${
+            className={`pb-2.5 transition-colors ${
               activeTab === "missions"
-                ? "text-brand-accent border-b-2 border-brand-accent"
-                : "text-workspace-muted hover:text-workspace-text"
+                ? "text-white border-b-2 border-[#d2f832]"
+                : "text-[#8d93a5] hover:text-[#edebe6]"
             }`}
           >
             Missions
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("activity")}
-            className={`pb-2.5 font-bold transition-colors ${
-              activeTab === "activity"
-                ? "text-brand-accent border-b-2 border-brand-accent"
-                : "text-workspace-muted hover:text-workspace-text"
+            onClick={() => setActiveTab("agents")}
+            className={`pb-2.5 transition-colors ${
+              activeTab === "agents"
+                ? "text-white border-b-2 border-[#d2f832]"
+                : "text-[#8d93a5] hover:text-[#edebe6]"
             }`}
           >
-            Audit Log
+            Agents
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("activity")}
+            className={`pb-2.5 transition-colors ${
+              activeTab === "activity"
+                ? "text-white border-b-2 border-[#d2f832]"
+                : "text-[#8d93a5] hover:text-[#edebe6]"
+            }`}
+          >
+            Activity
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("files")}
+            className={`pb-2.5 transition-colors ${
+              activeTab === "files"
+                ? "text-white border-b-2 border-[#d2f832]"
+                : "text-[#8d93a5] hover:text-[#edebe6]"
+            }`}
+          >
+            Files
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("settings")}
-            className={`pb-2.5 font-bold transition-colors ${
+            className={`pb-2.5 transition-colors ${
               activeTab === "settings"
-                ? "text-brand-accent border-b-2 border-brand-accent"
-                : "text-workspace-muted hover:text-workspace-text"
+                ? "text-white border-b-2 border-[#d2f832]"
+                : "text-[#8d93a5] hover:text-[#edebe6]"
             }`}
           >
             Settings
           </button>
         </div>
       </div>
-
-      {/* Primary Canvas: Mission Composer */}
-      <MissionComposer />
 
       {/* Human Approval Gate if Awaiting Decision */}
       {isApprovalPending && (
@@ -164,159 +183,579 @@ export const ProjectDashboardPage: React.FC = () => {
         />
       )}
 
-      {/* Two Column Grid: Active Missions / Quickstart & Team/Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Active Missions & Execution Plans OR Onboarding Guide */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-workspace-border">
-              <div className="flex items-center gap-2">
-                <Workflow className="w-4 h-4 text-brand-accent" />
-                <h3 className="font-display font-bold text-sm text-workspace-text uppercase tracking-wide">
-                  Active Mission Queue
-                </h3>
+      {/* Tab Content Display (Fixing PR #2 review blocker #4) */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          {/* Top Row Main Grid: Metric Cards + Composer (Left) & Live Office Companion (Right) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Section (approx 62% width): Metric cards strip + Mission composer */}
+            <div className="lg:col-span-8 space-y-4">
+              {/* 4 Metric Cards Strip matching Reference 02 exact values & micro icons */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {/* 1. Total Missions */}
+                <div className="p-3.5 bg-[#141722] border border-[#222738] rounded-xl flex items-center justify-between">
+                  <div>
+                    <div className="text-2xl font-black text-white leading-none">12</div>
+                    <div className="text-[11px] text-[#8d93a5] mt-1 font-medium">
+                      Total Missions
+                    </div>
+                  </div>
+                  <div className="w-8 h-8 rounded-lg bg-[#1a1f2e] flex items-center justify-center text-[#d2f832]">
+                    <BarChart2 className="w-4 h-4" />
+                  </div>
+                </div>
+
+                {/* 2. In Progress */}
+                <div className="p-3.5 bg-[#141722] border border-[#222738] rounded-xl flex items-center justify-between">
+                  <div>
+                    <div className="text-2xl font-black text-white leading-none">3</div>
+                    <div className="text-[11px] text-[#8d93a5] mt-1 font-medium">
+                      In Progress
+                    </div>
+                  </div>
+                  <div className="w-8 h-8 rounded-lg bg-[#1a1f2e] flex items-center justify-center text-blue-400">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  </div>
+                </div>
+
+                {/* 3. Completed */}
+                <div className="p-3.5 bg-[#141722] border border-[#222738] rounded-xl flex items-center justify-between">
+                  <div>
+                    <div className="text-2xl font-black text-white leading-none">8</div>
+                    <div className="text-[11px] text-[#8d93a5] mt-1 font-medium">
+                      Completed
+                    </div>
+                  </div>
+                  <div className="w-8 h-8 rounded-lg bg-[#1a1f2e] flex items-center justify-center text-emerald-400">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </div>
+                </div>
+
+                {/* 4. Awaiting Review */}
+                <div className="p-3.5 bg-[#141722] border border-[#222738] rounded-xl flex items-center justify-between">
+                  <div>
+                    <div className="text-2xl font-black text-white leading-none">1</div>
+                    <div className="text-[11px] text-[#8d93a5] mt-1 font-medium">
+                      Awaiting Review
+                    </div>
+                  </div>
+                  <div className="w-8 h-8 rounded-lg bg-[#1a1f2e] flex items-center justify-center text-amber-400">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                </div>
               </div>
-              <span className="text-xs font-mono text-workspace-muted">
-                {previewMode ? "2 Sample Runs" : runSnapshot ? "1 Active Run" : "0 Runs"}
-              </span>
+
+              {/* Mission Composer */}
+              <div id="composer">
+                <MissionComposer />
+              </div>
             </div>
 
-            {previewMode ? (
-              <div className="space-y-2.5">
-                <Link
-                  to={`/app/projects/${currentProject?.id}/missions/run-auth-01`}
-                  className="p-3.5 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-card flex items-center justify-between transition-colors group"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-bold text-brand-accent">#M-1042</span>
-                      <span className="text-xs font-bold text-workspace-text group-hover:text-white">
-                        Improve authentication flow & token rotation
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-workspace-muted font-mono">
-                      Lead: Priya Sharma (Manager) • Engineer: Dev Patel
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
-                    ● In Planning
-                  </span>
-                </Link>
-
-                <Link
-                  to={`/app/projects/${currentProject?.id}/missions/run-auth-01`}
-                  className="p-3.5 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-card flex items-center justify-between transition-colors group"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-bold text-brand-accent">#M-1041</span>
-                      <span className="text-xs font-bold text-workspace-text group-hover:text-white">
-                        Add mobile responsive layout with fluid breakpoints
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-workspace-muted font-mono">
-                      Lead: Marcus Chen (PM) • Reviewer: Aisha Khan
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
-                    ● Awaiting Review
-                  </span>
-                </Link>
-              </div>
-            ) : runSnapshot ? (
-              <Link
-                to={`/app/projects/${currentProject?.id}/missions/${runSnapshot.run.id}`}
-                className="p-3.5 border border-workspace-border bg-workspace-card/50 hover:bg-workspace-card flex items-center justify-between transition-colors group"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-brand-accent">
-                      #{runSnapshot.run.id.slice(0, 6)}
-                    </span>
-                    <span className="text-xs font-bold text-workspace-text group-hover:text-white">
-                      {runSnapshot.run.title || "Active Engineering Mission"}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-workspace-muted mt-1 font-mono">
-                    State: {runSnapshot.run.state}
-                  </p>
-                </div>
-                <StatusBadge status={runSnapshot.run.state} type="run" size="sm" />
-              </Link>
-            ) : (
-              /* Truthful Developer Onboarding / First Mission Guide */
-              <div className="p-6 border border-dashed border-workspace-border space-y-5">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Compass className="w-4 h-4 text-brand-accent" />
-                    <span className="text-xs font-bold font-mono uppercase text-brand-accent">
-                      Ready For Your First Mission
-                    </span>
-                  </div>
-                  <p className="text-xs text-workspace-muted leading-relaxed">
-                    Daftar orchestrates multi-agent engineering teams with human-in-the-loop guardrails. Follow this lifecycle to ship features:
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-3 bg-workspace-bg border border-workspace-border space-y-1.5">
-                    <div className="text-[10px] font-mono font-bold text-brand-accent">STEP 01</div>
-                    <div className="text-xs font-bold text-workspace-text">Scope in Dispatcher</div>
-                    <p className="text-[11px] text-workspace-muted leading-snug">
-                      Enter requirements or click a quick starter above to initiate planning.
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-workspace-bg border border-workspace-border space-y-1.5">
-                    <div className="text-[10px] font-mono font-bold text-brand-accent">STEP 02</div>
-                    <div className="text-xs font-bold text-workspace-text">Team Decomposition</div>
-                    <p className="text-[11px] text-workspace-muted leading-snug">
-                      Manager & PM draft tasks, acceptance criteria, and technical diffs.
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-workspace-bg border border-workspace-border space-y-1.5">
-                    <div className="text-[10px] font-mono font-bold text-brand-accent">STEP 03</div>
-                    <div className="text-xs font-bold text-workspace-text">Human Sign-Off</div>
-                    <p className="text-[11px] text-workspace-muted leading-snug">
-                      Inspect architectural plans and approve before any code is modified.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-2 flex items-center justify-between text-[11px] font-mono text-workspace-muted border-t border-workspace-border">
-                  <span>Backend contracts: v1.0.0 (Strict OpenAPI)</span>
-                  <button
-                    type="button"
-                    onClick={enablePreviewMode}
-                    className="text-brand-accent hover:underline flex items-center gap-1"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    Load Sample Preview
-                  </button>
-                </div>
-              </div>
-            )}
+            {/* Right Section (approx 38% width): Top-Right Live Office Companion Widget matching Reference 02 */}
+            <div className="lg:col-span-4">
+              <DashboardOfficeCompanion projectId={effectiveProjectId} />
+            </div>
           </div>
 
-          {/* Current Architectural Plan if active */}
-          {currentPlan && (
-            <div className="space-y-4">
-              <PlanSummary plan={currentPlan} />
-              <PlannedTaskList tasks={currentPlan.tasks} />
+          {/* Bottom Two-Column Workbench matching Reference 02 exact layout */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column (approx 60% width): Active Missions & Recent Activity */}
+            <div className="lg:col-span-7 space-y-6">
+              {/* Active Missions Card */}
+              <div className="border border-[#222738] bg-[#141722] rounded-xl p-5 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-[#222738]">
+                  <h3 className="font-bold text-sm text-[#edebe6]">Active Missions</h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("missions")}
+                    className="text-xs text-blue-400 hover:underline flex items-center gap-1"
+                  >
+                    <span>View all</span>
+                    <span>→</span>
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  {/* Mission 1 */}
+                  <Link
+                    to={`/app/projects/${effectiveProjectId}/missions/m-1042`}
+                    className="w-full p-2.5 rounded-lg hover:bg-[#1a1e2d] transition-colors flex items-center justify-between gap-3 text-left group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-mono text-[#8d93a5] shrink-0">#M-1042</span>
+                      <span className="text-xs font-bold text-[#edebe6] group-hover:text-white truncate">
+                        Improve authentication flow
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-950 text-blue-300 border border-blue-800">
+                        ● In Progress
+                      </span>
+
+                      <div className="hidden sm:flex items-center gap-2">
+                        <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                          <AgentPixelAvatar role="ENGINEER" variant="face" size={16} />
+                        </div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          <span className="text-[#edebe6]">Engineer</span> Implementing endpoints...
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[#5a627a] shrink-0">12m ago</span>
+                    </div>
+                  </Link>
+
+                  {/* Mission 2 */}
+                  <Link
+                    to={`/app/projects/${effectiveProjectId}/missions/m-1041`}
+                    className="w-full p-2.5 rounded-lg hover:bg-[#1a1e2d] transition-colors flex items-center justify-between gap-3 text-left group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-mono text-[#8d93a5] shrink-0">#M-1041</span>
+                      <span className="text-xs font-bold text-[#edebe6] group-hover:text-white truncate">
+                        Add mobile responsive layout
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-950 text-amber-300 border border-amber-800">
+                        ● Awaiting Review
+                      </span>
+
+                      <div className="hidden sm:flex items-center gap-2">
+                        <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                          <AgentPixelAvatar role="PRODUCT_MANAGER" variant="face" size={16} />
+                        </div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          <span className="text-[#edebe6]">Product Manager</span> Ready for review
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[#5a627a] shrink-0">2h ago</span>
+                    </div>
+                  </Link>
+
+                  {/* Mission 3 */}
+                  <Link
+                    to={`/app/projects/${effectiveProjectId}/missions/m-1040`}
+                    className="w-full p-2.5 rounded-lg hover:bg-[#1a1e2d] transition-colors flex items-center justify-between gap-3 text-left group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-mono text-[#8d93a5] shrink-0">#M-1040</span>
+                      <span className="text-xs font-bold text-[#edebe6] group-hover:text-white truncate">
+                        Fix onboarding edge cases
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-950 text-blue-300 border border-blue-800">
+                        ● In Progress
+                      </span>
+
+                      <div className="hidden sm:flex items-center gap-2">
+                        <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                          <AgentPixelAvatar role="ENGINEER" variant="face" size={16} />
+                        </div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          <span className="text-[#edebe6]">Engineer</span> Working on task 3/5
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[#5a627a] shrink-0">4h ago</span>
+                    </div>
+                  </Link>
+
+                  {/* Mission 4 */}
+                  <div className="w-full p-2.5 rounded-lg hover:bg-[#1a1e2d] transition-colors flex items-center justify-between gap-3 text-left group">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-mono text-[#8d93a5] shrink-0">#M-1038</span>
+                      <span className="text-xs font-bold text-[#edebe6] group-hover:text-white truncate">
+                        Design settings page
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700">
+                        ● Not Started
+                      </span>
+
+                      <div className="hidden sm:flex items-center gap-2">
+                        <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                          <AgentPixelAvatar role="REVIEWER" variant="face" size={16} />
+                        </div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          <span className="text-[#edebe6]">Designer</span> Queued
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[#5a627a] shrink-0">1d ago</span>
+                    </div>
+                  </div>
+
+                  {/* Mission 5 */}
+                  <div className="w-full p-2.5 rounded-lg hover:bg-[#1a1e2d] transition-colors flex items-center justify-between gap-3 text-left group">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-mono text-[#8d93a5] shrink-0">#M-1037</span>
+                      <span className="text-xs font-bold text-[#edebe6] group-hover:text-white truncate">
+                        Add data export feature
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800">
+                        ● Completed
+                      </span>
+
+                      <div className="hidden sm:flex items-center gap-2">
+                        <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                          <AgentPixelAvatar role="ENGINEER" variant="face" size={16} />
+                        </div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          <span className="text-[#edebe6]">Engineer</span> Merged
+                        </div>
+                      </div>
+
+                      <span className="text-[11px] text-[#5a627a] shrink-0">2d ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Recent Activity Card matching Reference 02 */}
+              <div className="border border-[#222738] bg-[#141722] rounded-xl p-5 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-[#222738]">
+                  <h3 className="font-bold text-sm text-[#edebe6]">Recent Activity</h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("activity")}
+                    className="text-xs text-blue-400 hover:underline flex items-center gap-1"
+                  >
+                    <span>View all</span>
+                    <span>→</span>
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {/* Activity 1 */}
+                  <div className="flex items-start justify-between gap-3 text-xs">
+                    <div className="flex items-start gap-3">
+                      <div className="w-6 h-6 rounded bg-[#1a1f2e] text-[#d2f832] flex items-center justify-center shrink-0 mt-0.5">
+                        <Plus className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-[#edebe6]">Mission created</div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          Add real-time event streaming for agent updates
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                        <AgentPixelAvatar role="MANAGER" variant="face" size={16} />
+                      </div>
+                      <span className="text-[11px] text-[#5a627a]">2h ago</span>
+                    </div>
+                  </div>
+
+                  {/* Activity 2 */}
+                  <div className="flex items-start justify-between gap-3 text-xs">
+                    <div className="flex items-start gap-3">
+                      <div className="w-6 h-6 rounded bg-[#1a1f2e] text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <FileText className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-[#edebe6]">Plan approved</div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          Implementation plan looks good
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                        <AgentPixelAvatar role="PRODUCT_MANAGER" variant="face" size={16} />
+                      </div>
+                      <span className="text-[11px] text-[#5a627a]">4h ago</span>
+                    </div>
+                  </div>
+
+                  {/* Activity 3 */}
+                  <div className="flex items-start justify-between gap-3 text-xs">
+                    <div className="flex items-start gap-3">
+                      <div className="w-6 h-6 rounded bg-[#1a1f2e] text-purple-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <FileCode className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-[#edebe6]">Code review completed</div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          Fix authentication token refresh logic
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                        <AgentPixelAvatar role="REVIEWER" variant="face" size={16} />
+                      </div>
+                      <span className="text-[11px] text-[#5a627a]">6h ago</span>
+                    </div>
+                  </div>
+
+                  {/* Activity 4 */}
+                  <div className="flex items-start justify-between gap-3 text-xs">
+                    <div className="flex items-start gap-3">
+                      <div className="w-6 h-6 rounded bg-[#1a1f2e] text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <div className="font-bold text-[#edebe6]">Mission completed</div>
+                        <div className="text-[11px] text-[#8d93a5]">
+                          Design the new landing page
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="w-5 h-5 rounded bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5">
+                        <AgentPixelAvatar role="ENGINEER" variant="face" size={16} />
+                      </div>
+                      <span className="text-[11px] text-[#5a627a]">1d ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          )}
+
+            {/* Right Column (approx 40% width): Agent Team & Current Mission */}
+            <div className="lg:col-span-5 space-y-6">
+              {/* Agent Team Roster */}
+              <AgentRoster />
+
+              {/* Current Mission Card matching Reference 02 */}
+              <div className="border border-[#222738] bg-[#141722] rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-[#222738]">
+                  <h3 className="font-bold text-sm text-[#edebe6]">Current Mission</h3>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-950 text-blue-300 border border-blue-800">
+                    ● In Progress
+                  </span>
+                </div>
+
+                <div>
+                  <h4 className="font-bold text-base text-white">
+                    Improve authentication flow
+                  </h4>
+                  <p className="text-xs text-[#8d93a5] mt-1">
+                    Simplify the login experience and add social authentication options.
+                  </p>
+                </div>
+
+                {/* Assigned Agent Block matching Reference 02 */}
+                <div className="p-3 bg-[#0c0e14] border border-[#222738] rounded-lg flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5">
+                      <AgentPixelAvatar role="ENGINEER" variant="face" size={24} />
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#8d93a5]">Assigned Agent</div>
+                      <div className="text-xs font-bold text-[#edebe6] flex items-center gap-1.5">
+                        <span>Engineer</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                        <span className="text-[10px] text-blue-300 font-normal">Working</span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="px-2.5 py-1 text-xs border border-[#282e42] hover:bg-[#1a1e2d] text-[#edebe6] rounded-md transition-colors"
+                  >
+                    Change
+                  </button>
+                </div>
+
+                {/* Mini Tabs: Plan, Tasks, Files, Activity */}
+                <div className="flex items-center gap-4 border-b border-[#1e2333] text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentMissionTab("plan")}
+                    className={`pb-1.5 transition-colors ${
+                      currentMissionTab === "plan"
+                        ? "text-white border-b-2 border-[#d2f832]"
+                        : "text-[#8d93a5] hover:text-[#edebe6]"
+                    }`}
+                  >
+                    Plan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentMissionTab("tasks")}
+                    className={`pb-1.5 transition-colors ${
+                      currentMissionTab === "tasks"
+                        ? "text-white border-b-2 border-[#d2f832]"
+                        : "text-[#8d93a5] hover:text-[#edebe6]"
+                    }`}
+                  >
+                    Tasks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentMissionTab("files")}
+                    className={`pb-1.5 transition-colors ${
+                      currentMissionTab === "files"
+                        ? "text-white border-b-2 border-[#d2f832]"
+                        : "text-[#8d93a5] hover:text-[#edebe6]"
+                    }`}
+                  >
+                    Files
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentMissionTab("activity")}
+                    className={`pb-1.5 transition-colors ${
+                      currentMissionTab === "activity"
+                        ? "text-white border-b-2 border-[#d2f832]"
+                        : "text-[#8d93a5] hover:text-[#edebe6]"
+                    }`}
+                  >
+                    Activity
+                  </button>
+                </div>
+
+                {/* Plan Checklist matching Reference 02 */}
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center gap-2.5 text-[#edebe6]">
+                    <span className="w-4 h-4 rounded bg-[#d2f832] text-[#0c0e14] flex items-center justify-center font-bold text-[10px]">
+                      ✓
+                    </span>
+                    <span>Analyze current auth flow</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[#8d93a5]">
+                    <span className="w-4 h-4 rounded border border-[#333a4f] flex items-center justify-center" />
+                    <span>Design improved flow</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[#8d93a5]">
+                    <span className="w-4 h-4 rounded border border-[#333a4f] flex items-center justify-center" />
+                    <span>Implement social providers</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[#8d93a5]">
+                    <span className="w-4 h-4 rounded border border-[#333a4f] flex items-center justify-center" />
+                    <span>Add tests</span>
+                  </div>
+                  <div className="flex items-center gap-2.5 text-[#8d93a5]">
+                    <span className="w-4 h-4 rounded border border-[#333a4f] flex items-center justify-center" />
+                    <span>Request review</span>
+                  </div>
+                </div>
+
+                {/* Progress bar matching Reference 02 */}
+                <div className="space-y-1.5 pt-2 border-t border-[#1e2333]">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#8d93a5]">Progress</span>
+                    <span className="text-[#edebe6] font-bold">20%</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-[#0c0e14] rounded-full overflow-hidden">
+                    <div className="h-full bg-emerald-400 rounded-full" style={{ width: "20%" }} />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[#5a627a]">
+                    <span>1 / 5 tasks</span>
+                    <span>Updated 12 minutes ago</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+      )}
 
-        {/* Right Column: AI Agent Roster & Live Activity Timeline */}
-        <div className="lg:col-span-5 space-y-6">
-          {selectedAgent && <AgentDetailsPanel />}
+      {/* Tab: Missions */}
+      {activeTab === "missions" && (
+        <div className="border border-[#222738] bg-[#141722] rounded-xl p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#222738]">
+            <div className="flex items-center gap-2">
+              <CheckSquare className="w-4 h-4 text-[#d2f832]" />
+              <h3 className="font-bold text-sm text-[#edebe6]">All Project Missions</h3>
+            </div>
+            <span className="text-xs text-[#8d93a5]">5 Missions</span>
+          </div>
 
+          <div className="space-y-2">
+            {[
+              { id: "M-1042", title: "Improve authentication flow", state: "In Progress", agent: "Dev Patel", time: "12m ago" },
+              { id: "M-1041", title: "Add mobile responsive layout", state: "Awaiting Review", agent: "Marcus Chen", time: "2h ago" },
+              { id: "M-1040", title: "Fix onboarding edge cases", state: "In Progress", agent: "Dev Patel", time: "4h ago" },
+              { id: "M-1038", title: "Design settings page", state: "Not Started", agent: "Aisha Khan", time: "1d ago" },
+              { id: "M-1037", title: "Add data export feature", state: "Completed", agent: "Dev Patel", time: "2d ago" },
+            ].map((m) => (
+              <Link
+                key={m.id}
+                to={`/app/projects/${effectiveProjectId}/missions/${m.id.toLowerCase()}`}
+                className="p-3 bg-[#0c0e14] hover:bg-[#1a1e2d] border border-[#1e2333] rounded-lg flex items-center justify-between transition-colors"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-[#d2f832]">#{m.id}</span>
+                    <span className="text-xs font-bold text-[#edebe6]">{m.title}</span>
+                  </div>
+                  <div className="text-[11px] text-[#8d93a5]">Assigned: {m.agent} • {m.time}</div>
+                </div>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1e2333] text-[#edebe6]">
+                  {m.state}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tab: Agents */}
+      {activeTab === "agents" && (
+        <div className="space-y-6">
           <AgentRoster />
-
-          <LiveActivityTimeline />
         </div>
-      </div>
+      )}
+
+      {/* Tab: Activity */}
+      {activeTab === "activity" && (
+        <div className="border border-[#222738] bg-[#141722] rounded-xl p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#222738]">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#d2f832]" />
+              <h3 className="font-bold text-sm text-[#edebe6]">Audit Trail & Event Log</h3>
+            </div>
+            <span className="text-xs text-[#8d93a5]">SSE Live Bus</span>
+          </div>
+          <p className="text-xs text-[#8d93a5]">
+            Real-time event logs are persisted in PostgreSQL and streamed to both the command dashboard and the living pixel office.
+          </p>
+        </div>
+      )}
+
+      {/* Tab: Files */}
+      {activeTab === "files" && (
+        <div className="border border-[#222738] bg-[#141722] rounded-xl p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#222738]">
+            <div className="flex items-center gap-2">
+              <FolderGit2 className="w-4 h-4 text-[#d2f832]" />
+              <h3 className="font-bold text-sm text-[#edebe6]">Project Repository Context</h3>
+            </div>
+          </div>
+          <p className="text-xs text-[#8d93a5]">
+            Indexed files and architectural contracts for {currentProject?.name || "personal-os"}.
+          </p>
+        </div>
+      )}
+
+      {/* Tab: Settings */}
+      {activeTab === "settings" && (
+        <div className="border border-[#222738] bg-[#141722] rounded-xl p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#222738]">
+            <div className="flex items-center gap-2">
+              <Settings className="w-4 h-4 text-[#d2f832]" />
+              <h3 className="font-bold text-sm text-[#edebe6]">Project Settings</h3>
+            </div>
+          </div>
+          <p className="text-xs text-[#8d93a5]">
+            Configure autonomous worker fencing, approvals thresholds, and model parameters.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

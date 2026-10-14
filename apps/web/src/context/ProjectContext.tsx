@@ -52,12 +52,13 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setIsBackendAvailable(true);
 
       const res = await api.listProjects();
-      setProjects(res.items);
+      const items = res?.items || (Array.isArray(res) ? res : []);
+      setProjects(items);
 
-      if (res.items.length > 0 && !currentProject) {
-        setCurrentProject(res.items[0]);
-        const agentsRes = await api.getAgents(res.items[0].id);
-        setAgents(agentsRes.agents);
+      if (items.length > 0 && !currentProject) {
+        setCurrentProject(items[0]);
+        const agentsRes = await api.getAgents(items[0].id);
+        setAgents(agentsRes?.agents || []);
       }
     } catch (err) {
       console.warn("Backend unavailable or returned error:", err);
