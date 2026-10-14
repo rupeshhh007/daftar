@@ -60,29 +60,29 @@ export const DEFAULT_STATION_COORDINATES: Record<
   { home: { x: number; y: number }; working: { x: number; y: number }; stationName: string }
 > = {
   MANAGER: {
-    home: { x: 420, y: 185 },
-    working: { x: 420, y: 185 }, // Central collaboration table - North Head
+    home: { x: 436, y: 208 },
+    working: { x: 436, y: 208 }, // Central collaboration table - North Head
     stationName: "Collaboration Hub (Lead)",
   },
   PRODUCT_MANAGER: {
-    home: { x: 335, y: 220 },
-    working: { x: 335, y: 220 }, // Central collaboration table - West Side
+    home: { x: 326, y: 263 },
+    working: { x: 326, y: 263 }, // Central collaboration table - West Side
     stationName: "Collaboration Hub (Product)",
   },
   ENGINEER: {
-    home: { x: 505, y: 220 },
-    working: { x: 505, y: 220 }, // Central collaboration table - East Side
+    home: { x: 580, y: 263 },
+    working: { x: 580, y: 263 }, // Central collaboration table - East Side
     stationName: "Collaboration Hub (Engineering)",
   },
   REVIEWER: {
-    home: { x: 420, y: 260 },
-    working: { x: 420, y: 260 }, // Central collaboration table - South Head
+    home: { x: 436, y: 390 },
+    working: { x: 436, y: 390 }, // Central collaboration table - South Head
     stationName: "Collaboration Hub (Quality)",
   },
 };
 
-// Approval area: Cozy waiting sofa in the lounge
-export const APPROVAL_PODIUM_POS = { x: 690, y: 180 };
+// Approval area: Cozy waiting sofa beneath illuminated sign
+export const APPROVAL_PODIUM_POS = { x: 472, y: 90 };
 
 /**
  * Pure, deterministic adapter converting backend domain snapshots and events into visual agent state.

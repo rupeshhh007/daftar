@@ -47,7 +47,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     expect(screen.getByPlaceholderText(/Describe your idea, feature, or task\.\.\./i)).toBeInTheDocument();
 
     // Active missions and workbench
-    expect(screen.getByText(/Active Missions/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Active Missions$/i })).toBeInTheDocument();
     expect(screen.getByText(/Recent Activity/i)).toBeInTheDocument();
     expect(screen.getByText(/Current Mission/i)).toBeInTheDocument();
   });

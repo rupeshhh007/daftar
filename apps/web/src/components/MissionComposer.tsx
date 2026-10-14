@@ -20,7 +20,11 @@ const STARTER_PROMPTS = [
   },
 ];
 
-export const MissionComposer: React.FC = () => {
+interface MissionComposerProps {
+  onMissionCreated?: (runId: string) => void;
+}
+
+export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreated }) => {
   const { currentProject, previewMode, enablePreviewMode } = useProjects();
   const { setSnapshot, setActiveRunId } = useOffice();
 
@@ -33,7 +37,6 @@ export const MissionComposer: React.FC = () => {
   const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
   const [showAttachModal, setShowAttachModal] = useState<boolean>(false);
   const [newFilePath, setNewFilePath] = useState("");
-  const [selectedModel, setSelectedModel] = useState("Auto");
 
   const handleAddFile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,6 +59,11 @@ export const MissionComposer: React.FC = () => {
     setPhaseBNotice(false);
 
     try {
+      const requestText =
+        attachedFiles.length > 0
+          ? `${prompt.trim()}\n\nReferenced Context Files:\n${attachedFiles.map((f) => `- ${f}`).join("\n")}`
+          : prompt.trim();
+
       if (previewMode) {
         const runId = crypto.randomUUID();
         const mockSnapshot = {
@@ -64,7 +72,7 @@ export const MissionComposer: React.FC = () => {
             ...FIXTURE_RUN_SNAPSHOT.run,
             id: runId,
             title: prompt.slice(0, 48),
-            request_text: prompt.trim(),
+            request_text: requestText,
             state: "PLANNING" as const,
           },
         };
@@ -74,6 +82,8 @@ export const MissionComposer: React.FC = () => {
           localStorage.setItem(`daftar_active_run_${currentProject.id}`, runId);
         }
         setPrompt("");
+        setAttachedFiles([]);
+        onMissionCreated?.(runId);
         return;
       }
 
@@ -81,7 +91,7 @@ export const MissionComposer: React.FC = () => {
       const snapshot = await api.createRun(
         currentProject.id,
         {
-          request_text: prompt.trim(),
+          request_text: requestText,
           title: prompt.slice(0, 48),
         },
         idempotencyKey
@@ -94,6 +104,7 @@ export const MissionComposer: React.FC = () => {
       }
       setPrompt("");
       setAttachedFiles([]);
+      onMissionCreated?.(snapshot.run.id);
     } catch (err) {
       if (err instanceof ApiClientError && err.isPhaseBNotImplemented) {
         setPhaseBNotice(true);
@@ -182,21 +193,13 @@ export const MissionComposer: React.FC = () => {
                 )}
               </button>
 
-              {/* Model Selector matching Reference 02 ✨ Auto ⌄ */}
-              <div className="relative">
-                <select
-                  value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
-                  className="appearance-none px-2.5 py-1 pr-6 text-xs font-mono text-[#8d93a5] hover:text-[#edebe6] bg-[#161a26] border border-[#222738] rounded-md focus:outline-none cursor-pointer"
-                >
-                  <option value="Auto">✨ Auto</option>
-                  <option value="Gemini-2.5">Gemini 2.5 Flash</option>
-                  <option value="Codex-Direct">Codex Direct</option>
-                  <option value="Local-Worker">Local Pipeline</option>
-                </select>
-                <span className="pointer-events-none absolute right-2 top-2 text-[10px] text-[#8d93a5]">
-                  ⌄
-                </span>
+              {/* Honest Model Indicator matching Reference 02 design */}
+              <div
+                className="px-2.5 py-1 text-xs font-mono text-[#8d93a5] bg-[#161a26] border border-[#222738] rounded-md flex items-center gap-1.5 select-none"
+                title="Daftar autonomous agent planning pipeline powered by Gemini 2.5 Pro"
+              >
+                <Sparkles className="w-3 h-3 text-[#d2f832]" />
+                <span>Auto (Gemini 2.5 Pro)</span>
               </div>
             </div>
 
@@ -231,7 +234,7 @@ export const MissionComposer: React.FC = () => {
               </div>
 
               <p className="text-xs text-[#8d93a5] leading-relaxed">
-                Add workspace files or spec documents to focus the planning and code generation agents on specific files:
+                Add workspace file paths or architectural specs. Attached paths are appended directly to the mission specification prompt sent to the backend.
               </p>
 
               <form onSubmit={handleAddFile} className="flex gap-2">

@@ -11,6 +11,7 @@ export type AgentRole = components["schemas"]["AgentRole"];
 export type AgentStatus = components["schemas"]["AgentStatus"];
 
 export type RunResponse = components["schemas"]["RunResponse"];
+export type RunListResponse = components["schemas"]["RunListResponse"];
 export type RunCreate = components["schemas"]["RunCreate"];
 export type RunState = components["schemas"]["RunState"];
 export type RunSnapshotResponse = components["schemas"]["RunSnapshotResponse"];

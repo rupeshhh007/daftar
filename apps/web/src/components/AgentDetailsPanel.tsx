@@ -35,7 +35,7 @@ export const AgentDetailsPanel: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="font-display font-bold text-base text-workspace-text">
+              <h3 className="font-sans font-bold text-base text-workspace-text">
                 {selectedAgent.displayName}
               </h3>
               <StatusBadge status={selectedAgent.status} type="agent" size="sm" />

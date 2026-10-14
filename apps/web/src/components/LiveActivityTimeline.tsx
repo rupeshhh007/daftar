@@ -13,7 +13,7 @@ export const LiveActivityTimeline: React.FC = () => {
       <div className="flex items-center justify-between pb-3 border-b border-workspace-border">
         <div className="flex items-center gap-2">
           <Activity className="w-4 h-4 text-brand-accent" />
-          <h3 className="font-display font-bold text-sm text-workspace-text uppercase tracking-wide">
+          <h3 className="font-sans font-bold text-sm text-workspace-text uppercase tracking-wide">
             Audit Activity Stream
           </h3>
         </div>

@@ -230,14 +230,19 @@ export const DedicatedOfficePage: React.FC = () => {
                     ? "Implementation"
                     : "Quality & review";
 
-                const currentActivity =
-                  agent.role === "MANAGER"
+                const currentActivity = previewMode
+                  ? agent.role === "MANAGER"
                     ? "Working on roadmap"
                     : agent.role === "PRODUCT_MANAGER"
                     ? "Defining requirements"
                     : agent.role === "ENGINEER"
                     ? "Building authentication"
-                    : "Reviewing changes";
+                    : "Reviewing changes"
+                  : isBackendAvailable
+                  ? isWorking
+                    ? "Executing active task"
+                    : "Standby (Idle)"
+                  : "Standby (Offline)";
 
                 return (
                   <button
@@ -252,7 +257,7 @@ export const DedicatedOfficePage: React.FC = () => {
                   >
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
-                        isWorking ? "bg-blue-400" : "bg-emerald-400"
+                        isWorking ? "bg-blue-400" : isBackendAvailable ? "bg-emerald-400" : "bg-zinc-500"
                       }`}
                     />
 
@@ -285,51 +290,61 @@ export const DedicatedOfficePage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center gap-2.5 text-xs">
-                  <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                    <AgentPixelAvatar role="ENGINEER" variant="face" size={18} />
+              {previewMode ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                      <AgentPixelAvatar role="ENGINEER" variant="face" size={18} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Engineer</div>
+                      <div className="text-[10px] text-[#8d93a5] truncate">Pushed new changes</div>
+                    </div>
+                    <span className="text-[10px] text-[#5a627a] shrink-0">2m ago</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-[#edebe6] text-[11px] truncate">Engineer</div>
-                    <div className="text-[10px] text-[#8d93a5] truncate">Pushed new changes</div>
-                  </div>
-                  <span className="text-[10px] text-[#5a627a] shrink-0">2m ago</span>
-                </div>
 
-                <div className="flex items-center gap-2.5 text-xs">
-                  <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                    <AgentPixelAvatar role="PRODUCT_MANAGER" variant="face" size={18} />
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                      <AgentPixelAvatar role="PRODUCT_MANAGER" variant="face" size={18} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Product Manager</div>
+                      <div className="text-[10px] text-[#8d93a5] truncate">Updated requirements</div>
+                    </div>
+                    <span className="text-[10px] text-[#5a627a] shrink-0">8m ago</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-[#edebe6] text-[11px] truncate">Product Manager</div>
-                    <div className="text-[10px] text-[#8d93a5] truncate">Updated requirements</div>
-                  </div>
-                  <span className="text-[10px] text-[#5a627a] shrink-0">8m ago</span>
-                </div>
 
-                <div className="flex items-center gap-2.5 text-xs">
-                  <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                    <AgentPixelAvatar role="REVIEWER" variant="face" size={18} />
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                      <AgentPixelAvatar role="REVIEWER" variant="face" size={18} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Reviewer</div>
+                      <div className="text-[10px] text-[#8d93a5] truncate">Added review comments</div>
+                    </div>
+                    <span className="text-[10px] text-[#5a627a] shrink-0">12m ago</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-[#edebe6] text-[11px] truncate">Reviewer</div>
-                    <div className="text-[10px] text-[#8d93a5] truncate">Added review comments</div>
-                  </div>
-                  <span className="text-[10px] text-[#5a627a] shrink-0">12m ago</span>
-                </div>
 
-                <div className="flex items-center gap-2.5 text-xs">
-                  <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                    <AgentPixelAvatar role="MANAGER" variant="face" size={18} />
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                      <AgentPixelAvatar role="MANAGER" variant="face" size={18} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Manager</div>
+                      <div className="text-[10px] text-[#8d93a5] truncate">Updated mission plan</div>
+                    </div>
+                    <span className="text-[10px] text-[#5a627a] shrink-0">1h ago</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-[#edebe6] text-[11px] truncate">Manager</div>
-                    <div className="text-[10px] text-[#8d93a5] truncate">Updated mission plan</div>
-                  </div>
-                  <span className="text-[10px] text-[#5a627a] shrink-0">1h ago</span>
                 </div>
-              </div>
+              ) : (
+                <div className="p-3 text-center text-xs text-[#8d93a5] bg-[#141722]/50 border border-[#1e2333] rounded-lg">
+                  {isBackendAvailable ? (
+                    <span>Real-time agent events stream here over SSE when a mission is active.</span>
+                  ) : (
+                    <span>Local backend standby. No active agent events recorded.</span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

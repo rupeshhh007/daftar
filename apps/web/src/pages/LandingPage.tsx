@@ -1,17 +1,13 @@
-import React, { useState } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
-import { Play, Sparkles, Building2, ShieldCheck, CheckCircle2 } from "lucide-react";
-import { OfficeCanvas, OfficeEventAdapter } from "@daftar/office-scene";
-import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
+import { Play, Building2, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { IsometricOfficeIllustration } from "../components/IsometricOfficeIllustration";
-import { FIXTURE_AGENTS } from "../fixtures/contractFixtures";
+import plannerAvatar from "../assets/avatars/planner.png";
+import engineerAvatar from "../assets/avatars/engineer.png";
+import reviewerAvatar from "../assets/avatars/reviewer.png";
+import deployerAvatar from "../assets/avatars/deployer.png";
 
 export const LandingPage: React.FC = () => {
-  const [viewMode, setViewMode] = useState<"isometric" | "interactive">("isometric");
-
-  const previewAgents = React.useMemo(() => {
-    return OfficeEventAdapter.reconcileFromSnapshot(FIXTURE_AGENTS);
-  }, []);
 
   const openOfficePopout = () => {
     const url = "/app/projects/10000000-0000-4000-8000-000000000001/office?preview=true&window=true";
@@ -26,7 +22,7 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f4ed] text-[#0e1017] font-sans selection:bg-[#d2f832] selection:text-[#0e1017] overflow-x-hidden w-full">
+    <div className="min-h-screen bg-[#f5f2e7] text-[#0e1017] font-sans selection:bg-[#d2f832] selection:text-[#0e1017] overflow-x-hidden w-full">
       {/* Authoritative Reference 01 Header */}
       <header className="h-16 sm:h-20 px-4 sm:px-6 md:px-12 flex items-center justify-between max-w-7xl mx-auto w-full">
         {/* Brand Logo */}
@@ -81,30 +77,30 @@ export const LandingPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center w-full min-w-0">
           {/* Left Column: Authoritative Editorial Condensed Typography */}
           <div className="lg:col-span-6 space-y-6 min-w-0 w-full">
-            <div className="text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#0e1017]/80">
+            <div className="text-xs sm:text-sm font-mono font-bold uppercase tracking-[0.22em] text-[#0e1017]/75">
               AI AGENTS. REAL WORK.
             </div>
 
-            <div className="space-y-1">
-              <h1 className="font-condensed text-5xl sm:text-7xl md:text-[84px] font-black text-[#0e1017] leading-[0.92] sm:leading-[0.88] tracking-tight uppercase">
+            <div className="space-y-2">
+              <h1 className="font-condensed text-5xl sm:text-7xl md:text-[84px] lg:text-[90px] font-black text-[#0e1017] leading-[1.04] tracking-normal uppercase">
                 GOOD IDEAS
                 <br />
                 DESERVE A
                 <br />
-                <span className="inline-block bg-[#d2f832] px-3.5 py-0.5 border-2 sm:border-[3px] border-[#0e1017] mt-1 shadow-neo-sm">
+                <span className="inline-block bg-[#d2f832] px-4 sm:px-6 py-2 sm:py-2.5 border-[3px] border-[#0e1017] mt-3 sm:mt-4 shadow-[5px_5px_0px_#0e1017]">
                   WHOLE TEAM.
                 </span>
               </h1>
             </div>
 
-            <p className="text-base sm:text-lg text-[#0e1017]/90 font-medium max-w-xl leading-relaxed pt-1">
+            <p className="text-base sm:text-lg text-[#0e1017]/85 font-medium max-w-xl leading-relaxed pt-2">
               Give your AI team a mission. Watch them plan, code, and review it — in a real workspace and a living pixel office.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-3">
               <Link
                 to="/app"
-                className="btn-neo bg-[#d2f832] text-[#0e1017] text-sm px-7 py-3.5 font-bold uppercase tracking-wider shadow-neo justify-center text-center"
+                className="btn-neo bg-[#d2f832] text-[#0e1017] text-sm px-8 py-3.5 font-bold uppercase tracking-wider shadow-neo justify-center text-center"
               >
                 <span>OPEN DAFTAR →</span>
               </Link>
@@ -112,7 +108,7 @@ export const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openOfficePopout}
-                className="btn-neo bg-white text-[#0e1017] text-sm px-6 py-3.5 font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-neo"
+                className="btn-neo bg-white text-[#0e1017] text-sm px-7 py-3.5 font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-neo"
               >
                 <span>WATCH DEMO</span>
                 <Play className="w-3.5 h-3.5 fill-[#0e1017] text-[#0e1017]" />
@@ -120,83 +116,12 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Column: Pixel Art Office Visual Asset */}
-          <div className="lg:col-span-6 relative min-w-0 w-full">
-            {/* View switcher between Isometric Showcase and Interactive PixiJS */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#0e1017]/70">
-                <Sparkles className="w-3.5 h-3.5 text-[#0e1017]" />
-                <span className="hidden sm:inline">Pixel Office Showcase</span>
-              </div>
-              <div className="flex items-center gap-1 bg-white border border-[#0e1017] p-0.5 rounded text-[10px] font-mono font-bold">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("isometric")}
-                  className={`px-2 py-0.5 rounded transition-colors ${
-                    viewMode === "isometric"
-                      ? "bg-[#0e1017] text-[#d2f832]"
-                      : "text-[#0e1017] hover:bg-zinc-100"
-                  }`}
-                >
-                  Isometric
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("interactive")}
-                  className={`px-2 py-0.5 rounded transition-colors ${
-                    viewMode === "interactive"
-                      ? "bg-[#0e1017] text-[#d2f832]"
-                      : "text-[#0e1017] hover:bg-zinc-100"
-                  }`}
-                >
-                  PixiJS Engine
-                </button>
-              </div>
-            </div>
-
-            {viewMode === "isometric" ? (
-              <IsometricOfficeIllustration
-                onExploreOffice={openOfficePopout}
-                className="w-full"
-              />
-            ) : (
-              /* Interactive PixiJS Canvas Preview */
-              <div className="rounded-lg overflow-hidden border-2 border-[#0e1017] bg-[#0c0e14] shadow-neo-lg relative group">
-                <div className="bg-[#141722] border-b border-[#222738] px-4 py-2 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/80" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
-                    <span className="ml-2 font-mono text-[11px] text-[#edebe6] font-bold">
-                      daftar.live — Illustrative Scene Preview
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-800 px-2 py-0.5 rounded font-bold">
-                    PREVIEW FIXTURE
-                  </span>
-                </div>
-
-                <div className="relative h-80 w-full overflow-hidden bg-[#0c0e14]">
-                  <OfficeCanvas
-                    agents={previewAgents}
-                    className="w-full h-full"
-                  />
-                </div>
-
-                <div className="p-3 bg-[#141722] border-t border-[#222738] flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-[#8d93a5]">
-                    Interactive 2D Space • Drag to pan • Scroll to zoom
-                  </span>
-                  <button
-                    type="button"
-                    onClick={openOfficePopout}
-                    className="btn-neo bg-[#d2f832] text-[#0e1017] text-xs px-3 py-1 font-bold uppercase tracking-wider"
-                  >
-                    Open In New Window ↗
-                  </button>
-                </div>
-              </div>
-            )}
+          {/* Right Column: Seamless Pixel Art Office Cutaway matching Reference 01 */}
+          <div className="lg:col-span-6 relative min-w-0 w-full flex items-center justify-center">
+            <IsometricOfficeIllustration
+              onExploreOffice={openOfficePopout}
+              className="w-full"
+            />
           </div>
         </div>
 
@@ -216,9 +141,12 @@ export const LandingPage: React.FC = () => {
                   Break down your idea.
                 </p>
               </div>
-              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
-                <AgentPixelAvatar role="MANAGER" variant="face" size={28} />
-              </div>
+              <img
+                src={plannerAvatar}
+                alt="Plan Agent"
+                className="w-10 h-11 object-contain pixelated shrink-0"
+                style={{ imageRendering: "pixelated" }}
+              />
             </div>
 
             {/* Step 02: EXECUTE */}
@@ -234,9 +162,12 @@ export const LandingPage: React.FC = () => {
                   Your AI team gets to work.
                 </p>
               </div>
-              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
-                <AgentPixelAvatar role="PRODUCT_MANAGER" variant="face" size={28} />
-              </div>
+              <img
+                src={engineerAvatar}
+                alt="Execute Agent"
+                className="w-10 h-11 object-contain pixelated shrink-0"
+                style={{ imageRendering: "pixelated" }}
+              />
             </div>
 
             {/* Step 03: REVIEW */}
@@ -252,9 +183,12 @@ export const LandingPage: React.FC = () => {
                   You stay in control.
                 </p>
               </div>
-              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
-                <AgentPixelAvatar role="REVIEWER" variant="face" size={28} />
-              </div>
+              <img
+                src={reviewerAvatar}
+                alt="Review Agent"
+                className="w-10 h-11 object-contain pixelated shrink-0"
+                style={{ imageRendering: "pixelated" }}
+              />
             </div>
 
             {/* Step 04: DEPLOY */}
@@ -270,9 +204,12 @@ export const LandingPage: React.FC = () => {
                   Turn ideas into real impact.
                 </p>
               </div>
-              <div className="w-10 h-10 bg-[#0e1017] border-2 border-[#0e1017] rounded flex items-center justify-center p-1 shrink-0 shadow-neo-sm">
-                <AgentPixelAvatar role="ENGINEER" variant="face" size={28} />
-              </div>
+              <img
+                src={deployerAvatar}
+                alt="Deploy Agent"
+                className="w-10 h-11 object-contain pixelated shrink-0"
+                style={{ imageRendering: "pixelated" }}
+              />
             </div>
           </div>
         </section>

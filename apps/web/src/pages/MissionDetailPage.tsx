@@ -97,7 +97,7 @@ export const MissionDetailPage: React.FC = () => {
                 <StatusBadge status={activeSnapshot.run.state} type="run" size="sm" />
               )}
             </div>
-            <h1 className="font-display text-2xl font-black text-workspace-text tracking-tight mt-0.5">
+            <h1 className="font-sans text-2xl font-bold text-white tracking-tight mt-0.5">
               {activeSnapshot?.run.title || "Improve authentication flow & token rotation"}
             </h1>
           </div>

@@ -9,6 +9,7 @@ import type {
   ProjectListResponse,
   ProjectResponse,
   RunCreate,
+  RunListResponse,
   RunSnapshotResponse,
 } from "../types";
 
@@ -99,7 +100,11 @@ export const api = {
     return request<AgentRosterResponse>(`/projects/${projectId}/agents`);
   },
 
-  // Missions & Runs (Phase B contract)
+  // Missions & Runs
+  async listRuns(projectId: string): Promise<RunListResponse> {
+    return request<RunListResponse>(`/projects/${projectId}/runs`);
+  },
+
   async createRun(
     projectId: string,
     payload: RunCreate,

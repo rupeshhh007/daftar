@@ -69,23 +69,22 @@ export default {
           "sans-serif",
         ],
         condensed: [
+          '"Barlow Condensed"',
           "Anton",
-          "Barlow Condensed",
           "Impact",
           "-apple-system",
           "sans-serif",
         ],
         display: [
-          "Anton",
-          "Barlow Condensed",
           "Space Grotesk",
           "Inter",
+          "-apple-system",
           "sans-serif",
         ],
         headline: [
-          "Barlow Condensed",
-          "Anton",
+          "Space Grotesk",
           "Inter",
+          "-apple-system",
           "sans-serif",
         ],
         mono: [

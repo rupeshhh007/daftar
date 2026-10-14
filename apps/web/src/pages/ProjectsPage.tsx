@@ -37,7 +37,7 @@ export const ProjectsPage: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-workspace-border">
         <div>
-          <h1 className="font-display text-3xl font-black text-workspace-text tracking-tight">
+          <h1 className="font-sans text-3xl font-bold text-white tracking-tight">
             Projects
           </h1>
           <p className="text-xs text-workspace-muted mt-1">
@@ -89,7 +89,7 @@ export const ProjectsPage: React.FC = () => {
       {/* Quick Create Dialog */}
       {isCreating && (
         <div className="p-6 border-2 border-brand-accent bg-workspace-surface shadow-neo space-y-4">
-          <h2 className="font-display font-bold text-sm text-workspace-text uppercase">
+          <h2 className="font-sans font-bold text-sm text-workspace-text uppercase">
             Initialize New Engineering Project
           </h2>
           <form onSubmit={handleCreate} className="space-y-4">
@@ -151,7 +151,7 @@ export const ProjectsPage: React.FC = () => {
           >
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-display font-bold text-base text-workspace-text group-hover:text-brand-accent transition-colors">
+                <span className="font-sans font-bold text-base text-workspace-text group-hover:text-brand-accent transition-colors">
                   {proj.name}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
