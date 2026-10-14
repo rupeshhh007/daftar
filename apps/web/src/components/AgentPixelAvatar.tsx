@@ -1,12 +1,12 @@
 import React from "react";
-import plannerAvatar from "../assets/avatars/planner.png";
-import engineerAvatar from "../assets/avatars/deployer.png";
-import pmAvatar from "../assets/avatars/engineer.png";
+import managerAvatar from "../assets/avatars/manager.png";
+import pmAvatar from "../assets/avatars/product_manager.png";
+import engineerAvatar from "../assets/avatars/engineer.png";
 import reviewerAvatar from "../assets/avatars/reviewer.png";
 
 interface AgentPixelAvatarProps {
   role: string;
-  size?: number;
+  size?: number | "xs" | "sm" | "md" | "lg";
   className?: string;
   isWorking?: boolean;
   variant?: "full" | "face";
@@ -17,13 +17,25 @@ export const AgentPixelAvatar: React.FC<AgentPixelAvatarProps> = ({
   size = 40,
   className = "",
   isWorking = false,
-  variant = "full",
+  variant = "face",
 }) => {
   const normRole = role.toUpperCase();
+  const pixelSize =
+    typeof size === "number"
+      ? size
+      : size === "xs"
+      ? 18
+      : size === "sm"
+      ? 24
+      : size === "md"
+      ? 32
+      : size === "lg"
+      ? 48
+      : 40;
 
   if (variant === "face") {
-    let src = plannerAvatar;
-    if (normRole === "PRODUCT_MANAGER") src = pmAvatar;
+    let src = managerAvatar;
+    if (normRole === "PRODUCT_MANAGER" || normRole === "PM") src = pmAvatar;
     else if (normRole === "ENGINEER") src = engineerAvatar;
     else if (normRole === "REVIEWER") src = reviewerAvatar;
 
@@ -31,8 +43,8 @@ export const AgentPixelAvatar: React.FC<AgentPixelAvatarProps> = ({
       <img
         src={src}
         alt={`${role} portrait`}
-        width={size}
-        height={Math.round((size * 48) / 42)}
+        width={pixelSize}
+        height={pixelSize}
         className={`inline-block select-none pixelated object-contain shrink-0 ${className}`}
         style={{ imageRendering: "pixelated" }}
       />
@@ -71,8 +83,8 @@ export const AgentPixelAvatar: React.FC<AgentPixelAvatarProps> = ({
   return (
     <svg
       viewBox="0 0 36 44"
-      width={size}
-      height={Math.round((size * 44) / 36)}
+      width={pixelSize}
+      height={Math.round((pixelSize * 44) / 36)}
       className={`inline-block select-none ${className}`}
       style={{ shapeRendering: "crispEdges" }}
       aria-label={`${role} avatar`}

@@ -11,9 +11,45 @@ export const FIXTURE_PROJECT: ProjectResponse = {
   workspace_id: "00000000-0000-0000-0000-000000000001",
   name: "Habit Tracker",
   description: "Plan an accessible habit tracking product with auth and streak analytics.",
-  created_at: "2026-10-13T07:30:00Z",
-  updated_at: "2026-10-13T07:30:00Z",
+  created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  updated_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
 };
+
+export const FIXTURE_PROJECTS: ProjectResponse[] = [
+  FIXTURE_PROJECT,
+  {
+    id: "10000000-0000-4000-8000-000000000002",
+    workspace_id: "00000000-0000-0000-0000-000000000001",
+    name: "JanSetu 2.0",
+    description: "AI powered scheme recommender with document analysis and multilingual query support.",
+    created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000003",
+    workspace_id: "00000000-0000-0000-0000-000000000001",
+    name: "CrisisOS",
+    description: "Real-time disaster response platform with interruptible AI agents and emergency dispatch.",
+    created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000004",
+    workspace_id: "00000000-0000-0000-0000-000000000001",
+    name: "Wordle Arena",
+    description: "Multiplayer word game platform with WebSocket game rooms and competitive rating.",
+    created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "10000000-0000-4000-8000-000000000005",
+    workspace_id: "00000000-0000-0000-0000-000000000001",
+    name: "Video Game Studios DB",
+    description: "Full stack database application with detailed game metadata, relations, and asset catalogs.",
+    created_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+];
 
 export const FIXTURE_AGENTS: AgentResponse[] = [
   {

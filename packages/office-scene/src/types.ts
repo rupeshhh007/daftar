@@ -47,6 +47,16 @@ export interface AgentVisualState {
 
 export type AgentVisualStateMap = Record<string, AgentVisualState>;
 
+export interface CameraState {
+  x: number;
+  y: number;
+  scale: number;
+  sceneWidth: number;
+  sceneHeight: number;
+  viewportWidth: number;
+  viewportHeight: number;
+}
+
 export interface OfficeCanvasProps {
   agents: AgentVisualStateMap;
   selectedAgentId?: string | null;
@@ -56,4 +66,5 @@ export interface OfficeCanvasProps {
   isApprovalPending?: boolean;
   className?: string;
   onCameraReset?: () => void;
+  onCameraChange?: (camera: CameraState) => void;
 }

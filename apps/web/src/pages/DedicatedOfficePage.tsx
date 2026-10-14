@@ -1,17 +1,131 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ExternalLink,
   Sun,
+  Moon,
   Settings,
+  X,
+  Volume2,
+  VolumeX,
+  Sparkles,
 } from "lucide-react";
-import { OfficeCanvas, OfficeEventAdapter, DEFAULT_STATION_COORDINATES } from "@daftar/office-scene";
+import {
+  OfficeCanvas,
+  OfficeEventAdapter,
+  DEFAULT_STATION_COORDINATES,
+} from "@daftar/office-scene";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { OfficeMiniMap } from "../components/OfficeMiniMap";
 import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
+
+type DemoScenario = "idle" | "engineer" | "approval" | "walk";
+
+interface ScenarioEventItem {
+  id: string;
+  role: "MANAGER" | "PRODUCT_MANAGER" | "ENGINEER" | "REVIEWER";
+  title: string;
+  description: string;
+  time: string;
+}
+
+const SCENARIO_EVENTS: Record<DemoScenario, ScenarioEventItem[]> = {
+  idle: [
+    {
+      id: "idle-1",
+      role: "MANAGER",
+      title: "Manager",
+      description: "Initialized project workspace • Roster standing by",
+      time: "Just now",
+    },
+    {
+      id: "idle-2",
+      role: "PRODUCT_MANAGER",
+      title: "Product Manager",
+      description: "Ready for mission requirement intake",
+      time: "2m ago",
+    },
+    {
+      id: "idle-3",
+      role: "ENGINEER",
+      title: "Engineer",
+      description: "Local development toolchain idle",
+      time: "5m ago",
+    },
+    {
+      id: "idle-4",
+      role: "REVIEWER",
+      title: "Reviewer",
+      description: "Verification & diff checklist standby",
+      time: "10m ago",
+    },
+  ],
+  engineer: [
+    {
+      id: "eng-1",
+      role: "ENGINEER",
+      title: "Engineer",
+      description: "Executing test suite assertions (16/16)",
+      time: "Just now",
+    },
+    {
+      id: "eng-2",
+      role: "PRODUCT_MANAGER",
+      title: "Product Manager",
+      description: "Synthesized acceptance criteria checklist",
+      time: "4m ago",
+    },
+    {
+      id: "eng-3",
+      role: "MANAGER",
+      title: "Manager",
+      description: "Assigned implementation slice to engineer",
+      time: "8m ago",
+    },
+  ],
+  approval: [
+    {
+      id: "app-1",
+      role: "MANAGER",
+      title: "Manager",
+      description: "Proposed mission plan • Awaiting human sign-off",
+      time: "Just now",
+    },
+    {
+      id: "app-2",
+      role: "PRODUCT_MANAGER",
+      title: "Product Manager",
+      description: "Task decomposition & milestone scope finalized",
+      time: "3m ago",
+    },
+    {
+      id: "app-3",
+      role: "MANAGER",
+      title: "Manager",
+      description: "Commenced architectural synthesis",
+      time: "11m ago",
+    },
+  ],
+  walk: [
+    {
+      id: "walk-1",
+      role: "ENGINEER",
+      title: "Engineer",
+      description: "Traversing waypoint route to workstation",
+      time: "Just now",
+    },
+    {
+      id: "walk-2",
+      role: "MANAGER",
+      title: "Manager",
+      description: "Table coordination meeting concluded",
+      time: "2m ago",
+    },
+  ],
+};
 
 export const DedicatedOfficePage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -32,14 +146,23 @@ export const DedicatedOfficePage: React.FC = () => {
     selectedAgentId,
     selectAgent,
     reducedMotion,
+    toggleReducedMotion,
     isApprovalPending,
     setActiveRunId,
     connectionStatus,
     setAgentsState,
+    setCameraState,
+    events,
   } = useOffice();
 
-  const [showMiniMap, setShowMiniMap] = useState(true);
+  const [activeScenario, setActiveScenario] = useState<DemoScenario>("idle");
+  const [showMiniMap, setShowMiniMap] = useState<boolean>(true);
+  const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
+  const [isDayLighting, setIsDayLighting] = useState<boolean>(false);
+  const [isAudioMuted, setIsAudioMuted] = useState<boolean>(true);
   const [scenarioApproval, setScenarioApproval] = useState<boolean | null>(null);
+
+  const canvasRef = useRef<any>(null);
 
   const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
   const projectName = currentProject?.name || "personal-os";
@@ -50,7 +173,7 @@ export const DedicatedOfficePage: React.FC = () => {
 
   const isOnline = !previewMode && isBackendAvailable && connectionStatus === "connected";
   const statusLabel = previewMode
-    ? "Sample Preview (4 agents)"
+    ? `Sample Preview (4 agents)`
     : isOnline
     ? `${onlineAgentCount} agent${onlineAgentCount === 1 ? "" : "s"} online`
     : `Offline (0 agents online)`;
@@ -61,24 +184,36 @@ export const DedicatedOfficePage: React.FC = () => {
     ? "bg-emerald-400"
     : "bg-zinc-500";
 
-  // Demo Scenarios for verifying animation, station mobility, active typing, and approval
-  const handleScenarioReset = () => {
+  // Deterministic immutable demo scenario handlers
+  const handleScenarioReset = useCallback(() => {
     enablePreviewMode();
+    setActiveScenario("idle");
     setScenarioApproval(false);
-    const base = OfficeEventAdapter.reconcileFromSnapshot(FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT);
-    for (const [_, agent] of Object.entries(base)) {
-      agent.status = "IDLE";
-      agent.bubbleText = null;
-      agent.targetPosition = { ...DEFAULT_STATION_COORDINATES[agent.role].home };
-    }
-    setAgentsState(base);
-  };
 
-  const handleScenarioActiveEngineer = () => {
+    setAgentsState(() => {
+      const base = OfficeEventAdapter.reconcileFromSnapshot(FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT);
+      const cloned: typeof base = {};
+      for (const [id, agent] of Object.entries(base)) {
+        cloned[id] = {
+          ...agent,
+          status: "IDLE",
+          currentActivity: "standby",
+          bubbleText: null,
+          bubbleType: null,
+          targetPosition: { ...DEFAULT_STATION_COORDINATES[agent.role].home },
+        };
+      }
+      return cloned;
+    });
+  }, [enablePreviewMode, setAgentsState]);
+
+  const handleScenarioActiveEngineer = useCallback(() => {
     enablePreviewMode();
+    setActiveScenario("engineer");
     setScenarioApproval(false);
+
     setAgentsState((prev) => {
-      const next = { ...prev };
+      const next = structuredClone(prev);
       const eng = Object.values(next).find((a) => a.role === "ENGINEER");
       if (eng) {
         eng.status = "ACTIVE";
@@ -89,33 +224,36 @@ export const DedicatedOfficePage: React.FC = () => {
       }
       return next;
     });
-  };
+  }, [enablePreviewMode, setAgentsState]);
 
-  const handleScenarioManagerApproval = () => {
+  const handleScenarioManagerApproval = useCallback(() => {
     enablePreviewMode();
+    setActiveScenario("approval");
     setScenarioApproval(true);
+
     setAgentsState((prev) => {
-      const next = { ...prev };
+      const next = structuredClone(prev);
       const mgr = Object.values(next).find((a) => a.role === "MANAGER");
       if (mgr) {
         mgr.status = "WAITING_FOR_APPROVAL";
         mgr.currentActivity = "awaiting_approval";
         mgr.bubbleText = "Plan proposed • Waiting for approval";
         mgr.bubbleType = "waiting";
-        mgr.targetPosition = { x: 495, y: 110 }; // Lounge sofa beneath sign
+        mgr.targetPosition = { x: 495, y: 110 };
       }
       return next;
     });
-  };
+  }, [enablePreviewMode, setAgentsState]);
 
-  const handleScenarioWalk = () => {
+  const handleScenarioWalk = useCallback(() => {
     enablePreviewMode();
+    setActiveScenario("walk");
     setScenarioApproval(false);
+
     setAgentsState((prev) => {
-      const next = { ...prev };
+      const next = structuredClone(prev);
       const eng = Object.values(next).find((a) => a.role === "ENGINEER");
       if (eng) {
-        // Toggle between table seat (645, 290) and high tech bench (740, 460)
         const atTable = Math.abs(eng.targetPosition.x - 645) < 15;
         eng.targetPosition = atTable ? { x: 740, y: 460 } : { x: 645, y: 290 };
         eng.bubbleText = atTable ? "Walking to workstation..." : "Returning to table...";
@@ -123,9 +261,9 @@ export const DedicatedOfficePage: React.FC = () => {
       }
       return next;
     });
-  };
+  }, [enablePreviewMode, setAgentsState]);
 
-  // Cross-window sync & URL scenario activation
+  // URL scenario activation & cross-window parameter sync
   useEffect(() => {
     const urlRunId = searchParams.get("runId");
     const pId = projectId || currentProject?.id;
@@ -149,7 +287,7 @@ export const DedicatedOfficePage: React.FC = () => {
         handleScenarioReset();
       }
     }
-  }, [searchParams, projectId, currentProject, previewMode, enablePreviewMode, setActiveRunId]);
+  }, [searchParams, projectId, currentProject, previewMode, enablePreviewMode, setActiveRunId, handleScenarioActiveEngineer, handleScenarioManagerApproval, handleScenarioWalk, handleScenarioReset]);
 
   const openOfficeInNewWindow = () => {
     const url = `/app/projects/${effectiveProjectId}/office?window=true`;
@@ -163,52 +301,75 @@ export const DedicatedOfficePage: React.FC = () => {
     }
   };
 
+  const selectedAgent = selectedAgentId ? agentsState[selectedAgentId] : null;
+
   return (
-    <div className="relative w-full h-screen min-h-screen flex flex-col bg-[#0c0e14] overflow-hidden font-sans select-none text-[#edebe6]">
-      {/* Sample Preview Mode Banner with Interactive Demo Scenarios */}
+    <div className="relative w-full h-screen min-h-screen flex flex-col bg-[#08080f] overflow-hidden font-sans select-none text-[#edebe6]">
+      {/* Sample Preview Mode Banner with Validated Deterministic Scenarios */}
       {previewMode && (
-        <div className="bg-amber-400 text-black text-xs font-mono font-bold py-1.5 px-4 text-center border-b-2 border-black flex flex-wrap items-center justify-between gap-2 shrink-0 z-40">
+        <div className="bg-[#d2f832] text-[#08080f] text-xs font-mono font-bold py-1.5 px-4 text-center border-b-2 border-black flex flex-wrap items-center justify-between gap-2 shrink-0 z-40">
           <div className="flex items-center gap-2">
-            <span>SAMPLE PREVIEW — NOT LIVE EXECUTION (DETERMINISTIC 4-AGENT ROSTER)</span>
+            <span className="flex items-center gap-1.5 font-black uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              SAMPLE PREVIEW MODE — DETERMINISTIC SCENARIO VERIFICATION
+            </span>
             <button
               type="button"
               onClick={disablePreviewMode}
-              className="underline hover:text-zinc-800 font-semibold text-[11px]"
+              className="underline hover:text-black/80 font-bold text-[11px] ml-2"
             >
-              [Exit Preview / Return to Live State]
+              [Return to Authoritative Live Backend]
             </button>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px]">
-            <span className="font-bold uppercase tracking-wider text-black/75 mr-1">Demo Scenarios:</span>
+          <div className="flex items-center gap-1 text-[11px]">
+            <span className="font-bold uppercase tracking-wider text-black/70 mr-1.5">
+              Scenarios:
+            </span>
             <button
               type="button"
               onClick={handleScenarioReset}
-              className="px-2 py-0.5 rounded bg-black text-amber-300 hover:bg-zinc-800 font-mono transition-colors"
-              title="Reset all 4 agents to idle seated positions"
+              className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
+                activeScenario === "idle"
+                  ? "bg-black text-[#d2f832]"
+                  : "bg-black/80 text-white hover:bg-black"
+              }`}
+              title="Four idle seated agents with clean transparent portraits"
             >
               4 Seated Idle
             </button>
             <button
               type="button"
               onClick={handleScenarioActiveEngineer}
-              className="px-2 py-0.5 rounded bg-black text-sky-300 hover:bg-zinc-800 font-mono transition-colors"
-              title="Activate Engineer typing animation with keystroke sparks"
+              className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
+                activeScenario === "engineer"
+                  ? "bg-black text-[#38bdf8]"
+                  : "bg-black/80 text-white hover:bg-black"
+              }`}
+              title="Activate Engineer typing animation with keystroke illumination"
             >
               Active Engineer
             </button>
             <button
               type="button"
               onClick={handleScenarioManagerApproval}
-              className="px-2 py-0.5 rounded bg-black text-amber-300 hover:bg-zinc-800 font-mono transition-colors"
-              title="Manager awaits approval at sofa with Central Approval Bubble"
+              className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
+                activeScenario === "approval"
+                  ? "bg-black text-[#f59e0b]"
+                  : "bg-black/80 text-white hover:bg-black"
+              }`}
+              title="Manager awaits approval in lounge with non-overlapping banner"
             >
               Manager Approval
             </button>
             <button
               type="button"
               onClick={handleScenarioWalk}
-              className="px-2 py-0.5 rounded bg-black text-[#d2f832] hover:bg-zinc-800 font-mono transition-colors"
-              title="Demonstrate dynamic walking stride between stations"
+              className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
+                activeScenario === "walk"
+                  ? "bg-black text-[#d2f832]"
+                  : "bg-black/80 text-white hover:bg-black"
+              }`}
+              title="Demonstrate collision-free walking route between Table and Bench"
             >
               Walk: Bench ↔ Table
             </button>
@@ -250,52 +411,74 @@ export const DedicatedOfficePage: React.FC = () => {
         </div>
 
         {/* Right HUD Controls matching Reference 03 */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          {/* Functional Day/Night Ambient Lighting Toggle */}
           <button
             type="button"
-            className="w-8 h-8 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] flex items-center justify-center text-[#8d93a5] hover:text-white transition-colors"
-            title="Toggle Lighting"
+            onClick={() => setIsDayLighting((prev) => !prev)}
+            className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
+              isDayLighting
+                ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                : "bg-[#141722] text-[#8d93a5] hover:text-white border-[#222738]"
+            }`}
+            title={isDayLighting ? "Day Lighting (Active)" : "Switch to Ambient Lighting"}
           >
-            <Sun className="w-4 h-4" />
+            {isDayLighting ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          <div className="px-3 py-1.5 rounded-lg bg-[#141722] border border-[#222738] text-xs font-semibold text-[#edebe6] flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${dotColor}`} />
-            <span>{previewMode ? "Sample Mode" : isOnline ? "Live Office" : "Offline"}</span>
-          </div>
+          {/* Audio Mute Toggle */}
+          <button
+            type="button"
+            onClick={() => setIsAudioMuted((prev) => !prev)}
+            className="w-8 h-8 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] flex items-center justify-center text-[#8d93a5] hover:text-white transition-colors"
+            title={isAudioMuted ? "Unmute Ambient Office FX" : "Mute Sound"}
+          >
+            {isAudioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+
+          {/* Quick Settings Dialog Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowSettingsModal((prev) => !prev)}
+            className="w-8 h-8 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] flex items-center justify-center text-[#8d93a5] hover:text-white transition-colors"
+            title="Office Scene Settings"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
 
           {!isPopup && (
             <button
               type="button"
               onClick={openOfficeInNewWindow}
               className="btn-neo bg-[#d2f832] text-[#0c0e14] text-xs px-3.5 py-1.5 uppercase font-bold tracking-wider rounded-lg flex items-center gap-1.5"
+              title="Open separate live pixel simulation window"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Popout</span>
+              <span>POPOUT</span>
             </button>
           )}
         </div>
       </header>
 
-      {/* Main Workspace Body: Pixel Canvas on Left, Docked HUD on Right (Reference 03 layout) */}
+      {/* Main Workspace Body: Pixel Canvas on Left, Docked HUD on Right */}
       <div className="relative flex-1 w-full h-full flex overflow-hidden">
         {/* Living Pixel Art Canvas Surface */}
-        <div className="relative flex-1 h-full overflow-hidden bg-[#0c0e14]">
+        <div className="relative flex-1 h-full overflow-hidden bg-[#08080f]">
           {/* Offline notice when backend is disconnected and not in preview mode */}
           {!previewMode && !isBackendAvailable && (
-            <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 bg-[#141722]/95 border border-amber-800 p-4 rounded-xl shadow-2xl max-w-sm text-center backdrop-blur-md">
+            <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 bg-[#12151e]/95 border border-[#3b2d18] p-4 rounded-xl shadow-2xl max-w-sm text-center backdrop-blur-md">
               <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-bold mb-1">
-                BACKEND DISCONNECTED (:8000)
+                LOCAL BACKEND OFFLINE (:8000)
               </div>
               <p className="text-xs text-[#8d93a5] mb-3">
-                Local API server is offline. Roster renders deterministic standby presence.
+                API server disconnected. Displaying truthful deterministic standby roster.
               </p>
               <button
                 type="button"
                 onClick={enablePreviewMode}
-                className="btn-neo bg-[#d2f832] text-[#0c0e14] text-xs px-3 py-1.5 font-bold uppercase rounded-md mx-auto block"
+                className="btn-neo bg-[#d2f832] text-[#0c0e14] text-xs px-3.5 py-1.5 font-bold uppercase rounded-md mx-auto block"
               >
-                Launch 4-Agent Preview Mode
+                Launch Validated Preview Scenarios
               </button>
             </div>
           )}
@@ -304,18 +487,31 @@ export const DedicatedOfficePage: React.FC = () => {
             agents={agentsState}
             selectedAgentId={selectedAgentId}
             onSelectAgent={selectAgent}
+            onCameraChange={setCameraState}
             reducedMotion={reducedMotion}
             isApprovalPending={scenarioApproval !== null ? scenarioApproval : isApprovalPending}
             className="w-full h-full"
           />
 
           {/* Bottom-left controls tip */}
-          <div className="absolute bottom-3 left-4 z-20 flex items-center gap-3 text-[11px] font-mono text-[#5a627a] bg-[#0c0e14]/80 px-3 py-1 rounded border border-[#1e2333] backdrop-blur-sm">
+          <div className="absolute bottom-3 left-4 z-20 flex items-center gap-3 text-[11px] font-mono text-[#8d93a5] bg-[#0c0e14]/85 px-3 py-1.5 rounded-lg border border-[#1e2333] backdrop-blur-sm shadow-md">
             <span>Drag to pan</span>
             <span>•</span>
             <span>Scroll to zoom</span>
             <span>•</span>
             <span>Click agent to inspect</span>
+            {selectedAgent && (
+              <>
+                <span>•</span>
+                <button
+                  type="button"
+                  onClick={() => selectAgent(null)}
+                  className="text-amber-400 hover:underline font-bold"
+                >
+                  Clear Selection
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -326,19 +522,59 @@ export const DedicatedOfficePage: React.FC = () => {
             <div className="flex items-center justify-between pb-2 border-b border-[#1e2333]">
               <div>
                 <h3 className="font-bold text-sm text-white">Office</h3>
-                <div className="text-[11px] text-[#8d93a5]">{projectName}</div>
+                <div className="text-[11px] text-[#8d93a5] font-mono">{projectName}</div>
               </div>
-              <button
-                type="button"
-                className="text-[#8d93a5] hover:text-white transition-colors p-1"
-                title="Office Settings"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#141722] border border-[#222738] text-[#d2f832]">
+                4 AGENTS
+              </span>
             </div>
 
-            {/* Agent Roster List matching Reference 03 */}
-            <div className="space-y-2">
+            {/* Selected Agent Inspector Panel if an agent is selected */}
+            {selectedAgent && (
+              <div className="border border-[#d2f832]/60 bg-[#141824] p-3 rounded-lg space-y-2 relative shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => selectAgent(null)}
+                  className="absolute top-2 right-2 text-[#8d93a5] hover:text-white p-0.5"
+                  title="Deselect Agent"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-[#1a1f2e] border border-[#2b354d] flex items-center justify-center p-0.5 shrink-0">
+                    <AgentPixelAvatar role={selectedAgent.role} variant="face" size={32} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">
+                      {selectedAgent.displayName}
+                    </div>
+                    <div className="text-[10px] text-[#d2f832] font-mono">
+                      {selectedAgent.role}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-[11px] text-[#a1a1aa] bg-[#0c0e14] p-2 rounded border border-[#1e2333] space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-[#8d93a5]">Status:</span>
+                    <span className="font-bold text-white font-mono">{selectedAgent.status}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#8d93a5]">Station:</span>
+                    <span className="text-white truncate max-w-[130px] text-right font-mono">
+                      {selectedAgent.stationName}
+                    </span>
+                  </div>
+                  {selectedAgent.bubbleText && (
+                    <div className="pt-1 border-t border-[#1e2333] text-[10px] text-amber-300">
+                      "{selectedAgent.bubbleText}"
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Agent Roster List matching Reference 03 with transparent avatars */}
+            <div className="space-y-1.5">
               {agents.map((agent) => {
                 const liveState = agentsState[agent.id];
                 const isSelected = selectedAgentId === agent.id;
@@ -346,43 +582,52 @@ export const DedicatedOfficePage: React.FC = () => {
 
                 const desc =
                   agent.role === "MANAGER"
-                    ? "Planning and direction"
+                    ? "Planning and coordination"
                     : agent.role === "PRODUCT_MANAGER"
-                    ? "Product & research"
+                    ? "Requirements and research"
                     : agent.role === "ENGINEER"
                     ? "Implementation"
-                    : "Quality & review";
+                    : "Code review and quality";
 
                 const currentActivity = previewMode
-                  ? agent.role === "MANAGER"
-                    ? "Working on roadmap"
-                    : agent.role === "PRODUCT_MANAGER"
-                    ? "Defining requirements"
-                    : agent.role === "ENGINEER"
-                    ? "Building authentication"
-                    : "Reviewing changes"
+                  ? activeScenario === "engineer" && agent.role === "ENGINEER"
+                    ? "Writing test suite & assertions..."
+                    : activeScenario === "approval" && agent.role === "MANAGER"
+                    ? "Waiting for human sign-off"
+                    : activeScenario === "walk" && agent.role === "ENGINEER"
+                    ? "Walking to workstation..."
+                    : "Standby (Seated Idle)"
                   : isBackendAvailable
                   ? isWorking
                     ? "Executing active task"
                     : "Standby (Idle)"
                   : "Standby (Offline)";
 
+                let statusDot = "bg-zinc-500";
+                if (previewMode) {
+                  if (activeScenario === "engineer" && agent.role === "ENGINEER") {
+                    statusDot = "bg-[#38bdf8]";
+                  } else if (activeScenario === "approval" && agent.role === "MANAGER") {
+                    statusDot = "bg-[#f59e0b]";
+                  } else {
+                    statusDot = "bg-emerald-400";
+                  }
+                } else if (isBackendAvailable) {
+                  statusDot = isWorking ? "bg-[#38bdf8]" : "bg-emerald-400";
+                }
+
                 return (
                   <button
                     key={agent.id}
                     type="button"
                     onClick={() => selectAgent(agent.id)}
-                    className={`w-full p-2 rounded-lg text-left transition-colors flex items-center gap-3 ${
+                    className={`w-full p-2 rounded-lg text-left transition-colors flex items-center gap-3 border ${
                       isSelected
-                        ? "bg-[#181d2c] border border-[#d2f832]/50 text-white"
-                        : "hover:bg-[#141722] text-[#edebe6]"
+                        ? "bg-[#181d2c] border-[#d2f832] text-white shadow-sm"
+                        : "bg-[#0e1017] hover:bg-[#141722] border-[#1e2333] text-[#edebe6]"
                     }`}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        isWorking ? "bg-blue-400" : isBackendAvailable ? "bg-emerald-400" : "bg-zinc-500"
-                      }`}
-                    />
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
 
                     <div className="w-8 h-8 rounded-lg bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
                       <AgentPixelAvatar role={agent.role} variant="face" size={24} />
@@ -395,7 +640,7 @@ export const DedicatedOfficePage: React.FC = () => {
                       <div className="text-[10px] text-[#8d93a5] truncate">
                         {desc}
                       </div>
-                      <div className="text-[10px] text-[#5a627a] truncate font-mono">
+                      <div className="text-[10px] text-[#a1a1aa] truncate font-mono">
                         {currentActivity}
                       </div>
                     </div>
@@ -404,65 +649,61 @@ export const DedicatedOfficePage: React.FC = () => {
               })}
             </div>
 
-            {/* Live Activity Feed matching Reference 03 */}
+            {/* Live Activity Feed strictly matching current active scenario */}
             <div className="pt-2 border-t border-[#1e2333] space-y-2.5">
               <div className="flex items-center justify-between">
                 <h4 className="font-bold text-xs text-white">Live Activity</h4>
-                <span className="text-[11px] text-blue-400 hover:underline cursor-pointer">
-                  View all →
+                <span className="text-[11px] text-[#d2f832] font-mono">
+                  {previewMode ? "Sample Stream" : "Authoritative Stream"}
                 </span>
               </div>
 
               {previewMode ? (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2.5 text-xs">
-                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                      <AgentPixelAvatar role="ENGINEER" variant="face" size={18} />
+                  {SCENARIO_EVENTS[activeScenario].map((evt) => (
+                    <div key={evt.id} className="flex items-center gap-2.5 text-xs">
+                      <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                        <AgentPixelAvatar role={evt.role} variant="face" size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[#edebe6] text-[11px] truncate">
+                          {evt.title}
+                        </div>
+                        <div className="text-[10px] text-[#8d93a5] truncate">
+                          {evt.description}
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-[#5a627a] shrink-0 font-mono">
+                        {evt.time}
+                      </span>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Engineer</div>
-                      <div className="text-[10px] text-[#8d93a5] truncate">Pushed new changes</div>
+                  ))}
+                </div>
+              ) : events.length > 0 ? (
+                <div className="space-y-2">
+                  {events.slice(-4).reverse().map((evt) => (
+                    <div key={`${evt.run_id}:${evt.run_seq}`} className="flex items-center gap-2.5 text-xs">
+                      <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                        <AgentPixelAvatar role={evt.payload?.role || "MANAGER"} variant="face" size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-[#edebe6] text-[11px] truncate font-mono">
+                          {evt.type}
+                        </div>
+                        <div className="text-[10px] text-[#8d93a5] truncate">
+                          Seq #{evt.run_seq}
+                        </div>
+                      </div>
+                      <span className="text-[10px] text-[#5a627a] shrink-0 font-mono">
+                        {new Date(evt.occurred_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
                     </div>
-                    <span className="text-[10px] text-[#5a627a] shrink-0">2m ago</span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 text-xs">
-                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                      <AgentPixelAvatar role="PRODUCT_MANAGER" variant="face" size={18} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Product Manager</div>
-                      <div className="text-[10px] text-[#8d93a5] truncate">Updated requirements</div>
-                    </div>
-                    <span className="text-[10px] text-[#5a627a] shrink-0">8m ago</span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 text-xs">
-                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                      <AgentPixelAvatar role="REVIEWER" variant="face" size={18} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Reviewer</div>
-                      <div className="text-[10px] text-[#8d93a5] truncate">Added review comments</div>
-                    </div>
-                    <span className="text-[10px] text-[#5a627a] shrink-0">12m ago</span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 text-xs">
-                    <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
-                      <AgentPixelAvatar role="MANAGER" variant="face" size={18} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-[#edebe6] text-[11px] truncate">Manager</div>
-                      <div className="text-[10px] text-[#8d93a5] truncate">Updated mission plan</div>
-                    </div>
-                    <span className="text-[10px] text-[#5a627a] shrink-0">1h ago</span>
-                  </div>
+                  ))}
                 </div>
               ) : (
                 <div className="p-3 text-center text-xs text-[#8d93a5] bg-[#141722]/50 border border-[#1e2333] rounded-lg">
                   {isBackendAvailable ? (
-                    <span>Real-time agent events stream here over SSE when a mission is active.</span>
+                    <span>Real-time SSE events will stream here when a mission is running.</span>
                   ) : (
                     <span>Local backend standby. No active agent events recorded.</span>
                   )}
@@ -471,14 +712,93 @@ export const DedicatedOfficePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Bottom Interactive Mini-Map matching Reference 03 */}
+          {/* Dynamic Interactive Mini-Map */}
           {showMiniMap && (
             <div className="pt-2">
-              <OfficeMiniMap onClose={() => setShowMiniMap(false)} />
+              <OfficeMiniMap
+                onClose={() => setShowMiniMap(false)}
+                onNavigateCamera={(wx, wy) => {
+                  if (canvasRef.current?.setCameraPosition) {
+                    canvasRef.current.setCameraPosition(wx, wy);
+                  }
+                }}
+              />
             </div>
           )}
         </aside>
       </div>
+
+      {/* Settings Modal Dialog */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-[#12151e] border border-[#2a2a35] rounded-xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#222738] pb-3">
+              <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                <Settings className="w-4 h-4 text-[#d2f832]" />
+                Office Preferences
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="text-[#8d93a5] hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span>Reduced Motion</span>
+                <button
+                  type="button"
+                  onClick={toggleReducedMotion}
+                  className={`px-2.5 py-1 rounded text-xs font-mono font-bold ${
+                    reducedMotion ? "bg-[#d2f832] text-black" : "bg-[#1e2333] text-[#8d93a5]"
+                  }`}
+                >
+                  {reducedMotion ? "ENABLED" : "DISABLED"}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span>Mini-Map Display</span>
+                <button
+                  type="button"
+                  onClick={() => setShowMiniMap((prev) => !prev)}
+                  className={`px-2.5 py-1 rounded text-xs font-mono font-bold ${
+                    showMiniMap ? "bg-[#d2f832] text-black" : "bg-[#1e2333] text-[#8d93a5]"
+                  }`}
+                >
+                  {showMiniMap ? "VISIBLE" : "HIDDEN"}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span>Ambient Lighting</span>
+                <button
+                  type="button"
+                  onClick={() => setIsDayLighting((prev) => !prev)}
+                  className={`px-2.5 py-1 rounded text-xs font-mono font-bold ${
+                    isDayLighting ? "bg-amber-400 text-black" : "bg-[#1e2333] text-[#8d93a5]"
+                  }`}
+                >
+                  {isDayLighting ? "DAY" : "NIGHT"}
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-[#222738] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="px-4 py-1.5 rounded-lg bg-[#d2f832] text-black font-bold text-xs uppercase"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

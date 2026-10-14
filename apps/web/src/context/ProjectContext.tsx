@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import {
   FIXTURE_AGENTS,
   FIXTURE_PROJECT,
+  FIXTURE_PROJECTS,
 } from "../fixtures/contractFixtures";
 import type { AgentResponse, ProjectResponse } from "../types";
 
@@ -39,8 +40,8 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setError(null);
 
     if (previewMode || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "true")) {
-      setProjects([FIXTURE_PROJECT]);
-      setCurrentProject(FIXTURE_PROJECT);
+      setProjects((prev) => (prev.length > 0 ? prev : FIXTURE_PROJECTS));
+      setCurrentProject((prev) => prev || FIXTURE_PROJECTS[0]);
       setAgents(FIXTURE_AGENTS);
       setIsLoading(false);
       return;
@@ -79,10 +80,13 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [loadProjects]);
 
   const selectProject = useCallback(async (id: string) => {
-    if (previewMode && id === FIXTURE_PROJECT.id) {
-      setCurrentProject(FIXTURE_PROJECT);
-      setAgents(FIXTURE_AGENTS);
-      return;
+    if (previewMode) {
+      const found = projects.find((p) => p.id === id) || FIXTURE_PROJECTS.find((p) => p.id === id);
+      if (found) {
+        setCurrentProject(found);
+        setAgents(FIXTURE_AGENTS);
+        return;
+      }
     }
 
     try {
@@ -127,8 +131,8 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const enablePreviewMode = useCallback(() => {
     setPreviewMode(true);
-    setProjects([FIXTURE_PROJECT]);
-    setCurrentProject(FIXTURE_PROJECT);
+    setProjects(FIXTURE_PROJECTS);
+    setCurrentProject(FIXTURE_PROJECTS[0]);
     setAgents(FIXTURE_AGENTS);
     setError(null);
   }, []);

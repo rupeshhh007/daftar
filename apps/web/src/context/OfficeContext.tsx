@@ -3,6 +3,7 @@ import {
   OfficeEventAdapter,
   type AgentVisualState,
   type AgentVisualStateMap,
+  type CameraState,
 } from "@daftar/office-scene";
 import {
   FIXTURE_EVENTS,
@@ -27,6 +28,8 @@ interface OfficeContextValue {
   reducedMotion: boolean;
   isApprovalPending: boolean;
   activeRunId: string | null;
+  cameraState: CameraState | null;
+  setCameraState: (camera: CameraState) => void;
   selectAgent: (agentId: string | null) => void;
   applyEvent: (event: EventEnvelope) => void;
   setSnapshot: (snapshot: RunSnapshotResponse | null) => void;
@@ -45,6 +48,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [events, setEvents] = useState<EventEnvelope[]>([]);
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
+  const [cameraState, setCameraState] = useState<CameraState | null>(null);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -54,6 +58,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [agentsState, setAgentsState] = useState<AgentVisualStateMap>({});
   const subscriberRef = useRef<RunEventSubscriber | null>(null);
+  const appliedEventKeys = useRef<Set<string>>(new Set());
 
   // Clear events and run state when switching projects to prevent state leakage
   useEffect(() => {
@@ -61,6 +66,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setRunSnapshot(null);
     setEvents([]);
     setSelectedAgentId(null);
+    appliedEventKeys.current.clear();
     if (subscriberRef.current) {
       subscriberRef.current.disconnect();
       subscriberRef.current = null;
@@ -134,8 +140,14 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const applyEvent = useCallback((event: EventEnvelope) => {
+    const key = `${event.run_id}:${event.run_seq}`;
+    if (appliedEventKeys.current.has(key)) {
+      // Event already applied idempotently; ignore duplicate
+      return;
+    }
+    appliedEventKeys.current.add(key);
+
     setEvents((prev) => {
-      const key = `${event.run_id}:${event.run_seq}`;
       if (prev.some((e) => `${e.run_id}:${e.run_seq}` === key)) return prev;
       return [...prev, event];
     });
@@ -172,6 +184,8 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         reducedMotion,
         isApprovalPending,
         activeRunId,
+        cameraState,
+        setCameraState,
         selectAgent,
         applyEvent,
         setSnapshot,

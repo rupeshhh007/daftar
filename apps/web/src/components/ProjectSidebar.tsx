@@ -24,11 +24,15 @@ export const ProjectSidebar: React.FC = () => {
   const projectId = currentProject?.id || "10000000-0000-4000-8000-000000000001";
   const projectName = currentProject?.name || "personal-os";
 
+  const isProjects = location.pathname === "/app" || location.pathname === "/app/";
   const isDashboard =
-    location.pathname === `/app/projects/${projectId}` ||
-    location.pathname === `/app/projects/${projectId}/` ||
-    location.pathname === "/app";
-  const isMissions = location.pathname.includes("/missions");
+    (location.pathname === `/app/projects/${projectId}` ||
+      location.pathname === `/app/projects/${projectId}/`) &&
+    !isProjects;
+  const isMissions = location.pathname.includes("/missions") || location.hash === "#missions";
+  const isAgents = location.hash === "#agents";
+  const isFiles = location.hash === "#files";
+  const isActivity = location.hash === "#activity";
   const isOffice = location.pathname.includes("/office");
   const isSettings = location.pathname.includes("/settings");
 
@@ -118,7 +122,11 @@ export const ProjectSidebar: React.FC = () => {
           {/* Agents */}
           <Link
             to={`/app/projects/${projectId}#agents`}
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+              isAgents
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
+            }`}
           >
             <Users className="w-4 h-4 shrink-0" />
             <span>Agents</span>
@@ -127,7 +135,11 @@ export const ProjectSidebar: React.FC = () => {
           {/* Projects */}
           <Link
             to="/app"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+              isProjects
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
+            }`}
           >
             <FolderGit2 className="w-4 h-4 shrink-0" />
             <span>Projects</span>
@@ -152,7 +164,11 @@ export const ProjectSidebar: React.FC = () => {
           {/* Files */}
           <Link
             to={`/app/projects/${projectId}#files`}
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+              isFiles
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
+            }`}
           >
             <FileText className="w-4 h-4 shrink-0" />
             <span>Files</span>
@@ -161,7 +177,11 @@ export const ProjectSidebar: React.FC = () => {
           {/* Activity */}
           <Link
             to={`/app/projects/${projectId}#activity`}
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
+              isActivity
+                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
+                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
+            }`}
           >
             <Activity className="w-4 h-4 shrink-0" />
             <span>Activity</span>

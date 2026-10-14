@@ -56,6 +56,7 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
       height,
       reducedMotion,
       onSelectAgent,
+      onCameraChange: props.onCameraChange,
     });
 
     sceneRef.current = scene;

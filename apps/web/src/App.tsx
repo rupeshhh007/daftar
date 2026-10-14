@@ -16,7 +16,7 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/app"
         element={
-          <AppShell hideSidebar={true}>
+          <AppShell>
             <ProjectsPage />
           </AppShell>
         }
