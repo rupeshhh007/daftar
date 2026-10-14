@@ -2,6 +2,8 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, Sparkles } from "lucide-react";
 import { IsometricOfficeIllustration } from "./IsometricOfficeIllustration";
+import { useProjects } from "../context/ProjectContext";
+import { useOffice } from "../context/OfficeContext";
 
 interface DashboardOfficeCompanionProps {
   projectId: string;
@@ -10,6 +12,34 @@ interface DashboardOfficeCompanionProps {
 export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> = ({
   projectId,
 }) => {
+  const { previewMode, isBackendAvailable, agents } = useProjects();
+  const { connectionStatus, agentsState } = useOffice();
+
+  const isConnected = isBackendAvailable && connectionStatus === "connected";
+  const activeAgentCount = Object.values(agentsState).filter((a) => a.status === "ACTIVE").length;
+
+  const statusTitle = previewMode
+    ? "Office Companion (Sample Preview)"
+    : isConnected
+    ? "Live Office Companion"
+    : "Office Companion (Illustrative)";
+
+  const dotColor = previewMode
+    ? "bg-amber-400"
+    : isConnected && activeAgentCount > 0
+    ? "bg-emerald-400 animate-pulse"
+    : isConnected
+    ? "bg-emerald-500/70"
+    : "bg-zinc-500";
+
+  const statusFooter = previewMode
+    ? "4 agents sample roster"
+    : isConnected && activeAgentCount > 0
+    ? `${activeAgentCount} agent${activeAgentCount === 1 ? "" : "s"} active`
+    : isConnected
+    ? `${agents.length} agents on standby`
+    : "Offline • Launch Live Window";
+
   const openOfficeInNewWindow = () => {
     const url = `/app/projects/${projectId}/office?window=true`;
     const popup = window.open(
@@ -26,8 +56,8 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
     <div className="border border-[#222738] bg-[#141722] rounded-xl p-3 space-y-2 font-sans relative group overflow-hidden">
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-xs font-bold text-[#edebe6]">Live Office Companion</span>
+          <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+          <span className="text-xs font-bold text-[#edebe6]">{statusTitle}</span>
         </div>
         <button
           type="button"
@@ -50,7 +80,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
       <div className="flex items-center justify-between text-[11px] font-mono text-[#8d93a5] px-1">
         <span className="flex items-center gap-1">
           <Sparkles className="w-3 h-3 text-[#d2f832]" />
-          <span>4 agents collaborating</span>
+          <span>{statusFooter}</span>
         </span>
         <Link
           to={`/app/projects/${projectId}/office`}

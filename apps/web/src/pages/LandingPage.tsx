@@ -73,27 +73,27 @@ export const LandingPage: React.FC = () => {
       </header>
 
       {/* Hero Section */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 pt-6 pb-12 md:pb-16 w-full overflow-hidden">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 pt-6 pb-12 md:pb-16 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center w-full min-w-0">
           {/* Left Column: Authoritative Editorial Condensed Typography */}
-          <div className="lg:col-span-6 space-y-6 min-w-0 w-full">
+          <div className="lg:col-span-6 space-y-5 sm:space-y-6 min-w-0 w-full">
             <div className="text-xs sm:text-sm font-mono font-bold uppercase tracking-[0.22em] text-[#0e1017]/75">
               AI AGENTS. REAL WORK.
             </div>
 
             <div className="space-y-2">
-              <h1 className="font-condensed text-5xl sm:text-7xl md:text-[84px] lg:text-[90px] font-black text-[#0e1017] leading-[1.04] tracking-normal uppercase">
+              <h1 className="font-condensed text-4xl sm:text-6xl md:text-[84px] lg:text-[90px] font-black text-[#0e1017] leading-[1.04] tracking-normal uppercase">
                 GOOD IDEAS
                 <br />
                 DESERVE A
                 <br />
-                <span className="inline-block bg-[#d2f832] px-4 sm:px-6 py-2 sm:py-2.5 border-[3px] border-[#0e1017] mt-3 sm:mt-4 shadow-[5px_5px_0px_#0e1017]">
+                <span className="inline-block bg-[#d2f832] px-3 sm:px-6 py-1.5 sm:py-2.5 border-[3px] border-[#0e1017] mt-2 sm:mt-4 shadow-[4px_4px_0px_#0e1017] max-w-full">
                   WHOLE TEAM.
                 </span>
               </h1>
             </div>
 
-            <p className="text-base sm:text-lg text-[#0e1017]/85 font-medium max-w-xl leading-relaxed pt-2">
+            <p className="text-sm sm:text-base md:text-lg text-[#0e1017]/85 font-medium max-w-xl leading-relaxed pt-1 sm:pt-2 break-words">
               Give your AI team a mission. Watch them plan, code, and review it — in a real workspace and a living pixel office.
             </p>
 

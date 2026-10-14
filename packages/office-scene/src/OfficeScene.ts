@@ -3,6 +3,7 @@ import {
   Container,
   Graphics,
   ImageSource,
+  Rectangle,
   Sprite,
   Text,
   TextStyle,
@@ -137,6 +138,7 @@ export class OfficeScene {
     this.app.stage.addChild(this.worldContainer);
     this.worldContainer.addChild(this.floorLayer);
     this.worldContainer.addChild(this.interactiveLayer);
+    this.characterLayer.sortableChildren = true;
     this.worldContainer.addChild(this.characterLayer);
     this.worldContainer.addChild(this.lightingLayer);
     this.worldContainer.addChild(this.overlayLayer);
@@ -213,7 +215,7 @@ export class OfficeScene {
   }
 
   private setupTableApprovalBubble(): void {
-    this.tableApprovalBubble.position.set(436, 250);
+    this.tableApprovalBubble.position.set(495, 305);
     this.tableApprovalBubble.visible = false;
     this.tableApprovalBubble.eventMode = "none";
 
@@ -355,7 +357,7 @@ export class OfficeScene {
       if (!spriteData) {
         const container = new Container();
         container.eventMode = "static";
-        container.cursor = "pointer";
+        container.hitArea = new Rectangle(-24, -48, 48, 56);
 
         container.on("pointerdown", (e) => {
           e.stopPropagation();
@@ -368,11 +370,12 @@ export class OfficeScene {
         const selectionRing = new Graphics();
         container.addChild(selectionRing);
 
-        // Character Sprite (hidden since authentic room artwork includes characters)
+        // Character Sprite (crisp interactive pixel sprite scaled to scene)
         const texture = SpriteGenerator.getAgentTexture(state.role, 0);
         const sprite = new Sprite(texture);
-        sprite.anchor.set(0.5, 0.5);
-        sprite.visible = false;
+        sprite.anchor.set(0.5, 0.85);
+        sprite.scale.set(1.2);
+        sprite.visible = true;
         container.addChild(sprite);
 
         // Status Pill Container (Reference 03)
@@ -431,25 +434,34 @@ export class OfficeScene {
         this.agentSprites.set(agentId, spriteData);
       }
 
-      // Smooth Position Interpolation
+      // Smooth Position Interpolation & Walking Detection
       const dx = state.targetPosition.x - state.currentPosition.x;
       const dy = state.targetPosition.y - state.currentPosition.y;
-      if (Math.hypot(dx, dy) > 2) {
-        state.currentPosition.x += dx * 0.14;
-        state.currentPosition.y += dy * 0.14;
+      const dist = Math.hypot(dx, dy);
+      const isMoving = dist > 2;
+
+      if (isMoving) {
+        state.currentPosition.x += dx * 0.12;
+        state.currentPosition.y += dy * 0.12;
       } else {
         state.currentPosition.x = state.targetPosition.x;
         state.currentPosition.y = state.targetPosition.y;
       }
 
       spriteData.container.position.set(
-        state.currentPosition.x,
-        state.currentPosition.y
+        Math.round(state.currentPosition.x),
+        Math.round(state.currentPosition.y)
       );
+
+      // Dynamic depth sorting by Y position
+      spriteData.container.zIndex = Math.round(state.currentPosition.y);
 
       // Character frame animation
       let frameIndex = 0;
-      if (state.status === "ACTIVE") {
+      if (isMoving) {
+        // Dynamic walking animation with leg strides and arm swinging
+        frameIndex = Math.floor(this.animTick / 8) % 2 === 0 ? 6 : 7;
+      } else if (state.status === "ACTIVE") {
         frameIndex = Math.floor(this.animTick / 14) % 2 === 0 ? 2 : 3;
       } else if (state.status === "WAITING_FOR_APPROVAL") {
         frameIndex = 4;
@@ -464,25 +476,19 @@ export class OfficeScene {
       const isSelected = this.selectedAgentId === agentId;
       spriteData.selectionRing.clear();
       if (isSelected) {
-        spriteData.selectionRing.ellipse(0, 14, 22, 10);
-        spriteData.selectionRing.stroke({ width: 2.5, color: 0xd2f832 });
+        spriteData.selectionRing.ellipse(0, 0, 16, 7);
+        spriteData.selectionRing.stroke({ width: 2, color: 0xd2f832 });
         spriteData.selectionRing.fill({ color: 0xd2f832, alpha: 0.25 });
       }
 
-      // Configure floating status pill positioning without overlapping bubbles
-      // Manager: pill directly above head
-      // Product Manager: pill directly above head
-      // Engineer: pill directly above head
-      // Reviewer: pill cleanly below chair
-      const pillOffsetY = 0;
-
+      // Floating status pill positioning above character head
       spriteData.pillText.text = state.displayName;
       const textW = spriteData.pillText.width;
       const pillW = textW + 24;
       const pillH = 18;
 
-      spriteData.pillContainer.visible = false;
-      spriteData.pillContainer.position.set(0, pillOffsetY);
+      spriteData.pillContainer.visible = true;
+      spriteData.pillContainer.position.set(0, -54);
 
       spriteData.pillBg.clear();
       spriteData.pillBg.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, pillH / 2);
@@ -511,7 +517,6 @@ export class OfficeScene {
       if (state.bubbleText && !this.isApprovalPending) {
         spriteData.bubbleContainer.visible = true;
         spriteData.bubbleText.text = state.bubbleText;
-        spriteData.bubbleText.position.set(8, 4);
 
         const bWidth = spriteData.bubbleText.width + 16;
         const bHeight = spriteData.bubbleText.height + 8;
@@ -528,11 +533,11 @@ export class OfficeScene {
           borderColor = 0xf59e0b;
         }
 
-        spriteData.bubbleBg.roundRect(-bWidth / 2, -bHeight - 40, bWidth, bHeight, 6);
+        spriteData.bubbleBg.roundRect(-bWidth / 2, -bHeight - 76, bWidth, bHeight, 6);
         spriteData.bubbleBg.fill({ color: bgColor, alpha: 0.95 });
         spriteData.bubbleBg.stroke({ width: 1.5, color: borderColor });
 
-        spriteData.bubbleText.position.set(-bWidth / 2 + 8, -bHeight - 36);
+        spriteData.bubbleText.position.set(-bWidth / 2 + 8, -bHeight - 72);
       } else {
         spriteData.bubbleContainer.visible = false;
       }

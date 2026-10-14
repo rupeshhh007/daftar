@@ -67,12 +67,19 @@ describe("Daftar App Navigation & Visual Layout", () => {
     expect(await screen.findByText(/Total Missions/i)).toBeInTheDocument();
   });
 
-  it("renders Reference 03 Living Pixel Office with HUD and 4 agents online", async () => {
+  it("renders Reference 03 Living Pixel Office with truthful sample preview banner and 4 agents", async () => {
     window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office?preview=true");
     render(<App />);
 
-    expect(await screen.findByText(/4 agents online/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Sample Preview \(4 agents\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Live Activity/i)).toBeInTheDocument();
     expect(screen.getByText(/Office Map/i)).toBeInTheDocument();
+  });
+
+  it("truthfully displays offline state when not in preview mode and backend is offline", async () => {
+    window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office");
+    render(<App />);
+
+    expect(await screen.findByText(/Offline \(0 agents online\)/i)).toBeInTheDocument();
   });
 });

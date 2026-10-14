@@ -32,16 +32,8 @@ export class SpriteGenerator {
    * Frame 3: Working-2 (alternate typing + monitor glow spark)
    * Frame 4: Waiting (thoughtful pose in lounge)
    * Frame 5: Error / Alert
-   */
-  /**
-   * Character frame generator.
-   * Distinct silhouettes, haircuts, clothing, and desk interactions.
-   * Frame 0: Idle-1
-   * Frame 1: Idle-2 (breath bob)
-   * Frame 2: Working-1 (typing / drafting)
-   * Frame 3: Working-2 (alternate typing + monitor glow spark)
-   * Frame 4: Waiting (thoughtful pose in lounge)
-   * Frame 5: Error / Alert
+   * Frame 6: Walk-1 (left stride forward, right arm forward)
+   * Frame 7: Walk-2 (right stride forward, left arm forward)
    */
   static getAgentTexture(role: AgentRole, frameIndex: number = 0): Texture {
     const cacheKey = `agent_${role}_${frameIndex}`;
@@ -80,7 +72,8 @@ export class SpriteGenerator {
       pantsColor = "#1e1b4b";
     }
 
-    const bob = frameIndex === 1 ? 1 : 0;
+    const isWalking = frameIndex === 6 || frameIndex === 7;
+    const bob = frameIndex === 1 || isWalking ? 1 : 0;
     const isWorking = frameIndex === 2 || frameIndex === 3;
     const isWaiting = frameIndex === 4;
     const isError = frameIndex === 5;
@@ -91,15 +84,31 @@ export class SpriteGenerator {
     ctx.ellipse(18, 40, 12, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Shoes
-    ctx.fillStyle = "#09090b";
-    ctx.fillRect(12, 38 + bob, 5, 4);
-    ctx.fillRect(19, 38 + bob, 5, 4);
-
-    // Pants / Legs
+    // Shoes & Pants / Legs
     ctx.fillStyle = pantsColor;
-    ctx.fillRect(13, 28 + bob, 4, 11);
-    ctx.fillRect(19, 28 + bob, 4, 11);
+    if (isWalking) {
+      if (frameIndex === 6) {
+        // Left stride forward, right back
+        ctx.fillRect(11, 28 + bob, 4, 10);
+        ctx.fillRect(21, 27 + bob, 4, 9);
+        ctx.fillStyle = "#09090b";
+        ctx.fillRect(10, 37 + bob, 5, 4);
+        ctx.fillRect(22, 35 + bob, 5, 4);
+      } else {
+        // Right stride forward, left back
+        ctx.fillRect(13, 27 + bob, 4, 9);
+        ctx.fillRect(19, 28 + bob, 4, 10);
+        ctx.fillStyle = "#09090b";
+        ctx.fillRect(12, 35 + bob, 5, 4);
+        ctx.fillRect(20, 37 + bob, 5, 4);
+      }
+    } else {
+      ctx.fillRect(13, 28 + bob, 4, 11);
+      ctx.fillRect(19, 28 + bob, 4, 11);
+      ctx.fillStyle = "#09090b";
+      ctx.fillRect(12, 38 + bob, 5, 4);
+      ctx.fillRect(19, 38 + bob, 5, 4);
+    }
 
     // Torso / Jacket
     ctx.fillStyle = shirtColor;
@@ -150,6 +159,22 @@ export class SpriteGenerator {
       ctx.fillRect(23, 19 + bob, 4, 7);
       ctx.fillStyle = skinColor;
       ctx.fillRect(14, 25 + bob, 8, 3);
+    } else if (isWalking) {
+      if (frameIndex === 6) {
+        // Left arm back, right arm forward
+        ctx.fillRect(7, 18 + bob, 3, 8);
+        ctx.fillRect(26, 20 + bob, 3, 8);
+        ctx.fillStyle = skinColor;
+        ctx.fillRect(7, 25 + bob, 3, 2);
+        ctx.fillRect(26, 27 + bob, 3, 2);
+      } else {
+        // Right arm back, left arm forward
+        ctx.fillRect(7, 20 + bob, 3, 8);
+        ctx.fillRect(26, 18 + bob, 3, 8);
+        ctx.fillStyle = skinColor;
+        ctx.fillRect(7, 27 + bob, 3, 2);
+        ctx.fillRect(26, 25 + bob, 3, 2);
+      }
     } else {
       // Natural resting arms
       ctx.fillRect(8, 19 + bob, 3, 9);

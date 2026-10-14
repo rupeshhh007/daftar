@@ -183,9 +183,10 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
                 type="button"
                 onClick={() => setShowAttachModal(true)}
                 className="px-2.5 py-1 text-xs font-mono text-[#8d93a5] hover:text-[#edebe6] bg-[#161a26] border border-[#222738] rounded-md flex items-center gap-1.5 transition-colors"
+                title="Add repo-relative path references to mission prompt"
               >
                 <Paperclip className="w-3.5 h-3.5" />
-                <span>Attach files</span>
+                <span>Reference paths</span>
                 {attachedFiles.length > 0 && (
                   <span className="w-4 h-4 rounded-full bg-[#d2f832] text-[#0c0e14] text-[10px] font-bold flex items-center justify-center ml-0.5">
                     {attachedFiles.length}
@@ -193,13 +194,13 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
                 )}
               </button>
 
-              {/* Honest Model Indicator matching Reference 02 design */}
+              {/* Truthful Pipeline Indicator matching Reference 02 */}
               <div
                 className="px-2.5 py-1 text-xs font-mono text-[#8d93a5] bg-[#161a26] border border-[#222738] rounded-md flex items-center gap-1.5 select-none"
-                title="Daftar autonomous agent planning pipeline powered by Gemini 2.5 Pro"
+                title="Milestone 1B.1 standard durable mission queue. Autonomous Gemini 2.5 Pro worker pipeline connects in Milestone 1B.2."
               >
                 <Sparkles className="w-3 h-3 text-[#d2f832]" />
-                <span>Auto (Gemini 2.5 Pro)</span>
+                <span>Standard Pipeline (1B.1 Queue)</span>
               </div>
             </div>
 
@@ -222,7 +223,7 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
               <div className="flex items-center justify-between pb-2 border-b border-[#222738]">
                 <div className="flex items-center gap-2">
                   <Paperclip className="w-4 h-4 text-[#d2f832]" />
-                  <h4 className="font-bold text-sm text-[#edebe6]">Attach Repository Files</h4>
+                  <h4 className="font-bold text-sm text-[#edebe6]">Reference Repository Paths</h4>
                 </div>
                 <button
                   type="button"
@@ -234,7 +235,7 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
               </div>
 
               <p className="text-xs text-[#8d93a5] leading-relaxed">
-                Add workspace file paths or architectural specs. Attached paths are appended directly to the mission specification prompt sent to the backend.
+                Specify workspace file paths or architectural specs to reference in this mission. Paths are appended as context references to the prompt. Autonomous AST ingestion arrives in Milestone 1B.2.
               </p>
 
               <form onSubmit={handleAddFile} className="flex gap-2">
@@ -295,7 +296,7 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
               <div>
                 <p className="font-bold text-amber-300">Phase B Milestone Boundary</p>
                 <p className="text-[11px] text-amber-200/90 mt-0.5 leading-relaxed">
-                  Backend execution returns 501 for background workers. Enable fixture mode to test planning breakdowns.
+                  Mission queues and event streaming are persisted via PostgreSQL (Milestone 1B.1). Autonomous background agent execution workers connect in Milestone 1B.2.
                 </p>
               </div>
             </div>

@@ -5,11 +5,11 @@ import {
   ExternalLink,
   Sun,
   Settings,
-  ChevronDown,
 } from "lucide-react";
-import { OfficeCanvas } from "@daftar/office-scene";
+import { OfficeCanvas, OfficeEventAdapter, DEFAULT_STATION_COORDINATES } from "@daftar/office-scene";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { OfficeMiniMap } from "../components/OfficeMiniMap";
+import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 
@@ -34,11 +34,98 @@ export const DedicatedOfficePage: React.FC = () => {
     reducedMotion,
     isApprovalPending,
     setActiveRunId,
+    connectionStatus,
+    setAgentsState,
   } = useOffice();
 
   const [showMiniMap, setShowMiniMap] = useState(true);
+  const [scenarioApproval, setScenarioApproval] = useState<boolean | null>(null);
 
-  // Cross-window sync: restore active run from URL param or localStorage (Review blocker #3)
+  const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
+  const projectName = currentProject?.name || "personal-os";
+
+  const onlineAgentCount = Object.values(agentsState).filter(
+    (a) => a.status !== "NOT_ACTIVATED"
+  ).length;
+
+  const isOnline = !previewMode && isBackendAvailable && connectionStatus === "connected";
+  const statusLabel = previewMode
+    ? "Sample Preview (4 agents)"
+    : isOnline
+    ? `${onlineAgentCount} agent${onlineAgentCount === 1 ? "" : "s"} online`
+    : `Offline (0 agents online)`;
+
+  const dotColor = previewMode
+    ? "bg-amber-400"
+    : isOnline && onlineAgentCount > 0
+    ? "bg-emerald-400"
+    : "bg-zinc-500";
+
+  // Demo Scenarios for verifying animation, station mobility, active typing, and approval
+  const handleScenarioReset = () => {
+    enablePreviewMode();
+    setScenarioApproval(false);
+    const base = OfficeEventAdapter.reconcileFromSnapshot(FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT);
+    for (const [_, agent] of Object.entries(base)) {
+      agent.status = "IDLE";
+      agent.bubbleText = null;
+      agent.targetPosition = { ...DEFAULT_STATION_COORDINATES[agent.role].home };
+    }
+    setAgentsState(base);
+  };
+
+  const handleScenarioActiveEngineer = () => {
+    enablePreviewMode();
+    setScenarioApproval(false);
+    setAgentsState((prev) => {
+      const next = { ...prev };
+      const eng = Object.values(next).find((a) => a.role === "ENGINEER");
+      if (eng) {
+        eng.status = "ACTIVE";
+        eng.currentActivity = "writing_tests";
+        eng.bubbleText = "Writing test suite & assertions...";
+        eng.bubbleType = "working";
+        eng.targetPosition = { x: 645, y: 290 };
+      }
+      return next;
+    });
+  };
+
+  const handleScenarioManagerApproval = () => {
+    enablePreviewMode();
+    setScenarioApproval(true);
+    setAgentsState((prev) => {
+      const next = { ...prev };
+      const mgr = Object.values(next).find((a) => a.role === "MANAGER");
+      if (mgr) {
+        mgr.status = "WAITING_FOR_APPROVAL";
+        mgr.currentActivity = "awaiting_approval";
+        mgr.bubbleText = "Plan proposed • Waiting for approval";
+        mgr.bubbleType = "waiting";
+        mgr.targetPosition = { x: 495, y: 110 }; // Lounge sofa beneath sign
+      }
+      return next;
+    });
+  };
+
+  const handleScenarioWalk = () => {
+    enablePreviewMode();
+    setScenarioApproval(false);
+    setAgentsState((prev) => {
+      const next = { ...prev };
+      const eng = Object.values(next).find((a) => a.role === "ENGINEER");
+      if (eng) {
+        // Toggle between table seat (645, 290) and high tech bench (740, 460)
+        const atTable = Math.abs(eng.targetPosition.x - 645) < 15;
+        eng.targetPosition = atTable ? { x: 740, y: 460 } : { x: 645, y: 290 };
+        eng.bubbleText = atTable ? "Walking to workstation..." : "Returning to table...";
+        eng.bubbleType = "info";
+      }
+      return next;
+    });
+  };
+
+  // Cross-window sync & URL scenario activation
   useEffect(() => {
     const urlRunId = searchParams.get("runId");
     const pId = projectId || currentProject?.id;
@@ -49,17 +136,20 @@ export const DedicatedOfficePage: React.FC = () => {
       setActiveRunId(effectiveRunId);
     }
 
-    if (searchParams.get("preview") === "true" && !previewMode) {
-      enablePreviewMode();
+    const scenario = searchParams.get("scenario");
+    if (searchParams.get("preview") === "true") {
+      if (!previewMode) enablePreviewMode();
+      if (scenario === "engineer") {
+        handleScenarioActiveEngineer();
+      } else if (scenario === "approval") {
+        handleScenarioManagerApproval();
+      } else if (scenario === "walk") {
+        handleScenarioWalk();
+      } else if (scenario === "idle" || !scenario) {
+        handleScenarioReset();
+      }
     }
   }, [searchParams, projectId, currentProject, previewMode, enablePreviewMode, setActiveRunId]);
-
-  const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
-  const projectName = currentProject?.name || "personal-os";
-
-  const onlineAgentCount = Object.values(agentsState).filter(
-    (a) => a.status !== "NOT_ACTIVATED"
-  ).length;
 
   const openOfficeInNewWindow = () => {
     const url = `/app/projects/${effectiveProjectId}/office?window=true`;
@@ -75,17 +165,54 @@ export const DedicatedOfficePage: React.FC = () => {
 
   return (
     <div className="relative w-full h-screen min-h-screen flex flex-col bg-[#0c0e14] overflow-hidden font-sans select-none text-[#edebe6]">
-      {/* Sample Preview Mode Banner */}
+      {/* Sample Preview Mode Banner with Interactive Demo Scenarios */}
       {previewMode && (
-        <div className="bg-amber-400 text-black text-xs font-mono font-bold py-1.5 px-4 text-center border-b-2 border-black flex items-center justify-center gap-3 shrink-0 z-40">
-          <span>SAMPLE PREVIEW — NOT LIVE EXECUTION (DETERMINISTIC 4-AGENT ROSTER)</span>
-          <button
-            type="button"
-            onClick={disablePreviewMode}
-            className="underline hover:text-zinc-800 font-semibold text-[11px]"
-          >
-            [Exit Preview / Return to Live State]
-          </button>
+        <div className="bg-amber-400 text-black text-xs font-mono font-bold py-1.5 px-4 text-center border-b-2 border-black flex flex-wrap items-center justify-between gap-2 shrink-0 z-40">
+          <div className="flex items-center gap-2">
+            <span>SAMPLE PREVIEW — NOT LIVE EXECUTION (DETERMINISTIC 4-AGENT ROSTER)</span>
+            <button
+              type="button"
+              onClick={disablePreviewMode}
+              className="underline hover:text-zinc-800 font-semibold text-[11px]"
+            >
+              [Exit Preview / Return to Live State]
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <span className="font-bold uppercase tracking-wider text-black/75 mr-1">Demo Scenarios:</span>
+            <button
+              type="button"
+              onClick={handleScenarioReset}
+              className="px-2 py-0.5 rounded bg-black text-amber-300 hover:bg-zinc-800 font-mono transition-colors"
+              title="Reset all 4 agents to idle seated positions"
+            >
+              4 Seated Idle
+            </button>
+            <button
+              type="button"
+              onClick={handleScenarioActiveEngineer}
+              className="px-2 py-0.5 rounded bg-black text-sky-300 hover:bg-zinc-800 font-mono transition-colors"
+              title="Activate Engineer typing animation with keystroke sparks"
+            >
+              Active Engineer
+            </button>
+            <button
+              type="button"
+              onClick={handleScenarioManagerApproval}
+              className="px-2 py-0.5 rounded bg-black text-amber-300 hover:bg-zinc-800 font-mono transition-colors"
+              title="Manager awaits approval at sofa with Central Approval Bubble"
+            >
+              Manager Approval
+            </button>
+            <button
+              type="button"
+              onClick={handleScenarioWalk}
+              className="px-2 py-0.5 rounded bg-black text-[#d2f832] hover:bg-zinc-800 font-mono transition-colors"
+              title="Demonstrate dynamic walking stride between stations"
+            >
+              Walk: Bench ↔ Table
+            </button>
+          </div>
         </div>
       )}
 
@@ -109,9 +236,9 @@ export const DedicatedOfficePage: React.FC = () => {
               daftar<span className="text-[#d2f832]">.live</span>
             </span>
 
-            <span className="px-2.5 py-0.5 rounded-full bg-[#141a24] border border-[#223042] text-[11px] font-semibold text-emerald-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>{previewMode ? "4 agents online" : `${onlineAgentCount || 4} agents online`}</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#141a24] border border-[#223042] text-[11px] font-semibold text-[#edebe6] flex items-center gap-1.5">
+              <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+              <span>{statusLabel}</span>
             </span>
 
             <div className="hidden md:flex items-center gap-1.5 text-xs text-[#8d93a5]">
@@ -132,14 +259,10 @@ export const DedicatedOfficePage: React.FC = () => {
             <Sun className="w-4 h-4" />
           </button>
 
-          <button
-            type="button"
-            className="px-3 py-1.5 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] text-xs font-semibold text-[#edebe6] flex items-center gap-2 transition-colors"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>Live Office</span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#8d93a5]" />
-          </button>
+          <div className="px-3 py-1.5 rounded-lg bg-[#141722] border border-[#222738] text-xs font-semibold text-[#edebe6] flex items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${dotColor}`} />
+            <span>{previewMode ? "Sample Mode" : isOnline ? "Live Office" : "Offline"}</span>
+          </div>
 
           {!isPopup && (
             <button
@@ -182,7 +305,7 @@ export const DedicatedOfficePage: React.FC = () => {
             selectedAgentId={selectedAgentId}
             onSelectAgent={selectAgent}
             reducedMotion={reducedMotion}
-            isApprovalPending={isApprovalPending}
+            isApprovalPending={scenarioApproval !== null ? scenarioApproval : isApprovalPending}
             className="w-full h-full"
           />
 

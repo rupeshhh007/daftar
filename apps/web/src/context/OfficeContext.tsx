@@ -32,6 +32,7 @@ interface OfficeContextValue {
   setSnapshot: (snapshot: RunSnapshotResponse | null) => void;
   setActiveRunId: (runId: string | null) => void;
   toggleReducedMotion: () => void;
+  setAgentsState: React.Dispatch<React.SetStateAction<AgentVisualStateMap>>;
 }
 
 const OfficeContext = createContext<OfficeContextValue | null>(null);
@@ -176,6 +177,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setSnapshot,
         setActiveRunId,
         toggleReducedMotion,
+        setAgentsState,
       }}
     >
       {children}

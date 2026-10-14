@@ -91,14 +91,14 @@ export const MissionDetailPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2.5">
               <span className="text-xs font-mono text-workspace-muted">
-                Mission / #{runId ? runId.slice(0, 8) : "M-1042"}
+                Mission / #{runId ? runId.slice(0, 8) : "Unassigned"}
               </span>
               {activeSnapshot && (
                 <StatusBadge status={activeSnapshot.run.state} type="run" size="sm" />
               )}
             </div>
             <h1 className="font-sans text-2xl font-bold text-white tracking-tight mt-0.5">
-              {activeSnapshot?.run.title || "Improve authentication flow & token rotation"}
+              {activeSnapshot?.run.title || (loading ? "Loading mission..." : runId ? `Mission #${runId.slice(0, 8)}` : "Mission Overview")}
             </h1>
           </div>
         </div>

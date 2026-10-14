@@ -60,29 +60,42 @@ export const DEFAULT_STATION_COORDINATES: Record<
   { home: { x: number; y: number }; working: { x: number; y: number }; stationName: string }
 > = {
   MANAGER: {
-    home: { x: 436, y: 208 },
-    working: { x: 436, y: 208 }, // Central collaboration table - North Head
+    home: { x: 495, y: 220 },
+    working: { x: 495, y: 220 }, // Central collaboration table - North Head
     stationName: "Collaboration Hub (Lead)",
   },
   PRODUCT_MANAGER: {
-    home: { x: 326, y: 263 },
-    working: { x: 326, y: 263 }, // Central collaboration table - West Side
+    home: { x: 375, y: 290 },
+    working: { x: 375, y: 290 }, // Central collaboration table - West Side
     stationName: "Collaboration Hub (Product)",
   },
   ENGINEER: {
-    home: { x: 580, y: 263 },
-    working: { x: 580, y: 263 }, // Central collaboration table - East Side
+    home: { x: 645, y: 290 },
+    working: { x: 645, y: 290 }, // Central collaboration table - East Side
     stationName: "Collaboration Hub (Engineering)",
   },
   REVIEWER: {
-    home: { x: 436, y: 390 },
-    working: { x: 436, y: 390 }, // Central collaboration table - South Head
+    home: { x: 495, y: 395 },
+    working: { x: 495, y: 395 }, // Central collaboration table - South Head
     stationName: "Collaboration Hub (Quality)",
   },
 };
 
 // Approval area: Cozy waiting sofa beneath illuminated sign
-export const APPROVAL_PODIUM_POS = { x: 472, y: 90 };
+export const APPROVAL_PODIUM_POS = { x: 495, y: 110 };
+
+// Named office landmarks for station mobility
+export const OFFICE_WORKSTATIONS = {
+  TABLE_MANAGER: { x: 495, y: 220, name: "Lead Seat (North Table)" },
+  TABLE_PM: { x: 375, y: 290, name: "Product Seat (West Table)" },
+  TABLE_ENGINEER: { x: 645, y: 290, name: "Engineering Seat (East Table)" },
+  TABLE_REVIEWER: { x: 495, y: 395, name: "Reviewer Seat (South Table)" },
+  LOUNGE_SOFA: { x: 495, y: 110, name: "Approval Lounge (Sofa)" },
+  ENGINEER_BENCH: { x: 740, y: 460, name: "High Tech Workstation" },
+  WHITEBOARD: { x: 710, y: 160, name: "Architecture Whiteboard" },
+  CONFERENCE_ROOM: { x: 100, y: 380, name: "Glass Conference Pod" },
+  REFRESHMENT_BAR: { x: 220, y: 440, name: "Espresso & Water Bar" },
+};
 
 /**
  * Pure, deterministic adapter converting backend domain snapshots and events into visual agent state.
@@ -121,17 +134,11 @@ export class OfficeEventAdapter {
         const run = runSnapshot.run;
 
         if (run.state === "PLANNING") {
-          // Only mark the agent active if its explicit status is ACTIVE, or if it is Manager leading planning
-          if (agent.role === "MANAGER" && agent.enabled) {
+          // Ground work animations strictly in real agent status evidence
+          if (agent.status === "ACTIVE") {
             status = "ACTIVE";
-            currentActivity = "outlining";
-            bubbleText = "Outlining project plan";
-            bubbleType = "working";
-            targetPos = { ...station.working };
-          } else if (agent.role === "PRODUCT_MANAGER" && agent.status === "ACTIVE") {
-            status = "ACTIVE";
-            currentActivity = "drafting_tasks";
-            bubbleText = "Drafting task breakdown";
+            currentActivity = agent.role === "MANAGER" ? "outlining" : "drafting_tasks";
+            bubbleText = agent.role === "MANAGER" ? "Outlining project plan" : "Drafting task breakdown";
             bubbleType = "working";
             targetPos = { ...station.working };
           }
