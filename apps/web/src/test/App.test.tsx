@@ -82,4 +82,17 @@ describe("Daftar App Navigation & Visual Layout", () => {
 
     expect(await screen.findByText(/Offline \(0 agents online\)/i)).toBeInTheDocument();
   });
+
+  it("exits preview cleanly: strips ?preview=true from URL and returns to live offline state without fixture leaks", async () => {
+    window.history.pushState({}, "Dashboard", "/app/projects/10000000-0000-4000-8000-000000000001?preview=true");
+    render(<App />);
+
+    const returnBtn = await screen.findByRole("button", { name: /Return to Live State/i });
+    expect(returnBtn).toBeInTheDocument();
+
+    fireEvent.click(returnBtn);
+
+    expect(window.location.search).not.toContain("preview=true");
+    expect(screen.queryByText(/Fixture Showcase Preview/i)).not.toBeInTheDocument();
+  });
 });

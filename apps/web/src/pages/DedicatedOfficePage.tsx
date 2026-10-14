@@ -15,6 +15,7 @@ import {
   OfficeCanvas,
   OfficeEventAdapter,
   DEFAULT_STATION_COORDINATES,
+  type OfficeCanvasHandle,
 } from "@daftar/office-scene";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { OfficeMiniMap } from "../components/OfficeMiniMap";
@@ -161,8 +162,9 @@ export const DedicatedOfficePage: React.FC = () => {
   const [isDayLighting, setIsDayLighting] = useState<boolean>(false);
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(true);
   const [scenarioApproval, setScenarioApproval] = useState<boolean | null>(null);
+  const [livePositions, setLivePositions] = useState<Record<string, { x: number; y: number }>>({});
 
-  const canvasRef = useRef<any>(null);
+  const canvasRef = useRef<OfficeCanvasHandle | null>(null);
 
   const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
   const projectName = currentProject?.name || "personal-os";
@@ -484,10 +486,12 @@ export const DedicatedOfficePage: React.FC = () => {
           )}
 
           <OfficeCanvas
+            ref={canvasRef}
             agents={agentsState}
             selectedAgentId={selectedAgentId}
             onSelectAgent={selectAgent}
             onCameraChange={setCameraState}
+            onAgentPositionsChange={setLivePositions}
             reducedMotion={reducedMotion}
             isApprovalPending={scenarioApproval !== null ? scenarioApproval : isApprovalPending}
             className="w-full h-full"
@@ -525,7 +529,7 @@ export const DedicatedOfficePage: React.FC = () => {
                 <div className="text-[11px] text-[#8d93a5] font-mono">{projectName}</div>
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#141722] border border-[#222738] text-[#d2f832]">
-                4 AGENTS
+                {previewMode ? "4 AGENTS" : `${onlineAgentCount} AGENT${onlineAgentCount === 1 ? "" : "S"}`}
               </span>
             </div>
 
@@ -717,6 +721,7 @@ export const DedicatedOfficePage: React.FC = () => {
             <div className="pt-2">
               <OfficeMiniMap
                 onClose={() => setShowMiniMap(false)}
+                livePositions={livePositions}
                 onNavigateCamera={(wx, wy) => {
                   if (canvasRef.current?.setCameraPosition) {
                     canvasRef.current.setCameraPosition(wx, wy);

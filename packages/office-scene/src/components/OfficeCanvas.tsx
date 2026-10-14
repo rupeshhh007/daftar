@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState, useCallback, useImperativeHandle } from "react";
 import { OfficeScene } from "../OfficeScene";
 import { AccessibleOfficeFallback } from "./AccessibleOfficeFallback";
-import type { OfficeCanvasProps } from "../types";
+import type { OfficeCanvasProps, OfficeCanvasHandle } from "../types";
 
-export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
+export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasProps>((props, ref) => {
   const {
     agents,
     selectedAgentId,
@@ -11,11 +11,32 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
     reducedMotion = false,
     isApprovalPending = false,
     className = "",
+    onCameraChange,
+    onAgentPositionsChange,
   } = props;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setCameraPosition: (worldX: number, worldY: number) => {
+        sceneRef.current?.setCameraPosition(worldX, worldY);
+      },
+      resetCamera: () => {
+        sceneRef.current?.resetCamera();
+      },
+      focusOnAgent: (agentId: string) => {
+        sceneRef.current?.focusOnAgent(agentId);
+      },
+      getCameraState: () => {
+        return sceneRef.current?.getCameraState() ?? null;
+      },
+    }),
+    []
+  );
 
   const [hasWebGL] = useState<boolean>(() => {
     if (typeof document === "undefined") return false;
@@ -56,7 +77,8 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
       height,
       reducedMotion,
       onSelectAgent,
-      onCameraChange: props.onCameraChange,
+      onCameraChange,
+      onAgentPositionsChange,
     });
 
     sceneRef.current = scene;
@@ -65,6 +87,11 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
       .init()
       .then(() => {
         if (scene) {
+          const w = container.clientWidth || width;
+          const h = container.clientHeight || height;
+          if (w > 0 && h > 0) {
+            scene.resize(w, h);
+          }
           const { agents, selectedAgentId, isApprovalPending } = latestPropsRef.current;
           scene.updateAgents(agents, selectedAgentId, isApprovalPending);
         }
@@ -172,4 +199,7 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = (props) => {
       </div>
     </div>
   );
-};
+});
+
+OfficeCanvas.displayName = "OfficeCanvas";
+

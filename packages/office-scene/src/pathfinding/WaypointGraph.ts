@@ -128,8 +128,8 @@ export class WaypointGraph {
     }
   }
 
-  public findNearestNode(point: Point): WaypointNode {
-    let bestNode: WaypointNode = this.nodes.get("CORRIDOR_NORTH")!;
+  public findNearestNode(point: Point): WaypointNode | null {
+    let bestNode: WaypointNode | null = this.nodes.get("CORRIDOR_NORTH") || null;
     let bestDist = Infinity;
 
     for (const node of this.nodes.values()) {
@@ -142,7 +142,7 @@ export class WaypointGraph {
     return bestNode;
   }
 
-  public findExactOrNearest(point: Point, threshold: number = 25): WaypointNode {
+  public findExactOrNearest(point: Point, threshold: number = 25): WaypointNode | null {
     for (const node of this.nodes.values()) {
       if (Math.hypot(node.x - point.x, node.y - point.y) <= threshold) {
         return node;
@@ -159,6 +159,10 @@ export class WaypointGraph {
 
     const startNode = this.findExactOrNearest(from);
     const endNode = this.findExactOrNearest(to);
+
+    if (!startNode || !endNode) {
+      return [{ x: from.x, y: from.y }];
+    }
 
     // If both resolve to the same node
     if (startNode.id === endNode.id) {
@@ -191,8 +195,8 @@ export class WaypointGraph {
     }
 
     if (!reached) {
-      // Direct path fallback
-      return [{ ...to }];
+      // Safe fallback: stay at current position to avoid cutting directly through obstacles
+      return [{ x: from.x, y: from.y }];
     }
 
     // Reconstruct path

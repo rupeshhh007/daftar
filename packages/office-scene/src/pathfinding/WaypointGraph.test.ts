@@ -32,4 +32,12 @@ describe("WaypointGraph Pathfinding & Obstacle Avoidance", () => {
     expect(route.length).toBeGreaterThanOrEqual(2);
     expect(route[route.length - 1]).toEqual({ x: 710, y: 190 });
   });
+
+  it("safely stays at origin when destination cannot be reached to prevent cutting through obstacles", () => {
+    const disconnectedGraph = new WaypointGraph();
+    (disconnectedGraph as any).nodes.clear();
+    const from = { x: 250, y: 300 };
+    const route = disconnectedGraph.findPath(from, { x: 750, y: 500 });
+    expect(route).toEqual([{ x: from.x, y: from.y }]);
+  });
 });

@@ -5,11 +5,13 @@ import { useOffice } from "../context/OfficeContext";
 interface OfficeMiniMapProps {
   onClose?: () => void;
   onNavigateCamera?: (worldX: number, worldY: number) => void;
+  livePositions?: Record<string, { x: number; y: number }>;
 }
 
 export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
   onClose,
   onNavigateCamera,
+  livePositions,
 }) => {
   const { agentsState, selectedAgentId, selectAgent, cameraState } = useOffice();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -79,6 +81,7 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
       <div className="relative w-full h-36 bg-[#10131d] border border-[#222738] rounded overflow-hidden">
         <svg
           ref={svgRef}
+          data-testid="minimap-svg"
           viewBox={`0 0 ${mapW} ${mapH}`}
           onClick={handleMapClick}
           className="w-full h-full block cursor-pointer"
@@ -112,8 +115,9 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
 
           {/* Dynamic Agent Presence Dots derived from actual live positions */}
           {Object.values(agentsState).map((agent) => {
-            const posX = agent.currentPosition?.x ?? agent.targetPosition.x;
-            const posY = agent.currentPosition?.y ?? agent.targetPosition.y;
+            const livePos = livePositions?.[agent.id];
+            const posX = livePos?.x ?? agent.currentPosition?.x ?? agent.targetPosition.x;
+            const posY = livePos?.y ?? agent.currentPosition?.y ?? agent.targetPosition.y;
             const mx = Math.max(6, Math.min(mapW - 6, (posX / sceneW) * mapW));
             const my = Math.max(6, Math.min(mapH - 6, (posY / sceneH) * mapH));
             const isSelected = selectedAgentId === agent.id;

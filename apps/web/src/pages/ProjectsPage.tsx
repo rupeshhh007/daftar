@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { useProjects } from "../context/ProjectContext";
+import { FIXTURE_PROJECT_METADATA } from "../fixtures/contractFixtures";
 import type { ProjectResponse } from "../types";
 
 function formatRelativeTime(dateString?: string | null): string {
@@ -27,27 +28,25 @@ function formatRelativeTime(dateString?: string | null): string {
 
 type ProjectStatusType = "active" | "planning" | "completed" | "on_hold";
 
-function getProjectStatus(project: ProjectResponse): { label: string; type: ProjectStatusType } {
-  const name = project.name.toLowerCase();
-  if (name.includes("jansetu")) {
-    return { label: "Planning", type: "planning" };
-  }
-  if (name.includes("crisis")) {
-    return { label: "On Hold", type: "on_hold" };
-  }
-  if (name.includes("wordle")) {
-    return { label: "Completed", type: "completed" };
+export function getProjectStatus(
+  project: ProjectResponse,
+  previewMode: boolean
+): { label: string; type: ProjectStatusType } {
+  if (previewMode && FIXTURE_PROJECT_METADATA[project.id]) {
+    return {
+      label: FIXTURE_PROJECT_METADATA[project.id].label,
+      type: FIXTURE_PROJECT_METADATA[project.id].status,
+    };
   }
   return { label: "Active", type: "active" };
 }
 
-function getProjectRoles(project: ProjectResponse): Array<"MANAGER" | "PRODUCT_MANAGER" | "ENGINEER" | "REVIEWER"> {
-  const name = project.name.toLowerCase();
-  if (name.includes("wordle")) {
-    return ["ENGINEER", "REVIEWER"];
-  }
-  if (name.includes("jansetu") || name.includes("studios")) {
-    return ["MANAGER", "PRODUCT_MANAGER", "ENGINEER"];
+export function getProjectRoles(
+  project: ProjectResponse,
+  previewMode: boolean
+): Array<"MANAGER" | "PRODUCT_MANAGER" | "ENGINEER" | "REVIEWER"> {
+  if (previewMode && FIXTURE_PROJECT_METADATA[project.id]) {
+    return FIXTURE_PROJECT_METADATA[project.id].roles;
   }
   return ["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"];
 }
@@ -100,15 +99,29 @@ export const ProjectsPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!previewMode && statusFilter !== "all" && statusFilter !== "active") {
+      setStatusFilter("all");
+    }
+  }, [previewMode, statusFilter]);
+
   const filteredProjects = projects.filter((p) => {
     const matchesSearch =
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       (p.description && p.description.toLowerCase().includes(search.toLowerCase()));
     if (!matchesSearch) return false;
     if (statusFilter === "all") return true;
-    const status = getProjectStatus(p);
+    const status = getProjectStatus(p, previewMode);
     return status.type === statusFilter;
   });
+
+  const filterTabs = [
+    { id: "all", label: `All (${projects.length})`, disabled: false },
+    { id: "active", label: "Active", disabled: false },
+    { id: "planning", label: "Planning", disabled: !previewMode },
+    { id: "completed", label: "Completed", disabled: !previewMode },
+    { id: "on_hold", label: "On Hold", disabled: !previewMode },
+  ] as const;
 
   const renderStatusBadge = (type: ProjectStatusType, label: string) => {
     switch (type) {
@@ -215,28 +228,27 @@ export const ProjectsPage: React.FC = () => {
 
         {/* Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 text-xs font-mono">
-          {(
-            [
-              { id: "all", label: `All (${projects.length})` },
-              { id: "active", label: "Active" },
-              { id: "planning", label: "Planning" },
-              { id: "completed", label: "Completed" },
-              { id: "on_hold", label: "On Hold" },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
-                statusFilter === tab.id
-                  ? "bg-[#222738] text-white font-bold border border-[#3b435e]"
-                  : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          {filterTabs.map((tab) => {
+            const isSelected = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                disabled={tab.disabled}
+                onClick={() => !tab.disabled && setStatusFilter(tab.id)}
+                title={tab.disabled ? "Status filter available in sample preview mode" : undefined}
+                className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap ${
+                  tab.disabled
+                    ? "opacity-35 cursor-not-allowed text-[#5a627a] border border-transparent"
+                    : isSelected
+                    ? "bg-[#222738] text-white font-bold border border-[#3b435e]"
+                    : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -244,8 +256,8 @@ export const ProjectsPage: React.FC = () => {
       {filteredProjects.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredProjects.map((proj) => {
-            const status = getProjectStatus(proj);
-            const roles = getProjectRoles(proj);
+            const status = getProjectStatus(proj, previewMode);
+            const roles = getProjectRoles(proj, previewMode);
             const relativeTime = formatRelativeTime(proj.updated_at || proj.created_at);
 
             return (

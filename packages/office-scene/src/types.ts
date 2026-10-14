@@ -57,6 +57,13 @@ export interface CameraState {
   viewportHeight: number;
 }
 
+export interface OfficeCanvasHandle {
+  setCameraPosition: (worldX: number, worldY: number) => void;
+  resetCamera: () => void;
+  focusOnAgent: (agentId: string) => void;
+  getCameraState: () => CameraState | null;
+}
+
 export interface OfficeCanvasProps {
   agents: AgentVisualStateMap;
   selectedAgentId?: string | null;
@@ -67,4 +74,5 @@ export interface OfficeCanvasProps {
   className?: string;
   onCameraReset?: () => void;
   onCameraChange?: (camera: CameraState) => void;
+  onAgentPositionsChange?: (positions: Record<string, { x: number; y: number }>) => void;
 }

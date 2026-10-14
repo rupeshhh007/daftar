@@ -1,13 +1,12 @@
 import {
   Application,
+  Assets,
   Container,
   Graphics,
-  ImageSource,
   Rectangle,
   Sprite,
   Text,
   TextStyle,
-  Texture,
   TextureSource,
 } from "pixi.js";
 import roomArtUrl from "./assets/office_room_pixel_art.png";
@@ -106,6 +105,8 @@ export class OfficeScene {
   // Animation tickers
   private animTick: number = 0;
   private isDestroyed: boolean = false;
+  private lastReportedTick: number = 0;
+  private hadWalkingAgents: boolean = false;
 
   // Camera Pan & Zoom state
   private isDragging: boolean = false;
@@ -152,6 +153,8 @@ export class OfficeScene {
   }
 
   async init(): Promise<void> {
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
     this.app = new Application();
     await this.app.init({
       canvas: this.canvas,
@@ -195,39 +198,20 @@ export class OfficeScene {
   }
 
   private buildPixelArtOfficeEnvironment(): void {
-    try {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.src = roomArtUrl;
-
-      const attachSprite = () => {
-        try {
-          const source = new ImageSource({ resource: img });
-          source.scaleMode = "nearest";
-          const texture = new Texture({ source });
-          const roomSprite = new Sprite(texture);
-          roomSprite.width = this.sceneWidth;
-          roomSprite.height = this.sceneHeight;
-          roomSprite.position.set(0, 0);
-          this.floorLayer.removeChildren();
-          this.floorLayer.addChild(roomSprite);
-        } catch (err) {
-          console.warn("Could not create room sprite:", err);
-        }
-      };
-
-      if (img.complete && img.naturalWidth > 0) {
-        attachSprite();
-      } else {
-        img.onload = () => attachSprite();
-        img.onerror = () => {
-          this.buildFallbackEnvironment();
-        };
+    Assets.load(roomArtUrl)
+      .then((texture) => {
+        texture.source.scaleMode = "nearest";
+        const roomSprite = new Sprite(texture);
+        roomSprite.width = this.sceneWidth;
+        roomSprite.height = this.sceneHeight;
+        roomSprite.position.set(0, 0);
+        this.floorLayer.removeChildren();
+        this.floorLayer.addChild(roomSprite);
+      })
+      .catch((err) => {
+        console.warn("Could not load room art, falling back:", err);
         this.buildFallbackEnvironment();
-      }
-    } catch {
-      this.buildFallbackEnvironment();
-    }
+      });
   }
 
   private buildFallbackEnvironment(): void {
@@ -482,7 +466,8 @@ export class OfficeScene {
   }
 
   private stepMovement(): void {
-    const walkingSpeed = 2.4; // Smooth pixel step per frame
+    const dt = this.app?.ticker?.deltaTime ?? 1.0;
+    const walkingSpeed = 2.4 * dt; // Frame-rate independent pixel step
 
     for (const state of this.agentRenderStates.values()) {
       if (state.waypoints.length > 0) {
@@ -695,9 +680,20 @@ export class OfficeScene {
       }
     }
 
-    if (this.onAgentPositionsChange && Object.keys(reportedPositions).length > 0) {
+    const anyWalking = Array.from(this.agentRenderStates.values()).some((s) => s.isWalking);
+    if (
+      this.onAgentPositionsChange &&
+      Object.keys(reportedPositions).length > 0 &&
+      (
+        (anyWalking && this.animTick - this.lastReportedTick >= 3) ||
+        (!anyWalking && this.hadWalkingAgents) ||
+        this.lastReportedTick === 0
+      )
+    ) {
+      this.lastReportedTick = this.animTick;
       this.onAgentPositionsChange(reportedPositions);
     }
+    this.hadWalkingAgents = anyWalking;
   }
 
   private update(): void {
@@ -722,7 +718,11 @@ export class OfficeScene {
   public resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    if (this.app) {
+    if (this.canvas) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
+    if (this.app?.renderer) {
       this.app.renderer.resize(width, height);
       this.centerCamera();
     }

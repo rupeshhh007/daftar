@@ -74,4 +74,68 @@ describe("ProjectsPage — Editorial Direction (Reference 01)", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByText(/Initialize Engineering Project/i)).not.toBeInTheDocument();
   });
+
+  it("disables ungrounded filters (Planning, Completed, On Hold) in live mode", async () => {
+    window.history.pushState({}, "Projects", "/app");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: /^Projects$/i })).toBeInTheDocument();
+
+    const planningBtn = screen.getByRole("button", { name: /^Planning$/i });
+    const completedBtn = screen.getByRole("button", { name: /^Completed$/i });
+    const onHoldBtn = screen.getByRole("button", { name: /^On Hold$/i });
+
+    expect(planningBtn).toBeDisabled();
+    expect(completedBtn).toBeDisabled();
+    expect(onHoldBtn).toBeDisabled();
+
+    // All and Active buttons must remain enabled
+    const allBtn = screen.getByRole("button", { name: /^All/i });
+    const activeBtn = screen.getByRole("button", { name: /^Active$/i });
+    expect(allBtn).not.toBeDisabled();
+    expect(activeBtn).not.toBeDisabled();
+  });
 });
+
+describe("getProjectStatus & getProjectRoles — Factual Live Grounding", () => {
+  it("never fabricates status or roster for arbitrary live project names", async () => {
+    const { getProjectStatus, getProjectRoles } = await import("../pages/ProjectsPage");
+
+    const arbitraryLiveProjects = [
+      { id: "custom-1", workspace_id: "ws-1", name: "auth-microservice", description: null, created_at: "", updated_at: "" },
+      { id: "custom-2", workspace_id: "ws-1", name: "payment-gateway", description: null, created_at: "", updated_at: "" },
+      { id: "custom-3", workspace_id: "ws-1", name: "data-indexer", description: null, created_at: "", updated_at: "" },
+      { id: "custom-4", workspace_id: "ws-1", name: "crisis-disaster-feed", description: null, created_at: "", updated_at: "" },
+      { id: "custom-5", workspace_id: "ws-1", name: "wordle-solver-bot", description: null, created_at: "", updated_at: "" },
+      { id: "custom-6", workspace_id: "ws-1", name: "jansetu-portal", description: null, created_at: "", updated_at: "" },
+    ];
+
+    for (const proj of arbitraryLiveProjects) {
+      // In LIVE mode (previewMode = false), every project must be Active with full 4-agent roster
+      const status = getProjectStatus(proj, false);
+      expect(status).toEqual({ label: "Active", type: "active" });
+
+      const roles = getProjectRoles(proj, false);
+      expect(roles).toEqual(["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"]);
+    }
+  });
+
+  it("only binds fixture metadata when previewMode is explicitly true", async () => {
+    const { getProjectStatus, getProjectRoles } = await import("../pages/ProjectsPage");
+    const { FIXTURE_PROJECTS } = await import("../fixtures/contractFixtures");
+
+    const jansetu = FIXTURE_PROJECTS.find((p) => p.name === "JanSetu 2.0")!;
+    const crisis = FIXTURE_PROJECTS.find((p) => p.name === "CrisisOS")!;
+    const wordle = FIXTURE_PROJECTS.find((p) => p.name === "Wordle Arena")!;
+
+    // When previewMode = true, fixtures use their predetermined metadata
+    expect(getProjectStatus(jansetu, true)).toEqual({ label: "Planning", type: "planning" });
+    expect(getProjectStatus(crisis, true)).toEqual({ label: "On Hold", type: "on_hold" });
+    expect(getProjectStatus(wordle, true)).toEqual({ label: "Completed", type: "completed" });
+
+    // When previewMode = false, even fixture projects return Active with full roster
+    expect(getProjectStatus(jansetu, false)).toEqual({ label: "Active", type: "active" });
+    expect(getProjectRoles(wordle, false)).toEqual(["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"]);
+  });
+});
+

@@ -51,6 +51,40 @@ export const FIXTURE_PROJECTS: ProjectResponse[] = [
   },
 ];
 
+export interface FixtureProjectMeta {
+  status: "active" | "planning" | "completed" | "on_hold";
+  label: string;
+  roles: Array<"MANAGER" | "PRODUCT_MANAGER" | "ENGINEER" | "REVIEWER">;
+}
+
+export const FIXTURE_PROJECT_METADATA: Record<string, FixtureProjectMeta> = {
+  "10000000-0000-4000-8000-000000000001": {
+    status: "active",
+    label: "Active",
+    roles: ["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"],
+  },
+  "10000000-0000-4000-8000-000000000002": {
+    status: "planning",
+    label: "Planning",
+    roles: ["MANAGER", "PRODUCT_MANAGER", "ENGINEER"],
+  },
+  "10000000-0000-4000-8000-000000000003": {
+    status: "on_hold",
+    label: "On Hold",
+    roles: ["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"],
+  },
+  "10000000-0000-4000-8000-000000000004": {
+    status: "completed",
+    label: "Completed",
+    roles: ["ENGINEER", "REVIEWER"],
+  },
+  "10000000-0000-4000-8000-000000000005": {
+    status: "active",
+    label: "Active",
+    roles: ["MANAGER", "PRODUCT_MANAGER", "ENGINEER"],
+  },
+};
+
 export const FIXTURE_AGENTS: AgentResponse[] = [
   {
     id: "30000000-0000-4000-8000-000000000001",

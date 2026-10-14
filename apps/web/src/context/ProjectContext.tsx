@@ -35,11 +35,18 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const isPreviewParam = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "true";
   const [previewMode, setPreviewMode] = useState<boolean>(isPreviewParam);
 
-  const loadProjects = useCallback(async () => {
+  const loadProjects = useCallback(async (forcedPreview?: boolean) => {
     setIsLoading(true);
     setError(null);
 
-    if (previewMode || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("preview") === "true")) {
+    const isPreview =
+      forcedPreview !== undefined
+        ? forcedPreview
+        : previewMode ||
+          (typeof window !== "undefined" &&
+            new URLSearchParams(window.location.search).get("preview") === "true");
+
+    if (isPreview) {
       setProjects((prev) => (prev.length > 0 ? prev : FIXTURE_PROJECTS));
       setCurrentProject((prev) => prev || FIXTURE_PROJECTS[0]);
       setAgents(FIXTURE_AGENTS);
@@ -138,8 +145,26 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const disablePreviewMode = useCallback(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("preview")) {
+          url.searchParams.delete("preview");
+          window.history.replaceState(
+            {},
+            "",
+            url.pathname + (url.search ? url.search : "") + (url.hash ? url.hash : "")
+          );
+        }
+      } catch {
+        // Safe fallback in mocked test runners
+      }
+    }
     setPreviewMode(false);
-    loadProjects();
+    setProjects([]);
+    setCurrentProject(null);
+    setAgents([]);
+    loadProjects(false);
   }, [loadProjects]);
 
   const togglePreviewMode = useCallback(() => {
