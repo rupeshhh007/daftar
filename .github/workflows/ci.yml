@@ -32,11 +32,13 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen --extra dev
       - run: uv run alembic -c services/api/alembic.ini upgrade head
+      - run: uv run daftar-worker --setup-checkpoints
       - run: uv run alembic -c services/api/alembic.ini check
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
-      - run: uv run pytest --cov=daftar_api --cov-report=term-missing
+      - run: uv run pytest --cov=daftar_api --cov=daftar_worker --cov-report=term-missing
+      - run: GEMINI_API_KEY=ci-not-used uv run daftar-worker --once
       - run: uv run python -m daftar_api.export_openapi
       - run: git diff --exit-code -- packages/contracts/openapi.json
 

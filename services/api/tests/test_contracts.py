@@ -7,8 +7,10 @@ import pytest
 from daftar_api.main import app
 from daftar_api.schemas import (
     ApprovalDecisionRequest,
+    ApprovalResponse,
     EventEnvelope,
     EventPayload,
+    PlanHistoryResponse,
     ProjectCreate,
     RunCreate,
     RunListResponse,
@@ -28,6 +30,8 @@ FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "contracts" / "fix
         ("event-agent-started.json", EventEnvelope),
         ("event-run-queued.json", EventEnvelope),
         ("run-list.json", RunListResponse),
+        ("plan-history.json", PlanHistoryResponse),
+        ("approval-response.json", ApprovalResponse),
     ],
 )
 def test_representative_fixture_matches_contract(filename: str, model: type[BaseModel]) -> None:
@@ -66,7 +70,11 @@ def test_openapi_contains_working_and_frozen_routes() -> None:
         ("Last-Event-ID", "header"),
         ("after_seq", "query"),
     }
-    assert schema["paths"]["/api/v1/runs/{run_id}/plans"]["get"]["responses"]["501"]
+    assert schema["paths"]["/api/v1/runs/{run_id}/plans"]["get"]["responses"]["200"]
+    assert "501" not in schema["paths"]["/api/v1/runs/{run_id}/plans"]["get"]["responses"]
+    decision = schema["paths"]["/api/v1/approvals/{approval_id}/decisions"]["post"]
+    assert decision["responses"]["200"]
+    assert "501" not in decision["responses"]
 
 
 def test_run_title_is_part_of_persisted_response_contract() -> None:

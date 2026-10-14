@@ -13,8 +13,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resolve a pending approval (Phase B contract) */
-        post: operations["decide_approval_contract_api_v1_approvals__approval_id__decisions_post"];
+        /** Resolve a pending plan approval */
+        post: operations["decide_approval_route_api_v1_approvals__approval_id__decisions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -166,8 +166,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get plan history (Phase B contract) */
-        get: operations["get_plans_contract_api_v1_runs__run_id__plans_get"];
+        /** Get immutable plan history */
+        get: operations["get_plans_api_v1_runs__run_id__plans_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -276,13 +276,6 @@ export interface components {
          * @enum {string}
          */
         ApprovalState: "PENDING" | "RESOLVED";
-        /**
-         * ContractNotImplementedResponse
-         * @description The stable error returned by Phase B endpoints during Phase A.
-         */
-        ContractNotImplementedResponse: {
-            error: components["schemas"]["ErrorDetail"];
-        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Code */
@@ -543,7 +536,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    decide_approval_contract_api_v1_approvals__approval_id__decisions_post: {
+    decide_approval_route_api_v1_approvals__approval_id__decisions_post: {
         parameters: {
             query?: never;
             header: {
@@ -569,8 +562,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovalResponse"];
                 };
             };
-            /** @description Unprocessable Content */
-            422: {
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -578,13 +571,22 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContractNotImplementedResponse"];
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };
@@ -1006,7 +1008,7 @@ export interface operations {
             };
         };
     };
-    get_plans_contract_api_v1_runs__run_id__plans_get: {
+    get_plans_api_v1_runs__run_id__plans_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1026,8 +1028,8 @@ export interface operations {
                     "application/json": components["schemas"]["PlanHistoryResponse"];
                 };
             };
-            /** @description Unprocessable Content */
-            422: {
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1035,13 +1037,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Not Implemented */
-            501: {
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContractNotImplementedResponse"];
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };

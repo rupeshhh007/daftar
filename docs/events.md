@@ -15,9 +15,15 @@ The versioned event envelope and vocabulary are published in
 - `run.failed`
 - `run.cancelled`
 
-Mission creation currently emits `run.created` followed by `run.queued`; cancellation and terminal
-queue failure emit their corresponding events. Agent and planning events remain contract vocabulary
-only until real planning exists. The server never synthesizes activity.
+Mission creation emits `run.created` followed by `run.queued`. The worker emits Manager activity
+`outlining` and Product Manager activity `drafting_tasks` only around actual provider calls. It emits
+`plan.proposed` and `approval.requested` only after durable persistence. Decisions emit
+`approval.resolved` plus their state transition. The server never synthesizes activity.
+
+Agent status is projected from the journal and a currently valid planning-job lease. A stale
+`ACTIVE` event cannot make the roster active after its lease expires. When a replacement worker
+claims interrupted work, it records an error/stop pair before resuming. Waiting for approval does
+not show either agent as active.
 
 ## Journal guarantees
 
