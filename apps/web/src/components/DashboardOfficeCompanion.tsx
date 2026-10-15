@@ -41,7 +41,9 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
     : "Offline • Launch Live Window";
 
   const openOfficeInNewWindow = () => {
-    const url = `/app/projects/${projectId}/office?window=true`;
+    const url = previewMode
+      ? `/app/projects/${projectId}/office?window=true&preview=true`
+      : `/app/projects/${projectId}/office?window=true`;
     const popup = window.open(
       url,
       `daftar_office_${projectId}`,
@@ -83,7 +85,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
           <span>{statusFooter}</span>
         </span>
         <Link
-          to={`/app/projects/${projectId}/office`}
+          to={previewMode ? `/app/projects/${projectId}/office?preview=true` : `/app/projects/${projectId}/office`}
           className="text-[#d2f832] hover:underline font-bold"
         >
           Full Screen ↗

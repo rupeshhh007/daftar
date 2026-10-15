@@ -14,7 +14,7 @@ export interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = false }) => {
   const location = useLocation();
-  const { currentProject } = useProjects();
+  const { currentProject, previewMode } = useProjects();
   const { connectionStatus } = useOffice();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -22,7 +22,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
   const projectId = currentProject?.id || "10000000-0000-4000-8000-000000000001";
 
   const openOfficeInNewWindow = () => {
-    const url = `/app/projects/${projectId}/office?window=true`;
+    const url = previewMode
+      ? `/app/projects/${projectId}/office?window=true&preview=true`
+      : `/app/projects/${projectId}/office?window=true`;
     const popup = window.open(
       url,
       `daftar_office_${projectId}`,
@@ -78,7 +80,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
 
           <div className="hidden sm:block">
             <Link
-              to={currentProject ? `/app/projects/${projectId}#composer` : "/app"}
+              to={
+                currentProject
+                  ? `/app/projects/${projectId}${previewMode ? "?preview=true" : ""}#composer`
+                  : previewMode
+                  ? "/app?preview=true"
+                  : "/app"
+              }
               className="btn-neo bg-brand-accent text-brand-ink text-xs px-3.5 py-1.5 uppercase font-bold tracking-wider flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5 stroke-[3]" />

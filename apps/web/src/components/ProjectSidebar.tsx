@@ -17,9 +17,20 @@ import { useProjects } from "../context/ProjectContext";
 
 export const ProjectSidebar: React.FC = () => {
   const location = useLocation();
-  const { currentProject, projects, selectProject } = useProjects();
+  const { currentProject, projects, selectProject, previewMode } = useProjects();
 
   const [projectDropdownOpen, setProjectDropdownOpen] = React.useState(false);
+
+  const withPreview = (path: string) => {
+    if (!previewMode) return path;
+    const hashIdx = path.indexOf("#");
+    if (hashIdx !== -1) {
+      const base = path.substring(0, hashIdx);
+      const hash = path.substring(hashIdx);
+      return `${base}${base.includes("?") ? "&" : "?"}preview=true${hash}`;
+    }
+    return `${path}${path.includes("?") ? "&" : "?"}preview=true`;
+  };
 
   const projectId = currentProject?.id || "10000000-0000-4000-8000-000000000001";
   const projectName = currentProject?.name || "personal-os";
@@ -95,7 +106,7 @@ export const ProjectSidebar: React.FC = () => {
         <nav className="space-y-1 pt-1">
           {/* Dashboard (Active solid lime green) */}
           <Link
-            to={`/app/projects/${projectId}`}
+            to={withPreview(`/app/projects/${projectId}`)}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isDashboard && !isOffice && !isMissions
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
@@ -108,7 +119,7 @@ export const ProjectSidebar: React.FC = () => {
 
           {/* Missions */}
           <Link
-            to={`/app/projects/${projectId}#missions`}
+            to={withPreview(`/app/projects/${projectId}#missions`)}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isMissions
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
@@ -121,7 +132,7 @@ export const ProjectSidebar: React.FC = () => {
 
           {/* Agents */}
           <Link
-            to={`/app/projects/${projectId}#agents`}
+            to={withPreview(`/app/projects/${projectId}#agents`)}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isAgents
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
@@ -134,7 +145,7 @@ export const ProjectSidebar: React.FC = () => {
 
           {/* Projects */}
           <Link
-            to="/app"
+            to={withPreview("/app")}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isProjects
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
@@ -147,7 +158,7 @@ export const ProjectSidebar: React.FC = () => {
 
           {/* Office */}
           <Link
-            to={`/app/projects/${projectId}/office`}
+            to={withPreview(`/app/projects/${projectId}/office`)}
             className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isOffice
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
@@ -163,7 +174,7 @@ export const ProjectSidebar: React.FC = () => {
 
           {/* Files */}
           <Link
-            to={`/app/projects/${projectId}#files`}
+            to={withPreview(`/app/projects/${projectId}#files`)}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isFiles
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
@@ -176,7 +187,7 @@ export const ProjectSidebar: React.FC = () => {
 
           {/* Activity */}
           <Link
-            to={`/app/projects/${projectId}#activity`}
+            to={withPreview(`/app/projects/${projectId}#activity`)}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isActivity
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
@@ -189,7 +200,7 @@ export const ProjectSidebar: React.FC = () => {
 
           {/* Settings */}
           <Link
-            to="/app/settings"
+            to={withPreview("/app/settings")}
             className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
               isSettings
                 ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"

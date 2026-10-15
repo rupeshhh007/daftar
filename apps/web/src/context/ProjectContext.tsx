@@ -29,12 +29,14 @@ const ProjectContext = createContext<ProjectContextValue | null>(null);
 interface ProjectProviderCoreProps {
   children: React.ReactNode;
   initialPreview?: boolean;
+  onEnablePreview?: () => void;
   onDisablePreview?: () => void;
 }
 
 const ProjectProviderCore: React.FC<ProjectProviderCoreProps> = ({
   children,
   initialPreview,
+  onEnablePreview,
   onDisablePreview,
 }) => {
   const [projects, setProjects] = useState<ProjectResponse[]>([]);
@@ -49,19 +51,7 @@ const ProjectProviderCore: React.FC<ProjectProviderCoreProps> = ({
       : typeof window !== "undefined" &&
         new URLSearchParams(window.location.search).get("preview") === "true";
   const [previewMode, setPreviewMode] = useState<boolean>(isPreviewParam);
-
-  useEffect(() => {
-    if (initialPreview !== undefined && initialPreview !== previewMode) {
-      if (initialPreview) {
-        setPreviewMode(true);
-        setProjects(FIXTURE_PROJECTS);
-        setCurrentProject(FIXTURE_PROJECTS[0]);
-        setAgents(FIXTURE_AGENTS);
-      } else {
-        setPreviewMode(false);
-      }
-    }
-  }, [initialPreview, previewMode]);
+  const prevInitialPreviewRef = React.useRef<boolean | undefined>(initialPreview);
 
   const loadProjects = useCallback(async (forcedPreview?: boolean) => {
     setIsLoading(true);
@@ -114,6 +104,26 @@ const ProjectProviderCore: React.FC<ProjectProviderCoreProps> = ({
     loadProjects();
   }, [loadProjects]);
 
+  // Synchronize when router searchParams change externally (e.g. browser navigation or route change)
+  useEffect(() => {
+    if (initialPreview !== undefined && prevInitialPreviewRef.current !== initialPreview) {
+      prevInitialPreviewRef.current = initialPreview;
+      if (initialPreview) {
+        setPreviewMode(true);
+        setProjects(FIXTURE_PROJECTS);
+        setCurrentProject(FIXTURE_PROJECTS[0]);
+        setAgents(FIXTURE_AGENTS);
+        setError(null);
+      } else {
+        setPreviewMode(false);
+        setProjects([]);
+        setCurrentProject(null);
+        setAgents([]);
+        loadProjects(false);
+      }
+    }
+  }, [initialPreview, loadProjects]);
+
   const selectProject = useCallback(async (id: string) => {
     if (previewMode) {
       const found = projects.find((p) => p.id === id) || FIXTURE_PROJECTS.find((p) => p.id === id);
@@ -165,22 +175,43 @@ const ProjectProviderCore: React.FC<ProjectProviderCoreProps> = ({
   }, [previewMode]);
 
   const enablePreviewMode = useCallback(() => {
+    prevInitialPreviewRef.current = true;
+    if (onEnablePreview) {
+      onEnablePreview();
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("preview") !== "true") {
+          url.searchParams.set("preview", "true");
+          window.history.replaceState(
+            {},
+            "",
+            url.pathname + (url.search ? url.search : "") + (url.hash ? url.hash : "")
+          );
+        }
+      } catch {
+        // Safe fallback in mocked test runners
+      }
+    }
     setPreviewMode(true);
     setProjects(FIXTURE_PROJECTS);
     setCurrentProject(FIXTURE_PROJECTS[0]);
     setAgents(FIXTURE_AGENTS);
     setError(null);
-  }, []);
+  }, [onEnablePreview]);
 
   const disablePreviewMode = useCallback(() => {
+    prevInitialPreviewRef.current = false;
     if (onDisablePreview) {
       onDisablePreview();
     }
     if (typeof window !== "undefined") {
       try {
         const url = new URL(window.location.href);
-        if (url.searchParams.has("preview")) {
+        if (url.searchParams.has("preview") || url.searchParams.has("scenario")) {
           url.searchParams.delete("preview");
+          url.searchParams.delete("scenario");
           window.history.replaceState(
             {},
             "",
@@ -233,6 +264,18 @@ const ProjectProviderWithRouter: React.FC<{ children: React.ReactNode }> = ({ ch
   const [searchParams, setSearchParams] = useSearchParams();
   const isPreview = searchParams.get("preview") === "true";
 
+  const handleEnablePreview = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        if (prev.get("preview") === "true") return prev;
+        const next = new URLSearchParams(prev);
+        next.set("preview", "true");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [setSearchParams]);
+
   const handleDisablePreview = useCallback(() => {
     setSearchParams(
       (prev) => {
@@ -249,6 +292,7 @@ const ProjectProviderWithRouter: React.FC<{ children: React.ReactNode }> = ({ ch
   return (
     <ProjectProviderCore
       initialPreview={isPreview}
+      onEnablePreview={handleEnablePreview}
       onDisablePreview={handleDisablePreview}
     >
       {children}

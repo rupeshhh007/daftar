@@ -93,7 +93,7 @@ export const ProjectsPage: React.FC = () => {
       setName("");
       setDesc("");
       setIsCreating(false);
-      navigate(`/app/projects/${proj.id}`);
+      navigate(previewMode ? `/app/projects/${proj.id}?preview=true` : `/app/projects/${proj.id}`);
     } finally {
       setSubmitting(false);
     }
@@ -310,7 +310,7 @@ export const ProjectsPage: React.FC = () => {
                     </span>
 
                     <Link
-                      to={`/app/projects/${proj.id}`}
+                      to={previewMode ? `/app/projects/${proj.id}?preview=true` : `/app/projects/${proj.id}`}
                       onClick={() => selectProject(proj.id)}
                       className="px-3 py-1 rounded-lg bg-[#1a1e2b] group-hover:bg-[#d2f832] group-hover:text-black text-[#edebe6] border border-[#2b3145] text-xs font-semibold flex items-center gap-1.5 transition-all"
                     >

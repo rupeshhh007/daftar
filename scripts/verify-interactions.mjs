@@ -335,6 +335,77 @@ async function main() {
     await fs.writeFile("docs/evidence/04_projects_page_live_grounded.png", Buffer.from(snap4.data, "base64"));
     console.log("-> Saved docs/evidence/04_projects_page_live_grounded.png");
 
+    // 7. TEST BIDIRECTIONAL PREVIEW SYNC FROM /app IN-APP BUTTON & NAVIGATION
+    console.log("\n[Assertion 7] Testing Preview In-App Activation & Bi-directional Navigation Sync...");
+    const clickExplore = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const btns = Array.from(document.querySelectorAll("button"));
+        const btn = btns.find(b => b.textContent && b.textContent.includes("Explore with Sample Projects"));
+        if (btn) {
+          btn.click();
+          return true;
+        }
+        return false;
+      })()`,
+      returnByValue: true,
+    });
+    assert.strictEqual(clickExplore.result.value, true, "Explore with Sample Projects button must exist and be clicked");
+
+    await sleep(600);
+
+    const postExploreAudit = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const urlSearch = window.location.search;
+        const projectCards = Array.from(document.querySelectorAll("span")).filter(s => ["Habit Tracker", "JanSetu 2.0", "CrisisOS"].some(name => s.textContent === name));
+        const openLinks = Array.from(document.querySelectorAll("a")).filter(a => a.textContent && a.textContent.includes("Open")).map(a => a.getAttribute("href"));
+        return {
+          urlSearch,
+          cardCount: projectCards.length,
+          firstOpenHref: openLinks[0] || null,
+        };
+      })()`,
+      returnByValue: true,
+    });
+    console.log("Post-explore preview audit:", postExploreAudit.result.value);
+    assert(postExploreAudit.result.value.urlSearch.includes("preview=true"), `URL search params must include preview=true after clicking Explore. Current: ${postExploreAudit.result.value.urlSearch}`);
+    assert(postExploreAudit.result.value.cardCount >= 3, `Sample project cards must be visible in preview mode. Found: ${postExploreAudit.result.value.cardCount}`);
+    assert(postExploreAudit.result.value.firstOpenHref && postExploreAudit.result.value.firstOpenHref.includes("preview=true"), `Open project card links must preserve ?preview=true. Link: ${postExploreAudit.result.value.firstOpenHref}`);
+    console.log("✓ In-app preview entry from /app successfully updated URL and rendered sample projects.");
+
+    // Navigate to project dashboard using Open link
+    const clickOpen = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const openLink = Array.from(document.querySelectorAll("a")).find(a => a.textContent && a.textContent.includes("Open"));
+        if (openLink) {
+          openLink.click();
+          return true;
+        }
+        return false;
+      })()`,
+      returnByValue: true,
+    });
+    assert.strictEqual(clickOpen.result.value, true, "Open link on project card must exist and be clicked");
+
+    await sleep(800);
+
+    const postNavAudit = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const urlSearch = window.location.search;
+        const pathname = window.location.pathname;
+        const hasBanner = document.body.innerText.includes("Fixture Showcase Preview") || document.body.innerText.includes("Contract Fixture Preview");
+        return { urlSearch, pathname, hasBanner };
+      })()`,
+      returnByValue: true,
+    });
+    console.log("Post-navigation dashboard audit:", postNavAudit.result.value);
+    assert(postNavAudit.result.value.urlSearch.includes("preview=true"), `URL must preserve ?preview=true after navigating to project dashboard. Current: ${postNavAudit.result.value.urlSearch}`);
+    assert.strictEqual(postNavAudit.result.value.hasBanner, true, "Fixture Showcase Preview banner must be present on dashboard");
+    console.log("✓ Navigation from /app to project dashboard preserved preview=true and active fixtures.");
+
+    const snap5 = await send("Page.captureScreenshot", { format: "png" });
+    await fs.writeFile("docs/evidence/05_preview_sync_navigation.png", Buffer.from(snap5.data, "base64"));
+    console.log("-> Saved docs/evidence/05_preview_sync_navigation.png");
+
     ws.close();
     console.log("\n=== ALL ASSERTIONS & BROWSER INTERACTIONS DEMONSTRATED AND PASSED ===");
   } finally {

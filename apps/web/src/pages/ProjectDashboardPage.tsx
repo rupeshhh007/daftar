@@ -420,7 +420,7 @@ export const ProjectDashboardPage: React.FC = () => {
                     {previewMissions.map((m) => (
                       <Link
                         key={m.id}
-                        to={`/app/projects/${effectiveProjectId}/missions/${FIXTURE_RUN_SNAPSHOT.run.id}`}
+                        to={`/app/projects/${effectiveProjectId}/missions/${FIXTURE_RUN_SNAPSHOT.run.id}${previewMode ? "?preview=true" : ""}`}
                         className="w-full p-2.5 rounded-lg hover:bg-[#1a1e2d] transition-colors flex items-center justify-between gap-3 text-left group"
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -478,7 +478,7 @@ export const ProjectDashboardPage: React.FC = () => {
                         return (
                           <Link
                             key={r.id}
-                            to={`/app/projects/${effectiveProjectId}/missions/${r.id}`}
+                            to={`/app/projects/${effectiveProjectId}/missions/${r.id}${previewMode ? "?preview=true" : ""}`}
                             className="w-full p-2.5 rounded-lg hover:bg-[#1a1e2d] transition-colors flex items-center justify-between gap-3 text-left group"
                           >
                             <div className="flex items-center gap-3 min-w-0">
@@ -755,7 +755,7 @@ export const ProjectDashboardPage: React.FC = () => {
 
                     <div className="pt-2 border-t border-[#1e2333]">
                       <Link
-                        to={`/app/projects/${effectiveProjectId}/missions/${activeRun.id}`}
+                        to={`/app/projects/${effectiveProjectId}/missions/${activeRun.id}${previewMode ? "?preview=true" : ""}`}
                         className="text-xs font-semibold text-[#d2f832] hover:underline flex items-center gap-1 font-mono"
                       >
                         <span>Open Mission Console</span>
@@ -820,7 +820,7 @@ export const ProjectDashboardPage: React.FC = () => {
                 .map((m) => (
                   <Link
                     key={m.id}
-                    to={`/app/projects/${effectiveProjectId}/missions/${FIXTURE_RUN_SNAPSHOT.run.id}`}
+                    to={`/app/projects/${effectiveProjectId}/missions/${FIXTURE_RUN_SNAPSHOT.run.id}${previewMode ? "?preview=true" : ""}`}
                     className="p-3 bg-[#0c0e14] hover:bg-[#1a1e2d] border border-[#1e2333] rounded-lg flex items-center justify-between transition-colors group"
                   >
                     <div className="space-y-1">
@@ -858,7 +858,7 @@ export const ProjectDashboardPage: React.FC = () => {
                 .map((m) => (
                   <Link
                     key={m.id}
-                    to={`/app/projects/${effectiveProjectId}/missions/${m.id}`}
+                    to={`/app/projects/${effectiveProjectId}/missions/${m.id}${previewMode ? "?preview=true" : ""}`}
                     className="p-3 bg-[#0c0e14] hover:bg-[#1a1e2d] border border-[#1e2333] rounded-lg flex items-center justify-between transition-colors group"
                   >
                     <div className="space-y-1">

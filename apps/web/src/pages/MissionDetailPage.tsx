@@ -82,7 +82,11 @@ export const MissionDetailPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-workspace-border">
         <div className="flex items-center gap-3">
           <Link
-            to={`/app/projects/${projectId || currentProject?.id || "default"}`}
+            to={
+              previewMode
+                ? `/app/projects/${projectId || currentProject?.id || "default"}?preview=true`
+                : `/app/projects/${projectId || currentProject?.id || "default"}`
+            }
             className="p-2 border border-workspace-border bg-workspace-surface hover:bg-workspace-card text-workspace-text transition-colors"
             title="Return to Dashboard"
           >
@@ -104,7 +108,11 @@ export const MissionDetailPage: React.FC = () => {
         </div>
 
         <Link
-          to={`/app/projects/${projectId || currentProject?.id || "default"}/office`}
+          to={
+            previewMode
+              ? `/app/projects/${projectId || currentProject?.id || "default"}/office?preview=true`
+              : `/app/projects/${projectId || currentProject?.id || "default"}/office`
+          }
           className="px-3.5 py-1.5 rounded bg-workspace-surface hover:bg-workspace-card text-workspace-text text-xs font-semibold border border-workspace-border flex items-center gap-2 transition-colors"
         >
           <Building2 className="w-3.5 h-3.5 text-brand-accent" />
@@ -194,7 +202,11 @@ export const MissionDetailPage: React.FC = () => {
             </button>
 
             <Link
-              to={`/app/projects/${projectId || currentProject?.id || "default"}`}
+              to={
+                previewMode
+                  ? `/app/projects/${projectId || currentProject?.id || "default"}?preview=true`
+                  : `/app/projects/${projectId || currentProject?.id || "default"}`
+              }
               className="px-3 py-1.5 border border-amber-800 text-amber-200 hover:text-white rounded text-xs font-mono flex items-center gap-1.5"
             >
               <FolderGit2 className="w-3.5 h-3.5" />

@@ -174,14 +174,20 @@ export const DedicatedOfficePage: React.FC = () => {
   ).length;
 
   const activeAgentCount = Object.values(agentsState).filter(
-    (a) => a.status === "ACTIVE" || a.status === "WAITING_FOR_APPROVAL"
+    (a) => a.status === "ACTIVE"
+  ).length;
+
+  const waitingApprovalCount = Object.values(agentsState).filter(
+    (a) => a.status === "WAITING_FOR_APPROVAL"
   ).length;
 
   const isConnected = !previewMode && isBackendAvailable;
   const statusLabel = previewMode
     ? `Sample Preview (4 agents)`
     : isConnected
-    ? `API Connected • ${activeAgentCount} active (${enabledRoleCount} role${enabledRoleCount === 1 ? "" : "s"} enabled)`
+    ? `API Connected • ${activeAgentCount} active${
+        waitingApprovalCount > 0 ? `, ${waitingApprovalCount} waiting approval` : ""
+      } (${enabledRoleCount} role${enabledRoleCount === 1 ? "" : "s"} enabled)`
     : `API Offline (0 active)`;
 
   const dotColor = previewMode
@@ -402,7 +408,7 @@ export const DedicatedOfficePage: React.FC = () => {
         <div className="flex items-center gap-4">
           {!isPopup && (
             <Link
-              to={`/app/projects/${effectiveProjectId}`}
+              to={previewMode ? `/app/projects/${effectiveProjectId}?preview=true` : `/app/projects/${effectiveProjectId}`}
               className="p-1.5 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] text-[#edebe6] border border-[#222738] text-xs flex items-center gap-1.5 transition-colors"
               title="Return to Dashboard"
             >
@@ -547,7 +553,11 @@ export const DedicatedOfficePage: React.FC = () => {
                 <div className="text-[11px] text-[#8d93a5] font-mono">{projectName}</div>
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#141722] border border-[#222738] text-[#d2f832]">
-                {previewMode ? "4 AGENTS" : `${activeAgentCount} ACTIVE • ${enabledRoleCount} ROLES`}
+                {previewMode
+                  ? "4 AGENTS"
+                  : `${activeAgentCount} ACTIVE • ${
+                      waitingApprovalCount > 0 ? `${waitingApprovalCount} WAITING • ` : ""
+                    }${enabledRoleCount} ROLES`}
               </span>
             </div>
 
