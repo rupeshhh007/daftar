@@ -85,13 +85,8 @@ export const ProjectSidebar: React.FC = () => {
     return `${path}${path.includes("?") ? "&" : "?"}preview=true`;
   };
 
-  const handleNewConversation = async () => {
-    try {
-      const newConv = await runtimeApi.createConversation("New conversation", "gpt-4o");
-      navigate(`/app/chat/${newConv.id}`);
-    } catch {
-      navigate("/app/chat");
-    }
+  const handleNewConversation = () => {
+    navigate("/app/chat");
   };
 
   // Group conversations by time

@@ -64,7 +64,20 @@ export interface CodingStreamEvent {
   occurred_at: string;
 }
 
-const RUNTIME_BASE = import.meta.env.VITE_RUNTIME_API_URL || "/api/v1/runtime";
+export function resolveRuntimeBase(): string {
+  if (typeof import.meta !== "undefined" && import.meta.env?.VITE_RUNTIME_API_URL) {
+    return import.meta.env.VITE_RUNTIME_API_URL;
+  }
+  if (typeof window !== "undefined" && window.location) {
+    const { protocol, hostname } = window.location;
+    if (hostname === "localhost" || hostname === "127.0.0.1") {
+      return `${protocol}//localhost:8000/api/v1/runtime`;
+    }
+  }
+  return "http://localhost:8000/api/v1/runtime";
+}
+
+export const RUNTIME_BASE = resolveRuntimeBase();
 
 export class RuntimeApiError extends Error {
   public status: number;
@@ -317,9 +330,13 @@ class RuntimeClient {
   public subscribeChatMessage(
     streamUrl: string,
     onEvent: (event: ChatStreamEvent) => void,
-    onError?: (err: Error) => void
+    onError?: (err: Error, isReconnecting: boolean) => void
   ): () => void {
-    const fullUrl = streamUrl.startsWith("http") ? streamUrl : `${RUNTIME_BASE}${streamUrl.replace(/^\/api\/v1\/runtime/, "")}`;
+    let fullUrl = streamUrl;
+    if (!fullUrl.startsWith("http")) {
+      const baseOrigin = new URL(RUNTIME_BASE).origin;
+      fullUrl = `${baseOrigin}${streamUrl.startsWith("/") ? "" : "/"}${streamUrl}`;
+    }
     const eventSource = new EventSource(fullUrl, { withCredentials: true });
 
     const handleEvent = (type: ChatStreamEvent["type"]) => (e: MessageEvent) => {
@@ -346,8 +363,9 @@ class RuntimeClient {
     });
 
     eventSource.onerror = (_e) => {
+      const isReconnecting = eventSource.readyState === EventSource.CONNECTING;
       if (onError) {
-        onError(new Error("Chat SSE connection closed or failed"));
+        onError(new Error("Chat SSE connection closed or interrupted"), isReconnecting);
       }
     };
 
@@ -430,7 +448,7 @@ class RuntimeClient {
     sessionId: string,
     afterSeq = 0,
     onEvent: (event: CodingStreamEvent) => void,
-    onError?: (err: Error) => void
+    onError?: (err: Error, isReconnecting: boolean) => void
   ): () => void {
     const url = `${RUNTIME_BASE}/coding-sessions/${sessionId}/events?after_seq=${afterSeq}`;
     const eventSource = new EventSource(url, { withCredentials: true });
@@ -447,7 +465,7 @@ class RuntimeClient {
           payload: data.payload || {},
           occurred_at: data.occurred_at || new Date().toISOString(),
         });
-      } catch (err) {
+      } catch {
         // Non-JSON or heartbeat
       }
     };
@@ -474,8 +492,9 @@ class RuntimeClient {
     });
 
     eventSource.onerror = () => {
+      const isReconnecting = eventSource.readyState === EventSource.CONNECTING;
       if (onError) {
-        onError(new Error("Coding event stream disconnected"));
+        onError(new Error("Coding event stream disconnected"), isReconnecting);
       }
     };
 

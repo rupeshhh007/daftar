@@ -14,6 +14,7 @@ import {
   Plus,
   Layers,
   Check,
+  Lock,
 } from "lucide-react";
 import { runtimeApi, type ChatStreamEvent } from "../api/runtimeClient";
 import { MarkdownContent } from "../components/MarkdownContent";
@@ -33,20 +34,24 @@ export const ChatPage: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessageResponse[]>([]);
   const [inputText, setInputText] = useState("");
   const [models, setModels] = useState<ModelChoice[]>([]);
-  const [selectedModel, setSelectedModel] = useState<string>("gpt-4o");
+  const [selectedModel, setSelectedModel] = useState<string>("");
   const [connection, setConnection] = useState<ConnectionStatusResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<"idle" | "streaming" | "reconnecting">("idle");
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameTitle, setRenameTitle] = useState("");
   const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
+  const [switchModelModalOpen, setSwitchModelModalOpen] = useState<{ open: boolean; targetModel: string } | null>(null);
   const [showRightPanel, setShowRightPanel] = useState(true);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sseCleanupRef = useRef<(() => void) | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const suppressNextLoadRef = useRef<string | null>(null);
+  const inFlightAssistantIdRef = useRef<string | null>(null);
 
   // Auto-scroll to bottom of conversation
   const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
@@ -74,7 +79,7 @@ export const ChatPage: React.FC = () => {
         }
         if (modelsRes.status === "fulfilled" && active && modelsRes.value.items.length > 0) {
           setModels(modelsRes.value.items);
-          setSelectedModel(modelsRes.value.items[0].slug);
+          setSelectedModel((prev) => prev || modelsRes.value.items[0].slug);
         }
       } catch (err) {
         if (active) {
@@ -102,6 +107,12 @@ export const ChatPage: React.FC = () => {
       return;
     }
 
+    // If navigation was triggered by atomic first-message submission, do not overwrite in-flight state
+    if (suppressNextLoadRef.current === conversationId) {
+      suppressNextLoadRef.current = null;
+      return;
+    }
+
     let isMounted = true;
     setIsLoading(true);
     setErrorBanner(null);
@@ -111,16 +122,41 @@ export const ChatPage: React.FC = () => {
       .then((detail) => {
         if (!isMounted) return;
         setConversation(detail);
-        setMessages(detail.messages || []);
         if (detail.model) {
           setSelectedModel(detail.model);
         }
+
+        const activeStreamingId = inFlightAssistantIdRef.current;
+        setMessages((prev) => {
+          if (!activeStreamingId) {
+            return detail.messages || [];
+          }
+          // Protect in-flight streaming assistant message from being wiped by stale snapshot
+          const serverMsgs = detail.messages || [];
+          const hasStreamingInServer = serverMsgs.some((m) => m.id === activeStreamingId);
+          if (hasStreamingInServer) {
+            return serverMsgs.map((sm) => {
+              if (sm.id === activeStreamingId) {
+                const inMem = prev.find((m) => m.id === activeStreamingId);
+                return inMem ? { ...sm, content: inMem.content || sm.content, state: "STREAMING" } : sm;
+              }
+              return sm;
+            });
+          }
+          return prev;
+        });
+
         setIsLoading(false);
         setTimeout(() => scrollToBottom("auto"), 50);
 
-        // Check if last message is pending/streaming to resume SSE
+        // Check if last message is pending/streaming to resume SSE if not already subscribed
         const lastMsg = detail.messages?.[detail.messages.length - 1];
-        if (lastMsg && lastMsg.role === "ASSISTANT" && (lastMsg.state === "STREAMING" || lastMsg.state === "PENDING")) {
+        if (
+          lastMsg &&
+          lastMsg.role === "ASSISTANT" &&
+          (lastMsg.state === "STREAMING" || lastMsg.state === "PENDING") &&
+          !sseCleanupRef.current
+        ) {
           resumeStream(lastMsg.id);
         }
       })
@@ -132,7 +168,7 @@ export const ChatPage: React.FC = () => {
 
     return () => {
       isMounted = false;
-      if (sseCleanupRef.current) {
+      if (sseCleanupRef.current && suppressNextLoadRef.current !== conversationId) {
         sseCleanupRef.current();
         sseCleanupRef.current = null;
       }
@@ -143,10 +179,13 @@ export const ChatPage: React.FC = () => {
   const resumeStream = (assistantMsgId: string) => {
     if (sseCleanupRef.current) {
       sseCleanupRef.current();
+      sseCleanupRef.current = null;
     }
 
     setIsStreaming(true);
+    setStreamStatus("streaming");
     setStreamingMessageId(assistantMsgId);
+    inFlightAssistantIdRef.current = assistantMsgId;
 
     const streamUrl = `/api/v1/runtime/chat/messages/${assistantMsgId}/stream`;
     const cleanup = runtimeApi.subscribeChatMessage(
@@ -154,9 +193,15 @@ export const ChatPage: React.FC = () => {
       (event: ChatStreamEvent) => {
         handleChatStreamEvent(event, assistantMsgId);
       },
-      (_err) => {
-        setIsStreaming(false);
-        setStreamingMessageId(null);
+      (_err, isReconnecting) => {
+        if (isReconnecting) {
+          setStreamStatus("reconnecting");
+        } else {
+          setStreamStatus("idle");
+          setIsStreaming(false);
+          setStreamingMessageId(null);
+          inFlightAssistantIdRef.current = null;
+        }
       }
     );
 
@@ -172,7 +217,7 @@ export const ChatPage: React.FC = () => {
         if (event.type === "chat.snapshot") {
           return {
             ...msg,
-            content: event.content || msg.content,
+            content: typeof event.content === "string" ? event.content : msg.content,
             state: "STREAMING",
           };
         }
@@ -186,18 +231,31 @@ export const ChatPage: React.FC = () => {
         }
 
         if (event.type === "chat.completed") {
+          if (sseCleanupRef.current) {
+            sseCleanupRef.current();
+            sseCleanupRef.current = null;
+          }
           setIsStreaming(false);
+          setStreamStatus("idle");
           setStreamingMessageId(null);
+          inFlightAssistantIdRef.current = null;
           return {
             ...msg,
-            content: event.content || msg.content,
+            content: typeof event.content === "string" ? event.content : msg.content,
             state: "COMPLETED",
+            completed_at: new Date().toISOString(),
           };
         }
 
         if (event.type === "chat.interrupted") {
+          if (sseCleanupRef.current) {
+            sseCleanupRef.current();
+            sseCleanupRef.current = null;
+          }
           setIsStreaming(false);
+          setStreamStatus("idle");
           setStreamingMessageId(null);
+          inFlightAssistantIdRef.current = null;
           return {
             ...msg,
             state: "INTERRUPTED",
@@ -206,8 +264,14 @@ export const ChatPage: React.FC = () => {
         }
 
         if (event.type === "chat.failed") {
+          if (sseCleanupRef.current) {
+            sseCleanupRef.current();
+            sseCleanupRef.current = null;
+          }
           setIsStreaming(false);
+          setStreamStatus("idle");
           setStreamingMessageId(null);
+          inFlightAssistantIdRef.current = null;
           return {
             ...msg,
             state: "FAILED",
@@ -216,8 +280,14 @@ export const ChatPage: React.FC = () => {
         }
 
         if (event.type === "chat.cancelled") {
+          if (sseCleanupRef.current) {
+            sseCleanupRef.current();
+            sseCleanupRef.current = null;
+          }
           setIsStreaming(false);
+          setStreamStatus("idle");
           setStreamingMessageId(null);
+          inFlightAssistantIdRef.current = null;
           return {
             ...msg,
             state: "CANCELLED",
@@ -243,17 +313,26 @@ export const ChatPage: React.FC = () => {
     let activeConvId = conversationId;
 
     try {
-      // If no conversation active, create one first
+      // If no conversation active, create one atomically
       if (!activeConvId) {
         const titleSnippet = content.length > 32 ? content.slice(0, 32) + "..." : content;
         const newConv = await runtimeApi.createConversation(titleSnippet, selectedModel);
         activeConvId = newConv.id;
+        suppressNextLoadRef.current = newConv.id;
+        setConversation({
+          ...newConv,
+          messages: [],
+        });
+        setSelectedModel(newConv.model);
         navigate(`/app/chat/${newConv.id}`, { replace: true });
       }
 
-      // Optimistic user and assistant placeholders
+      // Optimistic user and assistant placeholders with temporary client UUIDs
+      const tempUserId = crypto.randomUUID();
+      const tempAssistantId = crypto.randomUUID();
+
       const tempUserMsg: ChatMessageResponse = {
-        id: crypto.randomUUID(),
+        id: tempUserId,
         conversation_id: activeConvId,
         role: "USER",
         content,
@@ -265,7 +344,7 @@ export const ChatPage: React.FC = () => {
       };
 
       const tempAssistantMsg: ChatMessageResponse = {
-        id: crypto.randomUUID(),
+        id: tempAssistantId,
         conversation_id: activeConvId,
         role: "ASSISTANT",
         content: "",
@@ -278,35 +357,53 @@ export const ChatPage: React.FC = () => {
 
       setMessages((prev) => [...prev, tempUserMsg, tempAssistantMsg]);
       setIsStreaming(true);
-      setStreamingMessageId(tempAssistantMsg.id);
+      setStreamStatus("streaming");
+      setStreamingMessageId(tempAssistantId);
+      inFlightAssistantIdRef.current = tempAssistantId;
       setTimeout(() => scrollToBottom(), 50);
 
       // Call API
       const accepted = await runtimeApi.sendMessage(activeConvId, content);
 
-      // Re-key the assistant message ID to the real server ID
+      // Re-key both user and assistant message IDs to authoritative server IDs
+      inFlightAssistantIdRef.current = accepted.assistant_message_id;
       setMessages((prev) =>
-        prev.map((m) =>
-          m.id === tempAssistantMsg.id
-            ? { ...m, id: accepted.assistant_message_id, state: "STREAMING" }
-            : m
-        )
+        prev.map((m) => {
+          if (m.id === tempUserId) {
+            return { ...m, id: accepted.user_message_id };
+          }
+          if (m.id === tempAssistantId) {
+            return { ...m, id: accepted.assistant_message_id, state: "STREAMING" };
+          }
+          return m;
+        })
       );
       setStreamingMessageId(accepted.assistant_message_id);
 
       // Subscribe to SSE
+      if (sseCleanupRef.current) {
+        sseCleanupRef.current();
+      }
       const cleanup = runtimeApi.subscribeChatMessage(
         accepted.stream_url,
         (event) => handleChatStreamEvent(event, accepted.assistant_message_id),
-        (_err) => {
-          setIsStreaming(false);
-          setStreamingMessageId(null);
+        (_err, isReconnecting) => {
+          if (isReconnecting) {
+            setStreamStatus("reconnecting");
+          } else {
+            setStreamStatus("idle");
+            setIsStreaming(false);
+            setStreamingMessageId(null);
+            inFlightAssistantIdRef.current = null;
+          }
         }
       );
       sseCleanupRef.current = cleanup;
     } catch (err) {
       setIsStreaming(false);
+      setStreamStatus("idle");
       setStreamingMessageId(null);
+      inFlightAssistantIdRef.current = null;
       const apiErr = err as { code?: string; message: string };
       setErrorBanner(apiErr.message || "Failed to send message");
     }
@@ -317,6 +414,19 @@ export const ChatPage: React.FC = () => {
     if (!streamingMessageId) return;
     try {
       await runtimeApi.cancelChatMessage(streamingMessageId);
+      if (sseCleanupRef.current) {
+        sseCleanupRef.current();
+        sseCleanupRef.current = null;
+      }
+      setIsStreaming(false);
+      setStreamStatus("idle");
+      setStreamingMessageId(null);
+      inFlightAssistantIdRef.current = null;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === streamingMessageId ? { ...m, state: "CANCELLED" } : m
+        )
+      );
     } catch {
       // handled
     }
@@ -398,6 +508,12 @@ export const ChatPage: React.FC = () => {
     }
   };
 
+  const activeModelSlug = conversation?.model || selectedModel;
+  const activeModelDisplayName =
+    models.find((m) => m.slug === activeModelSlug)?.display_name ||
+    activeModelSlug ||
+    (models.length > 0 ? models[0].display_name : "No model");
+
   return (
     <div className="flex-1 flex overflow-hidden bg-[#0b0d0f] text-[#edebe6] font-sans selection:bg-[#d2f832] selection:text-[#0b0d0f]">
       {/* Central Reading Room & Conversation Area */}
@@ -442,16 +558,22 @@ export const ChatPage: React.FC = () => {
                   type="button"
                   onClick={() => setModelDropdownOpen((prev) => !prev)}
                   className="px-3 py-1.5 rounded-lg bg-[#141722] hover:bg-[#1c2132] border border-[#23293d] text-xs font-semibold text-[#edebe6] flex items-center gap-1.5 transition-colors"
+                  title={conversation ? `Locked to ${conversation.model} for this conversation` : "Select model for new chat"}
                 >
-                  <Bot className="w-3.5 h-3.5 text-[#d2f832]" />
-                  <span>{selectedModel}</span>
+                  {conversation ? (
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                  ) : (
+                    <Bot className="w-3.5 h-3.5 text-[#d2f832]" />
+                  )}
+                  <span>{activeModelDisplayName}</span>
                   <ChevronDown className="w-3 h-3 text-[#8d93a5]" />
                 </button>
 
                 {modelDropdownOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 bg-[#141722] border border-[#2b334d] rounded-lg shadow-2xl py-1 z-50">
-                    <div className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider text-[#5a627a]">
-                      Available Models
+                  <div className="absolute right-0 mt-1.5 w-52 bg-[#141722] border border-[#2b334d] rounded-lg shadow-2xl py-1 z-50">
+                    <div className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider text-[#5a627a] flex items-center justify-between">
+                      <span>Available Models</span>
+                      {conversation && <span className="text-amber-400 font-mono text-[9px]">LOCKED</span>}
                     </div>
                     {models.length > 0 ? (
                       models.map((m) => (
@@ -459,20 +581,25 @@ export const ChatPage: React.FC = () => {
                           key={m.slug}
                           type="button"
                           onClick={() => {
-                            setSelectedModel(m.slug);
-                            setModelDropdownOpen(false);
+                            if (conversation && conversation.model !== m.slug) {
+                              setSwitchModelModalOpen({ open: true, targetModel: m.slug });
+                              setModelDropdownOpen(false);
+                            } else {
+                              setSelectedModel(m.slug);
+                              setModelDropdownOpen(false);
+                            }
                           }}
                           className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between hover:bg-[#1d2334] transition-colors ${
-                            selectedModel === m.slug ? "text-[#d2f832] font-bold" : "text-[#edebe6]"
+                            activeModelSlug === m.slug ? "text-[#d2f832] font-bold" : "text-[#edebe6]"
                           }`}
                         >
                           <span className="truncate">{m.display_name}</span>
-                          {selectedModel === m.slug && <Check className="w-3 h-3 text-[#d2f832]" />}
+                          {activeModelSlug === m.slug && <Check className="w-3 h-3 text-[#d2f832]" />}
                         </button>
                       ))
                     ) : (
                       <div className="px-3 py-1.5 text-xs text-[#5a627a]">
-                        <span>Default: gpt-4o</span>
+                        <span>No provider models available</span>
                       </div>
                     )}
                   </div>
@@ -679,15 +806,23 @@ export const ChatPage: React.FC = () => {
             {/* Composer toolbar */}
             <div className="flex items-center justify-between px-3.5 py-2 border-t border-[#1b2030] bg-[#11131c] rounded-b-2xl">
               <div className="flex items-center gap-2 text-xs text-[#5a627a]">
-                <span className="hidden sm:inline font-mono text-[11px]">
-                  Enter to send, Shift+Enter for newline
-                </span>
+                {streamStatus === "reconnecting" ? (
+                  <span className="flex items-center gap-1.5 text-xs text-amber-400 font-mono animate-pulse">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    <span>Reconnecting stream...</span>
+                  </span>
+                ) : (
+                  <span className="hidden sm:inline font-mono text-[11px]">
+                    Enter to send, Shift+Enter for newline
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
                 {/* Model pill in composer */}
-                <span className="text-[11px] font-mono font-semibold px-2 py-1 rounded bg-[#181c28] text-[#8d93a5] border border-[#23293d]">
-                  {selectedModel}
+                <span className="text-[11px] font-mono font-semibold px-2 py-1 rounded bg-[#181c28] text-[#8d93a5] border border-[#23293d] flex items-center gap-1">
+                  {conversation && <Lock className="w-2.5 h-2.5 text-amber-400" />}
+                  <span>{activeModelDisplayName}</span>
                 </span>
 
                 {/* Send / Stop Generation Button */}
@@ -892,14 +1027,7 @@ export const ChatPage: React.FC = () => {
           {/* Quick New Conversation Card matching Reference 01 */}
           <button
             type="button"
-            onClick={async () => {
-              try {
-                const newConv = await runtimeApi.createConversation("New conversation", selectedModel);
-                navigate(`/app/chat/${newConv.id}`);
-              } catch {
-                navigate("/app/chat");
-              }
-            }}
+            onClick={() => navigate("/app/chat")}
             className="w-full p-3 rounded-xl bg-[#141722] hover:bg-[#1a1f30] border border-[#22283d] text-left transition-colors flex items-center gap-3 group"
           >
             <div className="w-7 h-7 rounded-lg bg-[#1e2436] group-hover:bg-[#d2f832] group-hover:text-[#0b0d0f] text-[#d2f832] flex items-center justify-center transition-colors">
@@ -911,6 +1039,49 @@ export const ChatPage: React.FC = () => {
             </div>
           </button>
         </aside>
+      )}
+
+      {/* Switch Model Modal */}
+      {switchModelModalOpen?.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#12141c] border border-[#2b334d] rounded-2xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 shrink-0">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-[#edebe6]">Conversation Model Locked</h3>
+                <p className="text-xs text-[#8d93a5] leading-relaxed">
+                  Existing conversations use their fixed model (
+                  <span className="font-mono text-[#d2f832] font-semibold">{conversation?.model || selectedModel}</span>
+                  ). To use <span className="font-mono text-[#edebe6] font-semibold">{switchModelModalOpen.targetModel}</span>, start a new chat.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#1e2333]">
+              <button
+                type="button"
+                onClick={() => setSwitchModelModalOpen(null)}
+                className="px-3.5 py-1.5 rounded-lg border border-[#2b334d] hover:bg-[#1c2234] text-xs font-semibold text-[#8d93a5] hover:text-[#edebe6] transition-colors"
+              >
+                Keep Current Model
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = switchModelModalOpen.targetModel;
+                  setSwitchModelModalOpen(null);
+                  setSelectedModel(target);
+                  navigate("/app/chat");
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-[#d2f832] hover:bg-[#c1e828] text-xs font-bold text-[#0b0d0f] transition-all shadow-md active:scale-95"
+              >
+                Start New Chat
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

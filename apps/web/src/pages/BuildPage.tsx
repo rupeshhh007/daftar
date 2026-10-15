@@ -22,6 +22,11 @@ import {
 import { DiffViewer } from "../components/DiffViewer";
 import { OperatorControlPanel } from "../components/OperatorControlPanel";
 import { BuildEventTimeline } from "../components/BuildEventTimeline";
+import type {
+  ConnectionStatusResponse,
+  RuntimeCapabilitiesResponse,
+  ModelChoice,
+} from "../types";
 
 export const BuildPage: React.FC = () => {
   const { sessionId } = useParams<{ sessionId?: string }>();
@@ -33,6 +38,9 @@ export const BuildPage: React.FC = () => {
   const [approvals, setApprovals] = useState<ToolApprovalResponse[]>([]);
   const [repositories, setRepositories] = useState<RepositoryResponse[]>([]);
   const [selectedRepo, setSelectedRepo] = useState<RepositoryResponse | null>(null);
+  const [connection, setConnection] = useState<ConnectionStatusResponse | null>(null);
+  const [capabilities, setCapabilities] = useState<RuntimeCapabilitiesResponse | null>(null);
+  const [models, setModels] = useState<ModelChoice[]>([]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
@@ -40,7 +48,7 @@ export const BuildPage: React.FC = () => {
   const [newSessionOpen, setNewSessionOpen] = useState(false);
   const [taskPrompt, setTaskPrompt] = useState("");
   const [taskMode, setTaskMode] = useState<"workspace_write" | "read_only">("workspace_write");
-  const [taskModel, setTaskModel] = useState("gpt-4o");
+  const [taskModel, setTaskModel] = useState("");
   const [isSubmittingSession, setIsSubmittingSession] = useState(false);
 
   // Register repo modal state
@@ -52,7 +60,7 @@ export const BuildPage: React.FC = () => {
 
   const eventSourceCleanupRef = useRef<(() => void) | null>(null);
 
-  // Load repositories and active session
+  // Load repositories, connection, capabilities, and models
   useEffect(() => {
     let active = true;
 
@@ -61,16 +69,34 @@ export const BuildPage: React.FC = () => {
         await runtimeApi.ensureSession();
         if (!active) return;
 
-        const repoRes = await runtimeApi.listRepositories();
-        if (active && repoRes?.items) {
-          setRepositories(repoRes.items);
-          if (repoRes.items.length > 0) {
-            setSelectedRepo(repoRes.items[0]);
+        const [repoRes, connRes, capRes, modelsRes] = await Promise.allSettled([
+          runtimeApi.listRepositories(),
+          runtimeApi.getConnectionStatus(),
+          runtimeApi.getCapabilities(),
+          runtimeApi.getModels(),
+        ]);
+
+        if (active) {
+          if (repoRes.status === "fulfilled" && repoRes.value?.items) {
+            setRepositories(repoRes.value.items);
+            if (repoRes.value.items.length > 0) {
+              setSelectedRepo(repoRes.value.items[0]);
+            }
+          }
+          if (connRes.status === "fulfilled") {
+            setConnection(connRes.value);
+          }
+          if (capRes.status === "fulfilled") {
+            setCapabilities(capRes.value);
+          }
+          if (modelsRes.status === "fulfilled" && modelsRes.value.items.length > 0) {
+            setModels(modelsRes.value.items);
+            setTaskModel(modelsRes.value.items[0].slug);
           }
         }
       } catch (err) {
         if (active) {
-          setErrorBanner((err as Error).message || "Failed to initialize repositories");
+          setErrorBanner((err as Error).message || "Failed to initialize runtime");
         }
       }
     }
@@ -214,6 +240,14 @@ export const BuildPage: React.FC = () => {
       setErrorBanner("Please select or register a repository first");
       return;
     }
+    if (!canLaunchTask) {
+      if (!isAccountAuthorized) {
+        setErrorBanner("ChatGPT subscription connection required before launching coding tasks.");
+      } else if (!isBuildAvailable) {
+        setErrorBanner(buildCapability?.reason || "Official Codex CLI is not available on PATH.");
+      }
+      return;
+    }
     if (!taskPrompt.trim()) return;
 
     setIsSubmittingSession(true);
@@ -256,6 +290,14 @@ export const BuildPage: React.FC = () => {
 
   const pendingApproval = approvals.find((a) => a.state === "PENDING") || null;
   const resolvedApprovals = approvals.filter((a) => a.state !== "PENDING");
+
+  // Capabilities & Authorization Gates
+  const buildCapability = capabilities?.capabilities?.find((c) => c.name === "build");
+  const isBuildAvailable = buildCapability?.available ?? false;
+  const isAccountAuthorized = Boolean(
+    connection?.connected && connection?.authorized && connection?.plan_usage_authorized
+  );
+  const canLaunchTask = isBuildAvailable && isAccountAuthorized;
 
   // Approval terminal command
   const approvalCommand = selectedRepo
@@ -327,6 +369,30 @@ export const BuildPage: React.FC = () => {
               <GitBranch className="w-3.5 h-3.5 text-[#d2f832]" />
               <span className="text-[11px] text-[#edebe6]">isolated worktree</span>
             </div>
+
+            {/* Account Authorization Pill */}
+            <div
+              className="px-2.5 py-1.5 rounded-lg bg-[#141722] border border-[#23293d] text-xs font-mono flex items-center gap-1.5"
+              title={isAccountAuthorized ? "ChatGPT Plan Authorized" : "ChatGPT Authorization Required"}
+            >
+              <span className={`w-2 h-2 rounded-full ${isAccountAuthorized ? "bg-emerald-400" : "bg-amber-400"}`} />
+              <span className="text-[11px] text-[#edebe6]">
+                {isAccountAuthorized
+                  ? connection?.active_account?.display_name || "ChatGPT Connected"
+                  : "Auth Required"}
+              </span>
+            </div>
+
+            {/* Codex CLI Status if Unavailable */}
+            {!isBuildAvailable && (
+              <div
+                className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 border border-rose-800/60 text-xs font-mono text-rose-300 flex items-center gap-1.5"
+                title={buildCapability?.reason || "Official Codex CLI is not installed"}
+              >
+                <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+                <span className="text-[11px]">Codex Unavailable</span>
+              </div>
+            )}
 
             {/* Register Repo Button */}
             <button
@@ -730,14 +796,22 @@ export const BuildPage: React.FC = () => {
                 <label className="block text-xs font-bold text-[#8d93a5] uppercase tracking-wider mb-1">
                   Model
                 </label>
-                <input
-                  type="text"
+                <select
                   value={taskModel}
                   onChange={(e) => setTaskModel(e.target.value)}
-                  className="w-full bg-[#171a26] border border-[#2a3045] rounded-lg px-3 py-2 text-xs text-[#edebe6] focus:outline-none focus:border-[#d2f832] font-mono"
-                  placeholder="gpt-4o"
+                  className="w-full bg-[#171a26] border border-[#2a3045] rounded-lg px-3 py-2 text-xs text-[#edebe6] focus:outline-none focus:border-[#d2f832] font-mono cursor-pointer"
                   required
-                />
+                >
+                  {models.length > 0 ? (
+                    models.map((m) => (
+                      <option key={m.slug} value={m.slug}>
+                        {m.display_name} ({m.slug})
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">No models available from provider</option>
+                  )}
+                </select>
               </div>
 
               {/* Mode Toggle */}
@@ -781,6 +855,26 @@ export const BuildPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Prerequisite Alert if not authorized or CLI unavailable */}
+              {!canLaunchTask && (
+                <div className="p-3 rounded-lg bg-[#1a140c] border border-amber-800/60 text-xs space-y-1.5 text-amber-200">
+                  <div className="flex items-center gap-2 font-bold text-amber-400">
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                    <span>Prerequisites Required</span>
+                  </div>
+                  {!isAccountAuthorized && (
+                    <p className="text-[11px] text-[#8d93a5] leading-relaxed">
+                      • ChatGPT plan subscription must be authorized via official OAuth before launching Codex sessions.
+                    </p>
+                  )}
+                  {!isBuildAvailable && (
+                    <p className="text-[11px] text-[#8d93a5] leading-relaxed">
+                      • {buildCapability?.reason || "Official Codex CLI is not available on PATH."}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Actions */}
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1e2333]">
                 <button
@@ -792,8 +886,8 @@ export const BuildPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmittingSession || !taskPrompt.trim()}
-                  className="px-5 py-2 rounded-lg bg-[#d2f832] hover:bg-[#c1e828] text-[#0b0d0f] text-xs font-bold transition-all shadow-md disabled:opacity-40"
+                  disabled={!canLaunchTask || isSubmittingSession || !taskPrompt.trim() || !taskModel}
+                  className="px-5 py-2 rounded-lg bg-[#d2f832] hover:bg-[#c1e828] text-[#0b0d0f] text-xs font-bold transition-all shadow-md disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {isSubmittingSession ? "Initializing..." : "Launch Session"}
                 </button>
