@@ -28,24 +28,24 @@ export const BuildEventTimeline: React.FC<BuildEventTimelineProps> = ({
 
   return (
     <div className={`flex flex-col space-y-4 font-sans ${className}`}>
-      {/* Header bar matching Reference 03 */}
-      <div className="flex items-center justify-between pb-2 border-b border-[#1e2333]">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-[#8d93a5]">
+      {/* Header bar matching Reference 02 / 03 */}
+      <div className="flex items-center justify-between pb-2 border-b border-[#282B24]">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-[#8C887E]">
           Activity / Event Log
         </div>
-        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#161a26] text-[#d2f832] border border-[#23293d]">
+        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-[#20231D] text-[#D2F832] border border-[#2F332A]">
           SEQ {String(displaySeq).padStart(3, "0")}
         </span>
       </div>
 
       {/* Events timeline */}
       {events.length === 0 ? (
-        <div className="p-6 text-center text-xs text-[#5a627a] bg-[#0c0e14] rounded-lg border border-[#1e2333]">
-          <Clock className="w-5 h-5 mx-auto mb-2 opacity-40 text-[#edebe6]" />
+        <div className="p-6 text-center text-xs text-[#6E6B63] bg-[#131511] rounded-xl border border-[#282B24]">
+          <Clock className="w-5 h-5 mx-auto mb-2 opacity-40 text-[#EDEBE6]" />
           <span>Awaiting execution events from Codex app-server...</span>
         </div>
       ) : (
-        <div className="relative pl-5 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[1px] before:bg-[#1e2333]">
+        <div className="relative pl-5 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[1px] before:bg-[#282B24]">
           {events.map((evt, idx) => {
             const formattedTime = new Date(evt.occurred_at).toLocaleTimeString([], {
               hour: "2-digit",
@@ -58,7 +58,7 @@ export const BuildEventTimeline: React.FC<BuildEventTimelineProps> = ({
               <div key={evt.id || idx} className="relative group">
                 {/* Node icon */}
                 <div
-                  className={`absolute -left-5 top-0.5 w-4 h-4 rounded-full flex items-center justify-center ring-4 ring-[#0b0d0f] ${eventConfig.iconBg}`}
+                  className={`absolute -left-5 top-0.5 w-4 h-4 rounded-full flex items-center justify-center ring-4 ring-[#161814] ${eventConfig.iconBg}`}
                 >
                   {eventConfig.icon}
                 </div>
@@ -66,14 +66,14 @@ export const BuildEventTimeline: React.FC<BuildEventTimelineProps> = ({
                 {/* Event Content */}
                 <div className="text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#edebe6]">{eventConfig.title}</span>
-                    <span className="text-[10px] font-mono text-[#5a627a] shrink-0">
+                    <span className="font-bold text-[#EDEBE6]">{eventConfig.title}</span>
+                    <span className="text-[10px] font-mono text-[#6E6B63] shrink-0">
                       {formattedTime} · {eventConfig.badge}
                     </span>
                   </div>
 
                   {eventConfig.description && (
-                    <p className="text-[11px] text-[#8d93a5] mt-0.5 leading-relaxed break-words font-mono">
+                    <p className="text-[11px] text-[#8C887E] mt-0.5 leading-relaxed break-words font-mono">
                       {eventConfig.description}
                     </p>
                   )}
@@ -84,9 +84,9 @@ export const BuildEventTimeline: React.FC<BuildEventTimelineProps> = ({
         </div>
       )}
 
-      {/* Principle Card matching Reference 03 */}
-      <div className="p-3 rounded-lg bg-[#0c0e14] border border-[#1e2333] text-[11px] text-[#5a627a]">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-[#edebe6]/70 mb-0.5">
+      {/* Principle Card matching Reference 02 / 03 */}
+      <div className="p-3 rounded-xl bg-[#131511] border border-[#282B24] text-[11px] text-[#6E6B63]">
+        <div className="text-[10px] font-bold uppercase tracking-wider text-[#EDEBE6]/80 mb-0.5">
           No Fictional Activity
         </div>
         <p className="leading-snug">

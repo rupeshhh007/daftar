@@ -1,23 +1,19 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
+  Home,
+  Radio,
   MessageSquare,
   Terminal,
-  FolderGit2,
-  Building2,
+  FolderKanban,
   CheckSquare,
-  Users,
   FileText,
+  Users,
   Activity,
   Settings,
-  Plus,
-  Search,
   ChevronDown,
 } from "lucide-react";
 import { useProjects } from "../context/ProjectContext";
-import { runtimeApi } from "../api/runtimeClient";
-import type { ConversationResponse } from "../types";
 
 export const ProjectSidebar: React.FC = () => {
   const location = useLocation();
@@ -25,54 +21,26 @@ export const ProjectSidebar: React.FC = () => {
   const { currentProject, projects, selectProject, previewMode } = useProjects();
 
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
-  const [conversations, setConversations] = useState<ConversationResponse[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const projectId = currentProject?.id || "10000000-0000-4000-8000-000000000001";
-  const projectName = currentProject?.name || "personal-os";
 
   const isChat = location.pathname.startsWith("/app/chat");
   const isBuild = location.pathname.startsWith("/app/build");
   const isProjects =
     (location.pathname === "/app" || location.pathname.startsWith("/app/projects")) &&
     !isChat &&
-    !isBuild;
-  const isDashboard =
-    location.pathname === `/app/projects/${projectId}` ||
-    location.pathname === `/app/projects/${projectId}/`;
+    !isBuild &&
+    !location.pathname.includes("/office");
   const isOffice = location.pathname.includes("/office");
   const isMissions = location.pathname.includes("/missions") || location.hash === "#missions";
   const isAgents = location.hash === "#agents";
   const isFiles = location.hash === "#files";
   const isActivity = location.hash === "#activity";
 
-  // Active chat conversation ID
-  const chatMatch = location.pathname.match(/\/app\/chat\/([a-f0-9-]+)/);
-  const activeConversationId = chatMatch ? chatMatch[1] : null;
+  // Contextual project info
+  const projectId = currentProject?.id || (projects.length > 0 ? projects[0].id : "default");
+  const projectName = currentProject?.name || (projects.length > 0 ? projects[0].name : "Concurrent Test");
 
-  // Active build session ID
-  const buildMatch = location.pathname.match(/\/app\/build\/([a-f0-9-]+)/);
-  const activeSessionId = buildMatch ? buildMatch[1] : null;
-
-  // Load conversations when on Chat surface
-  useEffect(() => {
-    if (isChat) {
-      let isMounted = true;
-      runtimeApi
-        .listConversations()
-        .then((res) => {
-          if (isMounted && res?.items) {
-            setConversations(res.items);
-          }
-        })
-        .catch(() => {
-          // Fallback or unauthenticated state handled gracefully
-        });
-      return () => {
-        isMounted = false;
-      };
-    }
-  }, [isChat, location.pathname]);
+  // Show project context section only when on project/mission specific pages
+  const showProjectContext = isProjects || isMissions || isAgents || isFiles || isActivity;
 
   const withPreview = (path: string) => {
     if (!previewMode) return path;
@@ -85,236 +53,140 @@ export const ProjectSidebar: React.FC = () => {
     return `${path}${path.includes("?") ? "&" : "?"}preview=true`;
   };
 
-  const handleNewConversation = () => {
-    navigate("/app/chat");
-  };
+  const navItems = [
+    {
+      id: "home",
+      label: "Home",
+      icon: Home,
+      to: "/",
+      isActive: location.pathname === "/",
+    },
+    {
+      id: "live",
+      label: "Live",
+      icon: Radio,
+      to: withPreview(`/app/projects/${projectId}/office`),
+      isActive: isOffice,
+      hasDot: true,
+    },
+    {
+      id: "chat",
+      label: "Chat",
+      icon: MessageSquare,
+      to: "/app/chat",
+      isActive: isChat,
+    },
+    {
+      id: "build",
+      label: "Build",
+      icon: Terminal,
+      to: "/app/build",
+      isActive: isBuild,
+    },
+    {
+      id: "projects",
+      label: "Projects",
+      icon: FolderKanban,
+      to: withPreview("/app"),
+      isActive: isProjects && !isMissions,
+    },
+    {
+      id: "missions",
+      label: "Missions",
+      icon: CheckSquare,
+      to: withPreview(`/app/projects/${projectId}#missions`),
+      isActive: isMissions,
+    },
+  ];
 
-  // Group conversations by time
-  const filteredConversations = conversations.filter((c) =>
-    c.title.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const secondaryNavItems = [
+    {
+      id: "files",
+      label: "Files",
+      icon: FileText,
+      to: withPreview(`/app/projects/${projectId}#files`),
+      isActive: isFiles,
+    },
+    {
+      id: "agents",
+      label: "Agents",
+      icon: Users,
+      to: withPreview(`/app/projects/${projectId}#agents`),
+      isActive: isAgents,
+    },
+    {
+      id: "activity",
+      label: "Activity",
+      icon: Activity,
+      to: withPreview(`/app/projects/${projectId}#activity`),
+      isActive: isActivity,
+    },
+  ];
 
   return (
-    <aside className="w-64 bg-[#0b0d0f] border-r border-[#1e2333] flex flex-col justify-between shrink-0 font-sans z-30 select-none h-full overflow-hidden">
-      <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
-        {/* Brand header matching Reference 01, 02, 04 */}
-        <div className="p-4 pb-2 border-b border-[#171922]">
-          <div className="flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2 group">
-              <div className="w-6 h-6 rounded bg-[#d2f832] flex items-center justify-center font-black text-[#0b0d0f] text-xs">
-                D
-              </div>
-              <span className="font-sans text-xl font-black tracking-tight text-white group-hover:text-[#d2f832] transition-colors">
-                Daftar<span className="text-[#d2f832]">.</span>
-              </span>
-            </Link>
-          </div>
-          <div className="text-[10px] text-[#5a627a] mt-1 tracking-wide font-sans">
-            A brighter, more productive you.
-          </div>
+    <aside className="w-[188px] sm:w-[200px] bg-[#111310] text-[#EDEBE6] flex flex-col justify-between shrink-0 select-none border-r border-[#20221B] h-full overflow-y-auto font-sans z-30">
+      {/* Top Branding & Main Nav */}
+      <div className="p-3.5 space-y-4">
+        {/* Brand Logo */}
+        <div className="px-2 py-1 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2 group">
+            <span className="font-serif text-2xl font-bold tracking-tight text-white group-hover:text-white transition-colors flex items-center">
+              Daftar<span className="text-[#D2F832]">.</span>
+            </span>
+          </Link>
         </div>
 
-        {/* Primary Navigation matching Reference 01 & 04 */}
-        <nav className="p-3 space-y-1 border-b border-[#171922]">
-          {/* Home / Overview */}
-          <Link
-            to="/"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722] transition-all"
-          >
-            <LayoutDashboard className="w-4 h-4 shrink-0 text-[#8d93a5]" />
-            <span>Home</span>
-          </Link>
-
-          {/* Daftar Live */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}/office`)}
-            aria-label="Office"
-            className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-              isOffice
-                ? "bg-[#d2f832] text-[#0b0d0f] font-bold shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Building2 className={`w-4 h-4 shrink-0 ${isOffice ? "text-[#0b0d0f]" : "text-[#8d93a5]"}`} />
-              <span>Daftar Live</span>
-            </div>
-            <span className={`w-1.5 h-1.5 rounded-full ${isOffice ? "bg-[#0b0d0f]" : "bg-emerald-400"}`} />
-          </Link>
-
-          {/* Chat (Surface 1) */}
-          <Link
-            to="/app/chat"
-            className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-              isChat
-                ? "bg-[#1c2234] text-[#d2f832] font-bold border border-[#2b354e]"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <MessageSquare className={`w-4 h-4 shrink-0 ${isChat ? "text-[#d2f832]" : "text-[#8d93a5]"}`} />
-              <span>Chat</span>
-            </div>
-            {isChat && <span className="w-1.5 h-1.5 rounded-full bg-[#d2f832]" />}
-          </Link>
-
-          {/* Build (Surface 2) */}
-          <Link
-            to="/app/build"
-            className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-              isBuild
-                ? "bg-[#1c2234] text-[#d2f832] font-bold border border-[#2b354e]"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Terminal className={`w-4 h-4 shrink-0 ${isBuild ? "text-[#d2f832]" : "text-[#8d93a5]"}`} />
-              <span>Build</span>
-            </div>
-            {isBuild && <span className="w-1.5 h-1.5 rounded-full bg-[#d2f832]" />}
-          </Link>
-
-          {/* Projects */}
-          <Link
-            to={withPreview("/app")}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-              isProjects && !isDashboard && !isMissions
-                ? "bg-[#1c2234] text-[#d2f832] font-bold"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <FolderGit2 className="w-4 h-4 shrink-0 text-[#8d93a5]" />
-            <span>Projects</span>
-          </Link>
-
-          {/* Missions */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}#missions`)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
-              isMissions
-                ? "bg-[#1c2234] text-[#d2f832] font-bold"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <CheckSquare className="w-4 h-4 shrink-0 text-[#8d93a5]" />
-            <span>Missions</span>
-          </Link>
-        </nav>
-
-        {/* Contextual Sub-Rail: CHAT Surface History */}
-        {isChat && (
-          <div className="p-3 flex-1 flex flex-col min-h-0">
-            <div className="flex items-center justify-between px-1 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5a627a]">
-                Conversations
-              </span>
-              <button
-                type="button"
-                onClick={handleNewConversation}
-                className="p-1 rounded bg-[#141722] hover:bg-[#1e2333] text-[#8d93a5] hover:text-[#d2f832] transition-colors"
-                title="New conversation"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Search filter */}
-            <div className="relative mb-2">
-              <Search className="w-3.5 h-3.5 text-[#5a627a] absolute left-2.5 top-2.5" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search conversations..."
-                className="w-full bg-[#12141c] border border-[#1e2333] rounded-md py-1.5 pl-8 pr-3 text-xs text-[#edebe6] placeholder-[#5a627a] focus:outline-none focus:border-[#d2f832]/50"
-              />
-            </div>
-
-            {/* Conversation list */}
-            <div className="flex-1 overflow-y-auto space-y-1 pr-1">
-              {filteredConversations.length === 0 ? (
-                <div className="text-center py-6 text-xs text-[#5a627a]">
-                  <span>No conversations yet</span>
-                </div>
-              ) : (
-                filteredConversations.map((conv) => {
-                  const isActive = conv.id === activeConversationId;
-                  return (
-                    <Link
-                      key={conv.id}
-                      to={`/app/chat/${conv.id}`}
-                      className={`group flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors ${
-                        isActive
-                          ? "bg-[#181c28] text-[#edebe6] font-semibold border border-[#2b334a]"
-                          : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#12141c]"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <MessageSquare className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#d2f832]" : "text-[#5a627a]"}`} />
-                        <span className="truncate">{conv.title}</span>
-                      </div>
-                      {isActive && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#d2f832] shrink-0" />
-                      )}
-                    </Link>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Contextual Sub-Rail: BUILD Surface Sessions */}
-        {isBuild && (
-          <div className="p-3 flex-1 flex flex-col min-h-0">
-            <div className="flex items-center justify-between px-1 mb-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5a627a]">
-                Recent Sessions
-              </span>
+        {/* Primary Navigation */}
+        <nav className="space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
               <Link
-                to="/app/build"
-                className="p-1 rounded bg-[#141722] hover:bg-[#1e2333] text-[#8d93a5] hover:text-[#d2f832] transition-colors"
-                title="New session"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-              <Link
-                to="/app/build"
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors ${
-                  !activeSessionId
-                    ? "bg-[#181c28] text-[#edebe6] font-semibold border border-[#2b334a]"
-                    : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#12141c]"
+                key={item.id}
+                to={item.to}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
+                  item.isActive
+                    ? "bg-[#D2F832] text-[#111310] font-bold shadow-sm"
+                    : "text-[#EDEBE6]/80 hover:text-white hover:bg-[#1A1D18]"
                 }`}
               >
-                <Terminal className="w-3.5 h-3.5 text-[#d2f832] shrink-0" />
-                <span className="truncate">Controlled Codex Workspace</span>
+                <div className="flex items-center gap-2.5">
+                  <Icon
+                    className={`w-4 h-4 transition-transform group-hover:scale-105 ${
+                      item.isActive ? "text-[#111310] stroke-[2.4]" : "text-[#8C887E]"
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </div>
+                {item.hasDot && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#2BB864] animate-pulse" />
+                )}
               </Link>
-            </div>
-          </div>
-        )}
+            );
+          })}
+        </nav>
 
-        {/* Contextual Sub-Rail: PROJECTS Surface Navigation */}
-        {isProjects && (
-          <div className="p-3 flex-1 flex flex-col min-h-0 space-y-1">
-            {/* Project Selector pill */}
-            <div className="relative mb-2">
+        {/* Workspace Context Section (Visible on Projects & Missions) */}
+        {showProjectContext && (
+          <div className="pt-2 border-t border-[#20221B] space-y-2">
+            <div className="text-[10px] font-mono tracking-wider text-[#8C887E] uppercase px-3">
+              Workspace
+            </div>
+
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => setProjectDropdownOpen((prev) => !prev)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] text-xs font-semibold text-[#edebe6] transition-colors"
+                onClick={() => setProjectDropdownOpen(!projectDropdownOpen)}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#181A15] border border-[#262820] text-xs font-medium text-white hover:border-[#383A30] transition-colors"
+                title={projectName}
               >
-                <div className="flex items-center gap-2 truncate">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                  <span className="truncate">{projectName}</span>
-                </div>
-                <ChevronDown className="w-3.5 h-3.5 text-[#8d93a5] shrink-0" />
+                <span className="truncate pr-1">{projectName}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#8C887E] shrink-0" />
               </button>
 
+              {/* Projects dropdown */}
               {projectDropdownOpen && (
-                <div className="absolute top-full left-0 w-full mt-1.5 bg-[#141722] border border-[#2b3145] rounded-lg shadow-2xl py-1 z-50">
+                <div className="absolute top-full left-0 right-0 mt-1 bg-[#161813] border border-[#262820] rounded-xl shadow-2xl p-1 z-50 max-h-48 overflow-y-auto space-y-0.5">
                   {projects.map((p) => (
                     <button
                       key={p.id}
@@ -322,131 +194,131 @@ export const ProjectSidebar: React.FC = () => {
                       onClick={() => {
                         selectProject(p.id);
                         setProjectDropdownOpen(false);
+                        navigate(withPreview(`/app/projects/${p.id}`));
                       }}
-                      className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between hover:bg-[#1f2436] transition-colors ${
-                        p.id === currentProject?.id ? "text-[#d2f832] font-bold" : "text-[#edebe6]"
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium truncate transition-colors ${
+                        p.id === projectId
+                          ? "bg-[#D2F832]/10 text-[#D2F832] font-semibold"
+                          : "text-[#EDEBE6]/80 hover:bg-[#20221B] hover:text-white"
                       }`}
                     >
-                      <span className="truncate">{p.name}</span>
-                      {p.id === currentProject?.id && <span className="text-[10px]">●</span>}
+                      {p.name}
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Sub-nav items */}
-            <Link
-              to={withPreview(`/app/projects/${projectId}`)}
-              className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isDashboard && !isOffice && !isMissions
-                  ? "bg-[#1c2234] text-[#d2f832] font-bold"
-                  : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
-              <span>Dashboard</span>
-            </Link>
+            {/* Context Sub-Navigation */}
+            <div className="space-y-0.5 pt-1">
+              <Link
+                to={withPreview(`/app/projects/${projectId}`)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs transition-colors ${
+                  location.pathname === `/app/projects/${projectId}` && !location.hash
+                    ? "text-[#D2F832] font-semibold"
+                    : "text-[#8C887E] hover:text-[#EDEBE6]"
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
+                <span>Dashboard</span>
+              </Link>
 
-            <Link
-              to={withPreview(`/app/projects/${projectId}#agents`)}
-              className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isAgents
-                  ? "bg-[#1c2234] text-[#d2f832] font-bold"
-                  : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-              }`}
-            >
-              <Users className="w-4 h-4 shrink-0" />
-              <span>Agents</span>
-            </Link>
+              <Link
+                to={withPreview(`/app/projects/${projectId}#agents`)}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs transition-colors ${
+                  isAgents ? "text-[#D2F832] font-semibold" : "text-[#8C887E] hover:text-[#EDEBE6]"
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
+                <span>Agents</span>
+              </Link>
 
-            <Link
-              to={withPreview(`/app/projects/${projectId}/office`)}
-              className={`flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isOffice
-                  ? "bg-[#1c2234] text-[#d2f832] font-bold"
-                  : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Building2 className="w-4 h-4 shrink-0" />
-                <span>Office</span>
-              </div>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            </Link>
-
-            <Link
-              to={withPreview(`/app/projects/${projectId}#files`)}
-              className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isFiles
-                  ? "bg-[#1c2234] text-[#d2f832] font-bold"
-                  : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-              }`}
-            >
-              <FileText className="w-4 h-4 shrink-0" />
-              <span>Files</span>
-            </Link>
-
-            <Link
-              to={withPreview(`/app/projects/${projectId}#activity`)}
-              className={`flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                isActivity
-                  ? "bg-[#1c2234] text-[#d2f832] font-bold"
-                  : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-              }`}
-            >
-              <Activity className="w-4 h-4 shrink-0" />
-              <span>Activity</span>
-            </Link>
+              <Link
+                to={withPreview(`/app/projects/${projectId}/office`)}
+                className="flex items-center justify-between px-3 py-1.5 rounded-md text-xs text-[#8C887E] hover:text-[#EDEBE6] transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-current opacity-70" />
+                  <span>Office</span>
+                </div>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#2BB864] animate-pulse" />
+              </Link>
+            </div>
           </div>
         )}
+
+        {/* Secondary Navigation */}
+        <div className="pt-2 border-t border-[#20221B] space-y-1">
+          {secondaryNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.id}
+                to={item.to}
+                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  item.isActive
+                    ? "text-[#D2F832] bg-[#181A15]"
+                    : "text-[#8C887E] hover:text-[#EDEBE6] hover:bg-[#181A15]"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Restrained Cozy Pixel Artwork at Sidebar Base matching Reference 01, 02, 04 */}
-      <div className="px-3 pt-2 select-none">
-        <div className="relative rounded-lg overflow-hidden border border-[#1e2333] shadow-md group">
+      {/* Bottom Profile & Studio Artwork matching Reference 01, 02, 03, 04 */}
+      <div className="p-3.5 space-y-3 border-t border-[#20221B]">
+        {/* Pixel Art Living Office Companion Frame */}
+        <Link
+          to={withPreview(`/app/projects/${projectId}/office`)}
+          className="block relative rounded-xl overflow-hidden border border-[#20221B] group shadow-sm bg-[#0E1017]"
+          title="Open Daftar Live Office"
+        >
           <img
             src="/assets/cozy_pixel_desk.png"
-            alt="Daftar cozy studio"
-            className="w-full h-24 object-cover pixelated filter brightness-90 group-hover:brightness-100 transition-all"
+            alt="Cozy Studio Vignette"
+            className="w-full h-16 object-cover pixelated opacity-80 group-hover:opacity-100 transition-opacity"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0c0e14] via-transparent to-transparent opacity-80" />
-          <div className="absolute bottom-1.5 left-2.5 right-2 flex items-center justify-between text-[10px] text-[#edebe6] font-mono">
-            <span className="truncate">Cozy Studio</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+          <div className="absolute bottom-1.5 left-2 right-2 flex items-center justify-between text-[10px] font-mono text-white">
+            <span className="tracking-wide">Cozy Studio</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#2BB864] animate-pulse" />
           </div>
-        </div>
-      </div>
-
-      {/* Bottom Profile Account matching Reference 01, 02, 03 */}
-      <div className="p-3 border-t border-[#1e2333] flex items-center justify-between bg-[#0e1017]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <img
-            src="/assets/avatars/user_avatar.png"
-            alt="rupesh avatar"
-            className="w-8 h-8 rounded-lg pixelated border border-[#2a3045] shrink-0"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = "none";
-            }}
-          />
-          <div className="truncate">
-            <div className="text-xs font-bold text-[#edebe6] truncate leading-tight">
-              rupesh
-            </div>
-            <div className="text-[10px] text-emerald-400 font-mono flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>ChatGPT Plan</span>
-            </div>
-          </div>
-        </div>
-
-        <Link
-          to={withPreview("/app/settings")}
-          className="text-[#8d93a5] hover:text-white transition-colors p-1 rounded hover:bg-[#1e2333]"
-          title="Settings"
-        >
-          <Settings className="w-4 h-4" />
         </Link>
+
+        {/* User Profile Card */}
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src="/assets/avatars/user_avatar.png"
+              alt="rupesh"
+              className="w-6 h-6 rounded-md pixelated bg-[#1C1F1A] border border-[#282B24] shrink-0"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-white truncate leading-tight">
+                rupesh
+              </div>
+              <div className="text-[10px] font-mono text-[#2BB864] flex items-center gap-1 leading-tight">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#2BB864]" />
+                <span>Online</span>
+              </div>
+            </div>
+          </div>
+
+          <Link
+            to={withPreview("/app/settings")}
+            className="text-[#8C887E] hover:text-white transition-colors p-1 rounded-md hover:bg-[#181A15]"
+            title="Settings"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
     </aside>
   );

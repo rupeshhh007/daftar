@@ -22,9 +22,10 @@ const STARTER_PROMPTS = [
 
 interface MissionComposerProps {
   onMissionCreated?: (runId: string) => void;
+  theme?: "paper" | "dark";
 }
 
-export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreated }) => {
+export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreated, theme = "paper" }) => {
   const { currentProject, previewMode, enablePreviewMode } = useProjects();
   const { setSnapshot, setActiveRunId } = useOffice();
 
@@ -116,16 +117,32 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
     }
   };
 
+  const isPaper = theme === "paper";
+
   return (
-    <div className="border border-[#222738] bg-[#141722] rounded-xl p-5 space-y-3 font-sans">
+    <div
+      className={
+        isPaper
+          ? "border border-[#DDD9CF] bg-white rounded-2xl p-5 space-y-3 font-sans shadow-xs"
+          : "border border-[#222738] bg-[#141722] rounded-xl p-5 space-y-3 font-sans"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-sans font-bold text-sm text-[#edebe6]">
+        <h3
+          className={`font-bold text-sm ${
+            isPaper ? "font-serif text-lg text-[#111310]" : "text-[#edebe6]"
+          }`}
+        >
           What should your team build?
         </h3>
 
         {/* Quick Starters */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-mono text-[#8d93a5] mr-1 flex items-center gap-1">
+          <span
+            className={`text-[10px] font-mono mr-1 flex items-center gap-1 ${
+              isPaper ? "text-[#8C887E]" : "text-[#8d93a5]"
+            }`}
+          >
             <Sparkles className="w-3 h-3 text-[#d2f832]" />
             Starters:
           </span>
@@ -134,7 +151,11 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
               key={starter.label}
               type="button"
               onClick={() => setPrompt(starter.text)}
-              className="text-[11px] font-mono px-2 py-0.5 bg-[#0c0e14] border border-[#222738] hover:border-[#d2f832] hover:text-[#d2f832] text-[#8d93a5] transition-colors rounded"
+              className={`text-[11px] font-mono px-2 py-0.5 transition-colors rounded ${
+                isPaper
+                  ? "bg-[#F5F1E8] border border-[#DDD9CF] hover:border-[#111310] hover:text-[#111310] text-[#6E6B63]"
+                  : "bg-[#0c0e14] border border-[#222738] hover:border-[#d2f832] hover:text-[#d2f832] text-[#8d93a5]"
+              }`}
             >
               {starter.label}
             </button>
@@ -143,7 +164,13 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="rounded-lg border border-[#222738] bg-[#0c0e14] focus-within:border-[#d2f832]/60 transition-colors overflow-hidden">
+        <div
+          className={`rounded-xl border transition-colors overflow-hidden ${
+            isPaper
+              ? "border-[#DDD9CF] bg-[#F5F1E8]/40 focus-within:bg-white focus-within:border-[#111310]"
+              : "border-[#222738] bg-[#0c0e14] focus-within:border-[#d2f832]/60"
+          }`}
+        >
           <textarea
             id="mission-prompt"
             rows={3}
@@ -151,7 +178,11 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Describe your idea, feature, or task..."
             required
-            className="w-full p-3.5 bg-transparent text-[#edebe6] text-xs placeholder:text-[#5a627a] focus:outline-none resize-none font-sans"
+            className={`w-full p-3.5 bg-transparent text-xs focus:outline-none resize-none font-sans ${
+              isPaper
+                ? "text-[#111310] placeholder:text-[#8C887E]"
+                : "text-[#edebe6] placeholder:text-[#5a627a]"
+            }`}
           />
 
           {/* Attached Files Pill Strip */}
@@ -160,14 +191,18 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
               {attachedFiles.map((file) => (
                 <span
                   key={file}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1c2132] text-[11px] font-mono text-[#edebe6] border border-[#2d344d]"
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border ${
+                    isPaper
+                      ? "bg-[#EAE5D9] text-[#111310] border-[#DDD9CF]"
+                      : "bg-[#1c2132] text-[#edebe6] border-[#2d344d]"
+                  }`}
                 >
                   <FileText className="w-3 h-3 text-[#d2f832]" />
                   <span className="truncate max-w-[200px]">{file}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveFile(file)}
-                    className="hover:text-red-400 ml-0.5"
+                    className="hover:text-red-500 ml-0.5"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -176,13 +211,23 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
             </div>
           )}
 
-          {/* Bottom Toolbar matching Reference 02 exact layout */}
-          <div className="px-3 py-2 border-t border-[#1e2333] bg-[#11141f] flex items-center justify-between">
+          {/* Bottom Toolbar matching Reference 02/04 exact layout */}
+          <div
+            className={`px-3 py-2 border-t flex items-center justify-between ${
+              isPaper
+                ? "border-[#DDD9CF] bg-white/90"
+                : "border-[#1e2333] bg-[#11141f]"
+            }`}
+          >
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowAttachModal(true)}
-                className="px-2.5 py-1 text-xs font-mono text-[#8d93a5] hover:text-[#edebe6] bg-[#161a26] border border-[#222738] rounded-md flex items-center gap-1.5 transition-colors"
+                className={`px-2.5 py-1 text-xs font-mono rounded-lg flex items-center gap-1.5 transition-colors border ${
+                  isPaper
+                    ? "text-[#6E6B63] hover:text-[#111310] bg-[#F5F1E8] border-[#DDD9CF]"
+                    : "text-[#8d93a5] hover:text-[#edebe6] bg-[#161a26] border-[#222738]"
+                }`}
                 title="Add repo-relative path references to mission prompt"
               >
                 <Paperclip className="w-3.5 h-3.5" />
@@ -194,9 +239,13 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
                 )}
               </button>
 
-              {/* Truthful Pipeline Indicator matching Reference 02 */}
+              {/* Truthful Pipeline Indicator matching Reference 02/04 */}
               <div
-                className="px-2.5 py-1 text-xs font-mono text-[#8d93a5] bg-[#161a26] border border-[#222738] rounded-md flex items-center gap-1.5 select-none"
+                className={`px-2.5 py-1 text-xs font-mono rounded-lg flex items-center gap-1.5 select-none border ${
+                  isPaper
+                    ? "text-[#6E6B63] bg-[#F5F1E8] border-[#DDD9CF]"
+                    : "text-[#8d93a5] bg-[#161a26] border-[#222738]"
+                }`}
                 title="Milestone 1B.1 standard durable mission queue. Autonomous Gemini 2.5 Pro worker pipeline connects in Milestone 1B.2."
               >
                 <Sparkles className="w-3 h-3 text-[#d2f832]" />
@@ -204,11 +253,11 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
               </div>
             </div>
 
-            {/* Lime Send Arrow Button matching Reference 02 */}
+            {/* Lime Send Arrow Button */}
             <button
               type="submit"
               disabled={isSubmitting || !prompt.trim()}
-              className="w-9 h-8 rounded-lg bg-[#d2f832] hover:bg-[#c1e828] text-[#0c0e14] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-all shadow-sm"
+              className="w-9 h-8 rounded-lg bg-[#d2f832] hover:bg-[#c1e828] text-[#0c0e14] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-all shadow-sm active:scale-95"
               title="Send Mission"
             >
               <Send className="w-4 h-4 fill-[#0c0e14]" />

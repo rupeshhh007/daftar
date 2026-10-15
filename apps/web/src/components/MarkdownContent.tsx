@@ -4,6 +4,7 @@ import { Check, Copy, Terminal } from "lucide-react";
 interface MarkdownContentProps {
   content: string;
   className?: string;
+  theme?: "dark" | "paper";
 }
 
 interface CodeBlockProps {
@@ -140,13 +141,19 @@ function highlightSyntax(line: string, _language: string): React.ReactNode {
   return parts.length > 0 ? parts : line;
 }
 
-export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, className = "" }) => {
+export const MarkdownContent: React.FC<MarkdownContentProps> = ({
+  content,
+  className = "",
+  theme = "paper",
+}) => {
   if (!content) return null;
 
   // Parse markdown content into blocks
   const blocks: React.ReactNode[] = [];
   const lines = content.split("\n");
   let i = 0;
+
+  const isPaper = theme === "paper";
 
   while (i < lines.length) {
     const line = lines[i];
@@ -176,9 +183,11 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
       blocks.push(
         <h1
           key={`h1-${i}`}
-          className="text-xl sm:text-2xl font-bold font-sans tracking-tight text-[#edebe6] mt-6 mb-3 first:mt-0"
+          className={`text-xl sm:text-2xl font-bold font-sans tracking-tight mt-6 mb-3 first:mt-0 ${
+            isPaper ? "text-[#111310]" : "text-[#edebe6]"
+          }`}
         >
-          {renderInline(line.replace(/^# /, ""))}
+          {renderInline(line.replace(/^# /, ""), theme)}
         </h1>
       );
       i++;
@@ -188,9 +197,11 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
       blocks.push(
         <h2
           key={`h2-${i}`}
-          className="text-lg sm:text-xl font-bold font-sans tracking-tight text-[#edebe6] mt-5 mb-2.5"
+          className={`text-lg sm:text-xl font-bold font-sans tracking-tight mt-5 mb-2.5 ${
+            isPaper ? "text-[#111310]" : "text-[#edebe6]"
+          }`}
         >
-          {renderInline(line.replace(/^## /, ""))}
+          {renderInline(line.replace(/^## /, ""), theme)}
         </h2>
       );
       i++;
@@ -200,9 +211,11 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
       blocks.push(
         <h3
           key={`h3-${i}`}
-          className="text-base font-bold font-sans text-[#edebe6] mt-4 mb-2"
+          className={`text-base font-bold font-sans mt-4 mb-2 ${
+            isPaper ? "text-[#111310]" : "text-[#edebe6]"
+          }`}
         >
-          {renderInline(line.replace(/^### /, ""))}
+          {renderInline(line.replace(/^### /, ""), theme)}
         </h3>
       );
       i++;
@@ -219,10 +232,14 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
       blocks.push(
         <blockquote
           key={`quote-${i}`}
-          className="border-l-2 border-[#d2f832] pl-3.5 py-1 my-3 text-sm italic text-[#8d93a5] bg-[#141722]/30 rounded-r"
+          className={`border-l-2 border-[#D2F832] pl-3.5 py-1 my-3 text-sm italic rounded-r ${
+            isPaper
+              ? "text-[#6E6B63] bg-[#EAE5D9]/60"
+              : "text-[#8d93a5] bg-[#141722]/30"
+          }`}
         >
           {quoteLines.map((ql, qidx) => (
-            <p key={qidx}>{renderInline(ql)}</p>
+            <p key={qidx}>{renderInline(ql, theme)}</p>
           ))}
         </blockquote>
       );
@@ -237,10 +254,15 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="list-disc list-inside space-y-1 my-2.5 text-sm text-[#edebe6]/90 pl-1">
+        <ul
+          key={`ul-${i}`}
+          className={`list-disc list-inside space-y-1 my-2.5 text-sm pl-1 ${
+            isPaper ? "text-[#111310]" : "text-[#edebe6]/90"
+          }`}
+        >
           {listItems.map((item, idx) => (
             <li key={idx} className="leading-relaxed">
-              {renderInline(item)}
+              {renderInline(item, theme)}
             </li>
           ))}
         </ul>
@@ -259,11 +281,22 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="space-y-1.5 my-3 text-sm text-[#edebe6]/90">
+        <ol
+          key={`ol-${i}`}
+          className={`space-y-1.5 my-3 text-sm ${
+            isPaper ? "text-[#111310]" : "text-[#edebe6]/90"
+          }`}
+        >
           {listItems.map((item, idx) => (
             <li key={idx} className="flex items-start gap-2 leading-relaxed">
-              <span className="text-[#8d93a5] font-mono text-xs mt-0.5 select-none">{item.num}.</span>
-              <span>{renderInline(item.text)}</span>
+              <span
+                className={`font-mono text-xs mt-0.5 select-none ${
+                  isPaper ? "text-[#8C887E]" : "text-[#8d93a5]"
+                }`}
+              >
+                {item.num}.
+              </span>
+              <span>{renderInline(item.text, theme)}</span>
             </li>
           ))}
         </ol>
@@ -279,8 +312,13 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
 
     // Regular Paragraph
     blocks.push(
-      <p key={`p-${i}`} className="text-sm sm:text-[15px] leading-relaxed text-[#edebe6]/90 my-2.5 font-sans">
-        {renderInline(line)}
+      <p
+        key={`p-${i}`}
+        className={`text-sm sm:text-[15px] leading-relaxed my-2.5 font-sans ${
+          isPaper ? "text-[#111310]" : "text-[#edebe6]/90"
+        }`}
+      >
+        {renderInline(line, theme)}
       </p>
     );
     i++;
@@ -290,7 +328,8 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, class
 };
 
 // Helper to render inline markdown: bold, italic, inline code, and links
-function renderInline(text: string): React.ReactNode {
+function renderInline(text: string, theme: "dark" | "paper" = "paper"): React.ReactNode {
+  const isPaper = theme === "paper";
   // Pattern matches `inline code`, **bold**, *italic*, and [link](url)
   const regex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
   const parts: React.ReactNode[] = [];
@@ -306,20 +345,30 @@ function renderInline(text: string): React.ReactNode {
       parts.push(
         <code
           key={match.index}
-          className="px-1.5 py-0.5 rounded bg-[#171a26] border border-[#262c3e] text-[#d2f832] font-mono text-[12px]"
+          className={`px-1.5 py-0.5 rounded font-mono text-[12px] border ${
+            isPaper
+              ? "bg-[#EAE5D9] border-[#DDD9CF] text-[#111310]"
+              : "bg-[#171a26] border-[#262c3e] text-[#d2f832]"
+          }`}
         >
           {token.slice(1, -1)}
         </code>
       );
     } else if (token.startsWith("**") && token.endsWith("**")) {
       parts.push(
-        <strong key={match.index} className="font-bold text-[#edebe6]">
+        <strong
+          key={match.index}
+          className={`font-bold ${isPaper ? "text-[#111310]" : "text-[#edebe6]"}`}
+        >
           {token.slice(2, -2)}
         </strong>
       );
     } else if (token.startsWith("*") && token.endsWith("*")) {
       parts.push(
-        <em key={match.index} className="italic text-[#edebe6]/90">
+        <em
+          key={match.index}
+          className={`italic ${isPaper ? "text-[#111310]/90" : "text-[#edebe6]/90"}`}
+        >
           {token.slice(1, -1)}
         </em>
       );
@@ -332,7 +381,11 @@ function renderInline(text: string): React.ReactNode {
             href={linkMatch[2]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#d2f832] underline underline-offset-2 hover:text-[#bef264]"
+            className={`underline underline-offset-2 ${
+              isPaper
+                ? "text-blue-700 hover:text-blue-900 font-medium"
+                : "text-[#d2f832] hover:text-[#bef264]"
+            }`}
           >
             {linkMatch[1]}
           </a>

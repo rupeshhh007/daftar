@@ -10,6 +10,11 @@ import { ProjectDashboardPage } from "./pages/ProjectDashboardPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { ChatPage } from "./pages/ChatPage";
 import { BuildPage } from "./pages/BuildPage";
+import { PrototypeHub } from "./prototypes/PrototypeHub";
+import { ChatEditorialPrototype } from "./prototypes/ChatEditorialPrototype";
+import { BuildWorkbenchPrototype } from "./prototypes/BuildWorkbenchPrototype";
+import { ProjectsIndexPrototype } from "./prototypes/ProjectsIndexPrototype";
+import { MissionsWorkspacePrototype } from "./prototypes/MissionsWorkspacePrototype";
 
 const AppRoutes: React.FC = () => {
   return (
@@ -75,6 +80,41 @@ const AppRoutes: React.FC = () => {
         path="/app/projects/:projectId/office"
         element={<DedicatedOfficePage />}
       />
+      {/* Design Sprint — Isolated Stage 1 Visual Prototypes */}
+      <Route path="/prototype" element={<Navigate to="/prototype/chat" replace />} />
+      <Route
+        path="/prototype/chat"
+        element={
+          <PrototypeHub>
+            <ChatEditorialPrototype />
+          </PrototypeHub>
+        }
+      />
+      <Route
+        path="/prototype/build"
+        element={
+          <PrototypeHub>
+            <BuildWorkbenchPrototype />
+          </PrototypeHub>
+        }
+      />
+      <Route
+        path="/prototype/projects"
+        element={
+          <PrototypeHub>
+            <ProjectsIndexPrototype />
+          </PrototypeHub>
+        }
+      />
+      <Route
+        path="/prototype/missions"
+        element={
+          <PrototypeHub>
+            <MissionsWorkspacePrototype />
+          </PrototypeHub>
+        }
+      />
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

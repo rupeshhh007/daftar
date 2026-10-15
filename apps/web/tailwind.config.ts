@@ -58,8 +58,40 @@ export default {
           subtle: "#5a6175",
           faint: "#3a3f4e",
         },
+        // Swiss editorial paper & ink palette
+        paper: {
+          DEFAULT: "#F5F1E8",
+          card: "#ECE7DC",
+          surface: "#E3DEC3",
+          border: "#DDD9CF",
+          dark: "#2A2924",
+        },
+        ink: {
+          DEFAULT: "#111310",
+          pure: "#080907",
+          panel: "#161814",
+          card: "#1C1F1A",
+          border: "#282B24",
+          muted: "#6E6B63",
+          subtle: "#8C887E",
+        },
       },
       fontFamily: {
+        serif: [
+          '"Newsreader"',
+          '"Fraunces"',
+          '"Playfair Display"',
+          "Georgia",
+          "Cambria",
+          '"Times New Roman"',
+          "serif",
+        ],
+        editorial: [
+          '"Newsreader"',
+          '"Fraunces"',
+          "Georgia",
+          "serif",
+        ],
         sans: [
           "Inter",
           "-apple-system",
