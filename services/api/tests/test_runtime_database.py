@@ -5,18 +5,29 @@ import uuid
 from pathlib import Path
 
 import pytest
-from daftar_api.chat_runtime import create_message_pair
-from daftar_api.codex_runtime import CodingRuntime, append_coding_event
-from daftar_api.domain import CodingEventType, ToolApprovalState
+from daftar_api.chat_runtime import ChatRuntime, create_message_pair
+from daftar_api.codex_runtime import (
+    CodingRuntime,
+    append_coding_event,
+    recover_interrupted_runtime,
+)
+from daftar_api.domain import (
+    ChatMessageState,
+    CodingEventType,
+    CodingSessionState,
+    ToolApprovalState,
+)
 from daftar_api.errors import ApiError
 from daftar_api.models import (
     ChatConversation,
+    ChatMessage,
+    CodingEvent,
     CodingSession,
     RepositoryRegistration,
     ToolApproval,
 )
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, inspect
+from sqlalchemy import delete, inspect, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -58,6 +69,45 @@ def test_chat_rejects_a_second_active_generation(db_session: Session) -> None:
         assert exc.code == "CHAT_GENERATION_ACTIVE"
     else:
         raise AssertionError("expected active-generation conflict")
+
+
+def test_pending_chat_can_be_cancelled_before_stream_subscription(
+    database_engine: Engine,
+) -> None:
+    conversation_id = uuid.uuid4()
+    with Session(database_engine) as db, db.begin():
+        conversation = ChatConversation(id=conversation_id, title="Navigation", model="gpt-test")
+        db.add(conversation)
+        db.flush()
+        _user, assistant, _created = create_message_pair(
+            db, conversation.id, "Do not strand this", "request-before-stream"
+        )
+        assistant_id = assistant.id
+
+    runtime = ChatRuntime()
+    asyncio.run(runtime.cancel(assistant_id))
+
+    async def replay() -> list[dict[str, object]]:
+        return [event async for event in runtime.subscribe(assistant_id)]
+
+    events = asyncio.run(replay())
+    assert [event["type"] for event in events] == ["chat.snapshot", "chat.cancelled"]
+
+    try:
+        with Session(database_engine) as db, db.begin():
+            cancelled = db.get(ChatMessage, assistant_id)
+            assert cancelled is not None
+            assert cancelled.state == ChatMessageState.CANCELLED.value
+            assert cancelled.error_code == "USER_CANCELLED"
+            assert cancelled.completed_at is not None
+            _user, next_assistant, created = create_message_pair(
+                db, conversation_id, "A new turn", "request-after-cancel"
+            )
+            assert created is True
+            assert next_assistant.state == ChatMessageState.PENDING.value
+    finally:
+        with Session(database_engine) as db, db.begin():
+            db.execute(delete(ChatConversation).where(ChatConversation.id == conversation_id))
 
 
 def test_coding_event_sequence_is_owned_by_session(db_session: Session, tmp_path: Path) -> None:
@@ -221,6 +271,154 @@ def test_cancelled_queued_session_cannot_start(database_engine: Engine, tmp_path
             coding_session = db.get(CodingSession, session_id)
             assert coding_session is not None
             assert coding_session.state == "CANCELLED"
+    finally:
+        with Session(database_engine) as db, db.begin():
+            db.execute(delete(CodingSession).where(CodingSession.id == session_id))
+            db.execute(
+                delete(RepositoryRegistration).where(RepositoryRegistration.id == repository_id)
+            )
+
+
+def test_cancellation_atomically_denies_pending_approval_and_replays_once(
+    database_engine: Engine, client: TestClient, tmp_path: Path
+) -> None:
+    repository_id = uuid.uuid4()
+    session_id = uuid.uuid4()
+    approval_id = uuid.uuid4()
+    with Session(database_engine) as db, db.begin():
+        db.add(
+            RepositoryRegistration(
+                id=repository_id,
+                canonical_path=str(tmp_path),
+                display_name="sample",
+                current_branch="main",
+                dirty=False,
+            )
+        )
+        db.add(
+            CodingSession(
+                id=session_id,
+                repository_id=repository_id,
+                task="Inspect",
+                model="gpt-test",
+                mode="read_only",
+                state=CodingSessionState.WAITING_FOR_APPROVAL.value,
+            )
+        )
+        db.add(
+            ToolApproval(
+                id=approval_id,
+                session_id=session_id,
+                request_id="cancelled-approval",
+                request_method="item/commandExecution/requestApproval",
+                state=ToolApprovalState.PENDING.value,
+            )
+        )
+
+    runtime = CodingRuntime()
+    asyncio.run(runtime.cancel(session_id))
+    asyncio.run(runtime.cancel(session_id))
+    recover_interrupted_runtime()
+
+    try:
+        with Session(database_engine) as db:
+            coding_session = db.get(CodingSession, session_id)
+            approval = db.get(ToolApproval, approval_id)
+            events = db.scalars(
+                select(CodingEvent)
+                .where(CodingEvent.session_id == session_id)
+                .order_by(CodingEvent.seq)
+            ).all()
+            assert coding_session is not None
+            assert coding_session.state == CodingSessionState.CANCELLED.value
+            assert approval is not None
+            assert approval.state == ToolApprovalState.DENIED.value
+            assert approval.decided_by == "system:cancellation"
+            assert approval.decided_at is not None
+            assert [event.event_type for event in events] == [
+                CodingEventType.APPROVAL_RESOLVED.value,
+                CodingEventType.SESSION_CANCELLED.value,
+            ]
+            assert [event.seq for event in events] == [1, 2]
+
+        origin = "http://localhost:5173"
+        local_session = client.post("/api/v1/runtime/session", headers={"Origin": origin})
+        late = client.post(
+            f"/api/v1/runtime/tool-approvals/{approval_id}/decision",
+            headers={
+                "Origin": origin,
+                "X-Daftar-CSRF": local_session.json()["csrf_token"],
+            },
+            json={"decision": "approve"},
+        )
+        assert late.status_code == 409
+        assert late.json()["error"]["code"] == "APPROVAL_NOT_ACTIVE"
+    finally:
+        with Session(database_engine) as db, db.begin():
+            db.execute(delete(CodingSession).where(CodingSession.id == session_id))
+            db.execute(
+                delete(RepositoryRegistration).where(RepositoryRegistration.id == repository_id)
+            )
+
+
+def test_restart_recovery_denies_pending_approval_before_failure_event(
+    database_engine: Engine, tmp_path: Path
+) -> None:
+    repository_id = uuid.uuid4()
+    session_id = uuid.uuid4()
+    approval_id = uuid.uuid4()
+    with Session(database_engine) as db, db.begin():
+        db.add(
+            RepositoryRegistration(
+                id=repository_id,
+                canonical_path=str(tmp_path),
+                display_name="sample",
+                current_branch="main",
+                dirty=False,
+            )
+        )
+        db.add(
+            CodingSession(
+                id=session_id,
+                repository_id=repository_id,
+                task="Inspect",
+                model="gpt-test",
+                mode="read_only",
+                state=CodingSessionState.WAITING_FOR_APPROVAL.value,
+            )
+        )
+        db.add(
+            ToolApproval(
+                id=approval_id,
+                session_id=session_id,
+                request_id="restart-approval",
+                request_method="item/fileChange/requestApproval",
+                state=ToolApprovalState.PENDING.value,
+            )
+        )
+
+    recover_interrupted_runtime()
+
+    try:
+        with Session(database_engine) as db:
+            coding_session = db.get(CodingSession, session_id)
+            approval = db.get(ToolApproval, approval_id)
+            events = db.scalars(
+                select(CodingEvent)
+                .where(CodingEvent.session_id == session_id)
+                .order_by(CodingEvent.seq)
+            ).all()
+            assert coding_session is not None
+            assert coding_session.state == CodingSessionState.FAILED.value
+            assert coding_session.error_code == "API_PROCESS_RESTARTED"
+            assert approval is not None
+            assert approval.state == ToolApprovalState.DENIED.value
+            assert approval.decided_by == "system:restart_recovery"
+            assert [event.event_type for event in events] == [
+                CodingEventType.APPROVAL_RESOLVED.value,
+                CodingEventType.SESSION_FAILED.value,
+            ]
+            assert [event.seq for event in events] == [1, 2]
     finally:
         with Session(database_engine) as db, db.begin():
             db.execute(delete(CodingSession).where(CodingSession.id == session_id))

@@ -82,10 +82,20 @@ the app-server provider process.
 - no automatic corrective retry (the configured ceiling is two for future explicit retry support);
 - total-session and idle-process timeouts.
 
+This is the narrow owner-authorized exception to the repository's general Milestone 1 shell ban.
+It applies only to approval-gated official Codex commands in the dedicated worktree. It does not
+authorize commands in the registered source checkout, automatic Git commits/pushes, deployments,
+GitHub credentials, or tool network access.
+
 Daftar handles `initialize`, `initialized`, `thread/start`, `turn/start`, streamed item events,
 command/file approvals, `turn/completed`, and `turn/interrupt`. Only a completed turn produces a
 completed session. The API retains the actual Git diff/stat and command/test item evidence. It does
 not commit, push, merge, or apply the detached worktree back to the registered repository.
+Diff evidence compares the full worktree to `HEAD`, so staged changes, modifications, deletions,
+renames, and non-ignored untracked files are retained. `diff_stat` begins with an explicit status
+manifest. Ignored files are intentionally excluded. Untracked symlinks, more than 500 changed files,
+individual untracked files over 1 MB, or combined diff evidence over 5 MB fail the session truthfully
+instead of producing incomplete review evidence.
 
 ## Usage and billing semantics
 
@@ -128,3 +138,8 @@ account controls.
 
 Automated tests use mock OAuth/provider/app-server implementations. A live account connection and
 subscription-consuming inference are explicit user actions and never run in CI.
+
+This repository is currently private, and eligibility for the preview's open-source/local-app flow
+has not been confirmed. Do not change repository visibility automatically. Keep the integration
+labelled live-unverified until the owner confirms eligibility and explicitly initiates OAuth, one
+minimal completed Responses request, and an opt-in read-only Codex turn.

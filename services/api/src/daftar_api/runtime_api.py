@@ -515,6 +515,8 @@ async def decide_tool_approval(
                 {"approval_id": str(approval.id), "decision": payload.decision},
             )
             should_release = True
+        elif approval.decided_by and approval.decided_by.startswith("system:"):
+            raise ApiError(409, "APPROVAL_NOT_ACTIVE", "Approval is no longer active")
         elif approval.state != expected:
             raise ApiError(
                 409, "APPROVAL_ALREADY_RESOLVED", "Approval already has another decision"

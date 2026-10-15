@@ -177,16 +177,18 @@ class ChatRuntime:
     async def cancel(self, message_id: uuid.UUID) -> None:
         async with self._lock:
             operation = self._operations.get(message_id)
-        if operation is None:
-            state = await asyncio.to_thread(_message_state, message_id)
-            if state in {
-                ChatMessageState.COMPLETED.value,
-                ChatMessageState.CANCELLED.value,
-                ChatMessageState.FAILED.value,
-                ChatMessageState.INTERRUPTED.value,
-            }:
+            if operation is None:
+                state = await asyncio.to_thread(_cancel_pending_message, message_id)
+                if state in {
+                    ChatMessageState.COMPLETED.value,
+                    ChatMessageState.CANCELLED.value,
+                    ChatMessageState.FAILED.value,
+                    ChatMessageState.INTERRUPTED.value,
+                }:
+                    return
+                raise ApiError(409, "CHAT_GENERATION_NOT_ACTIVE", "Chat generation is not active")
+            if operation.terminal:
                 return
-            raise ApiError(409, "CHAT_GENERATION_NOT_ACTIVE", "Chat generation is not active")
         operation.cancel.set()
 
     async def _operation(self, message_id: uuid.UUID) -> ChatOperation:
@@ -479,6 +481,20 @@ def create_message_pair(
 
 def _message_state(message_id: uuid.UUID) -> str:
     return _message_state_and_content(message_id)[0]
+
+
+def _cancel_pending_message(message_id: uuid.UUID) -> str:
+    with SessionLocal() as db, db.begin():
+        message = db.scalar(
+            select(ChatMessage).where(ChatMessage.id == message_id).with_for_update()
+        )
+        if message is None or message.role != ChatMessageRole.ASSISTANT.value:
+            raise ApiError(404, "CHAT_MESSAGE_NOT_FOUND", "Assistant message was not found")
+        if message.state == ChatMessageState.PENDING.value:
+            message.state = ChatMessageState.CANCELLED.value
+            message.error_code = "USER_CANCELLED"
+            message.completed_at = datetime.now(UTC)
+        return message.state
 
 
 def _message_state_and_content(message_id: uuid.UUID) -> tuple[str, str]:

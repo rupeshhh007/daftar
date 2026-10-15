@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import pytest
+from daftar_api.config import Settings
 from daftar_api.main import create_app
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 
 def test_local_runtime_session_requires_trusted_origin() -> None:
@@ -33,3 +36,9 @@ def test_runtime_session_uses_httponly_cookie_and_csrf() -> None:
         assert capabilities.status_code == 200
         assert capabilities.json()["separately_billed_api_enabled"] is False
         assert capabilities.json()["automatic_provider_fallback"] is False
+
+
+def test_coding_runtime_is_strictly_single_agent() -> None:
+    assert Settings().runtime_max_coding_agents == 1
+    with pytest.raises(ValidationError):
+        Settings(runtime_max_coding_agents=2)

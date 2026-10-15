@@ -96,6 +96,9 @@ Session states are `CREATED`, `RUNNING`, `WAITING_FOR_APPROVAL`, `COMPLETED`, `F
 `CANCELLED`. A completed response exposes the real `diff_text`, `diff_stat`, final agent message,
 workspace path, attempts, and retry count. Commands, exit codes, test evidence, edits, and failures
 are in the ordered event stream; never infer activity from an animation.
+The beginning of `diff_stat` is an explicit changed-file manifest covering tracked changes and
+non-ignored new files. Ignored files are intentionally absent. A session fails rather than claiming
+completion when its retained diff exceeds the documented safety bounds.
 
 Coding event names:
 

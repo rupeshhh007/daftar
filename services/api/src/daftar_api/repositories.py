@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import uuid
 from datetime import UTC, datetime
@@ -11,6 +12,10 @@ from sqlalchemy.orm import Session
 from daftar_api.config import get_settings
 from daftar_api.errors import ApiError
 from daftar_api.models import RepositoryRegistration
+
+MAX_DIFF_FILE_BYTES = 1_000_000
+MAX_DIFF_TOTAL_BYTES = 5_000_000
+MAX_CHANGED_FILES = 500
 
 
 def _git(
@@ -124,8 +129,97 @@ def collect_diff(workspace: Path) -> tuple[str, str]:
     root = get_settings().runtime_worktree_root.resolve(strict=True)
     if not resolved.is_relative_to(root):
         raise ApiError(403, "WORKSPACE_PERMISSION_DENIED", "Workspace is outside the approved root")
-    diff = _git("diff", "--no-ext-diff", "--binary", cwd=resolved, timeout=60)
-    stat = _git("diff", "--no-ext-diff", "--stat", cwd=resolved, timeout=60)
-    if diff.returncode != 0 or stat.returncode != 0:
+
+    tracked_diff = _git(
+        "diff",
+        "HEAD",
+        "--no-ext-diff",
+        "--binary",
+        "--find-renames",
+        "--",
+        cwd=resolved,
+        timeout=60,
+    )
+    tracked_stat = _git(
+        "diff", "HEAD", "--no-ext-diff", "--stat", "--find-renames", "--", cwd=resolved, timeout=60
+    )
+    tracked_files = _git(
+        "diff", "HEAD", "--name-status", "--find-renames", "--", cwd=resolved, timeout=60
+    )
+    untracked = _git(
+        "ls-files", "--others", "--exclude-standard", "-z", "--", cwd=resolved, timeout=60
+    )
+    if any(
+        result.returncode != 0 for result in (tracked_diff, tracked_stat, tracked_files, untracked)
+    ):
         raise ApiError(500, "DIFF_COLLECTION_FAILED", "Git diff could not be collected")
-    return diff.stdout, stat.stdout
+
+    untracked_paths = [path for path in untracked.stdout.split("\0") if path]
+    tracked_entries = [line for line in tracked_files.stdout.splitlines() if line]
+    if len(tracked_entries) + len(untracked_paths) > MAX_CHANGED_FILES:
+        raise ApiError(413, "DIFF_EVIDENCE_TOO_LARGE", "Too many changed files to retain safely")
+
+    diff_parts = [tracked_diff.stdout]
+    stat_parts = [tracked_stat.stdout]
+    manifest = ["Changed files (ignored files excluded):", *tracked_entries]
+    for relative_text in untracked_paths:
+        relative = Path(relative_text)
+        candidate = resolved / relative
+        if candidate.is_symlink():
+            raise ApiError(
+                422,
+                "UNSAFE_UNTRACKED_FILE",
+                f"Untracked symlink cannot be retained: {relative_text}",
+            )
+        try:
+            canonical = candidate.resolve(strict=True)
+        except OSError as exc:
+            raise ApiError(
+                422, "UNSAFE_UNTRACKED_FILE", f"Untracked file is unavailable: {relative_text}"
+            ) from exc
+        if not canonical.is_relative_to(resolved) or not canonical.is_file():
+            raise ApiError(
+                422,
+                "UNSAFE_UNTRACKED_FILE",
+                f"Untracked path is not a regular workspace file: {relative_text}",
+            )
+        if canonical.stat().st_size > MAX_DIFF_FILE_BYTES:
+            raise ApiError(
+                413,
+                "DIFF_EVIDENCE_TOO_LARGE",
+                f"Untracked file exceeds the evidence limit: {relative_text}",
+            )
+
+        file_diff = _git(
+            "diff",
+            "--no-index",
+            "--no-ext-diff",
+            "--binary",
+            "--",
+            "/dev/null",
+            relative_text,
+            cwd=resolved,
+            timeout=60,
+        )
+        file_stat = _git(
+            "diff",
+            "--no-index",
+            "--no-ext-diff",
+            "--stat",
+            "--",
+            "/dev/null",
+            relative_text,
+            cwd=resolved,
+            timeout=60,
+        )
+        if file_diff.returncode not in {0, 1} or file_stat.returncode not in {0, 1}:
+            raise ApiError(500, "DIFF_COLLECTION_FAILED", "Untracked file diff failed")
+        diff_parts.append(file_diff.stdout)
+        stat_parts.append(file_stat.stdout)
+        manifest.append(f"A\t{json.dumps(relative_text, ensure_ascii=True)}")
+
+    diff_text = "".join(diff_parts)
+    stat_text = "\n".join(manifest) + "\n\n" + "".join(stat_parts)
+    if len(diff_text.encode("utf-8")) > MAX_DIFF_TOTAL_BYTES:
+        raise ApiError(413, "DIFF_EVIDENCE_TOO_LARGE", "Combined diff exceeds the evidence limit")
+    return diff_text, stat_text

@@ -46,7 +46,7 @@ Configuration is read from `.env` using the `DAFTAR_` prefix:
 | `DAFTAR_RUNTIME_CODEX_BINARY` | `codex` | Official app-server executable |
 | `DAFTAR_RUNTIME_MAX_CHAT_GENERATIONS` | `2` | Maximum simultaneous plan-backed chat streams |
 | `DAFTAR_RUNTIME_CHAT_SUBSCRIBER_QUEUE_SIZE` | `256` | Per-browser-stream backpressure bound |
-| `DAFTAR_RUNTIME_MAX_CODING_AGENTS` | `1` | Local concurrency circuit breaker |
+| `DAFTAR_RUNTIME_MAX_CODING_AGENTS` | `1` | Fixed single-agent concurrency limit; other values are rejected |
 | `DAFTAR_RUNTIME_SESSION_DURATION_SECONDS` | `7200` | Maximum coding-session duration |
 | `DAFTAR_RUNTIME_IDLE_PROCESS_SECONDS` | `900` | Idle app-server timeout |
 

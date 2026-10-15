@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     runtime_codex_binary: str = "codex"
     runtime_max_chat_generations: int = Field(default=2, ge=1, le=8)
     runtime_chat_subscriber_queue_size: int = Field(default=256, ge=16, le=4096)
-    runtime_max_coding_agents: int = Field(default=1, ge=1, le=2)
+    runtime_max_coding_agents: int = Field(default=1, ge=1, le=1)
     runtime_max_corrective_retries: int = Field(default=2, ge=0, le=5)
     runtime_max_calls_per_task: int = Field(default=3, ge=1, le=10)
     runtime_session_duration_seconds: int = Field(default=7_200, ge=60, le=14_400)

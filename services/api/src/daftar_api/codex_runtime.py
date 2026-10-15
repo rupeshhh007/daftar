@@ -83,6 +83,35 @@ def append_coding_event(
     return event
 
 
+def terminalize_pending_approvals(
+    db: Session, session_id: uuid.UUID, *, decided_by: str, reason: str
+) -> None:
+    approvals = db.scalars(
+        select(ToolApproval)
+        .where(
+            ToolApproval.session_id == session_id,
+            ToolApproval.state == ToolApprovalState.PENDING.value,
+        )
+        .order_by(ToolApproval.created_at, ToolApproval.id)
+        .with_for_update()
+    ).all()
+    decided_at = datetime.now(UTC)
+    for approval in approvals:
+        approval.state = ToolApprovalState.DENIED.value
+        approval.decided_by = decided_by
+        approval.decided_at = decided_at
+        append_coding_event(
+            db,
+            session_id,
+            CodingEventType.APPROVAL_RESOLVED,
+            {
+                "approval_id": str(approval.id),
+                "decision": "deny",
+                "reason": reason,
+            },
+        )
+
+
 class CodexAppServer:
     def __init__(
         self,
@@ -391,6 +420,7 @@ class CodingRuntime:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         self._discard_session_approvals(session_id)
+        self.cancelled.discard(session_id)
 
     async def stop_all(self) -> None:
         for session_id in set(self.processes) | set(self.tasks):
@@ -688,6 +718,12 @@ class CodingRuntime:
             coding_session = db.get(CodingSession, session_id)
             if coding_session is None or coding_session.state in TERMINAL_STATES:
                 return
+            terminalize_pending_approvals(
+                db,
+                session_id,
+                decided_by="system:session_failure",
+                reason=error_code,
+            )
             coding_session.state = CodingSessionState.FAILED.value
             coding_session.error_code = error_code
             coding_session.completed_at = datetime.now(UTC)
@@ -716,6 +752,12 @@ class CodingRuntime:
                 raise ApiError(404, "CODING_SESSION_NOT_FOUND", "Coding session was not found")
             if coding_session.state in TERMINAL_STATES:
                 return False
+            terminalize_pending_approvals(
+                db,
+                session_id,
+                decided_by="system:cancellation",
+                reason="USER_CANCELLED",
+            )
             coding_session.state = CodingSessionState.CANCELLED.value
             coding_session.error_code = "USER_CANCELLED"
             coding_session.completed_at = datetime.now(UTC)
@@ -749,6 +791,12 @@ def recover_interrupted_runtime() -> None:
             )
         ).all()
         for coding_session in active_sessions:
+            terminalize_pending_approvals(
+                db,
+                coding_session.id,
+                decided_by="system:restart_recovery",
+                reason="API_PROCESS_RESTARTED",
+            )
             coding_session.state = CodingSessionState.FAILED.value
             coding_session.error_code = "API_PROCESS_RESTARTED"
             coding_session.completed_at = datetime.now(UTC)
