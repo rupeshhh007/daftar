@@ -1,0 +1,350 @@
+import React, { useState } from "react";
+import { Check, Copy, Terminal } from "lucide-react";
+
+interface MarkdownContentProps {
+  content: string;
+  className?: string;
+}
+
+interface CodeBlockProps {
+  language: string;
+  code: string;
+}
+
+const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback
+    }
+  };
+
+  const lines = code.trimEnd().split("\n");
+
+  return (
+    <div className="my-4 rounded-lg overflow-hidden border border-[#222738] bg-[#0c0e14] text-xs font-mono shadow-md">
+      {/* Code Header Bar */}
+      <div className="flex items-center justify-between px-3.5 py-2 bg-[#141722] border-b border-[#222738] select-none">
+        <div className="flex items-center gap-2">
+          <Terminal className="w-3.5 h-3.5 text-[#8d93a5]" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#edebe6]/80">
+            {language || "code"}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#1c202e] hover:bg-[#252b3d] text-[#8d93a5] hover:text-[#edebe6] transition-colors text-[11px]"
+          title="Copy code to clipboard"
+        >
+          {copied ? (
+            <>
+              <Check className="w-3 h-3 text-[#d2f832]" />
+              <span className="text-[#d2f832]">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3 h-3" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Code Body with Line Numbers */}
+      <div className="overflow-x-auto p-3.5 leading-relaxed">
+        <table className="w-full border-collapse">
+          <tbody>
+            {lines.map((line, idx) => (
+              <tr key={idx} className="hover:bg-[#141722]/50">
+                <td className="w-8 pr-4 text-right text-[#4e5467] select-none text-[11px] align-top">
+                  {idx + 1}
+                </td>
+                <td className="text-[#edebe6] font-mono whitespace-pre text-[12px] align-top">
+                  {highlightSyntax(line, language)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+// Lightweight, resilient syntax highlighting for common code tokens
+function highlightSyntax(line: string, _language: string): React.ReactNode {
+  // Comments
+  if (line.trim().startsWith("//") || line.trim().startsWith("#") || line.trim().startsWith("--")) {
+    return <span className="text-[#5a627a] italic">{line}</span>;
+  }
+
+  // Common keywords regex
+  const keywords =
+    /\b(const|let|var|function|return|import|export|from|async|await|def|class|if|else|for|while|try|catch|except|SELECT|FROM|WHERE|JOIN|CREATE|TABLE|INDEX|PRIMARY|KEY|TEXT|INT|NOT|NULL|DEFAULT|NOW)\b/g;
+
+  // Split line by tokens
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+
+  // Simple string matcher
+  const stringRegex = /(["'`])(?:(?=(\\?))\2.)*?\1/g;
+  let match: RegExpExecArray | null;
+
+  // If line has strings or keywords, tokenize
+  const tokens: { start: number; end: number; type: "string" | "keyword"; text: string }[] = [];
+
+  while ((match = stringRegex.exec(line)) !== null) {
+    tokens.push({ start: match.index, end: match.index + match[0].length, type: "string", text: match[0] });
+  }
+
+  while ((match = keywords.exec(line)) !== null) {
+    // Check if overlap with string
+    const overlap = tokens.some((t) => match!.index >= t.start && match!.index < t.end);
+    if (!overlap) {
+      tokens.push({ start: match.index, end: match.index + match[0].length, type: "keyword", text: match[0] });
+    }
+  }
+
+  tokens.sort((a, b) => a.start - b.start);
+
+  tokens.forEach((token, i) => {
+    if (token.start > lastIndex) {
+      parts.push(line.substring(lastIndex, token.start));
+    }
+    if (token.type === "keyword") {
+      parts.push(
+        <span key={i} className="text-[#e06d53] font-bold">
+          {token.text}
+        </span>
+      );
+    } else {
+      parts.push(
+        <span key={i} className="text-[#9fe3cc]">
+          {token.text}
+        </span>
+      );
+    }
+    lastIndex = token.end;
+  });
+
+  if (lastIndex < line.length) {
+    parts.push(line.substring(lastIndex));
+  }
+
+  return parts.length > 0 ? parts : line;
+}
+
+export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, className = "" }) => {
+  if (!content) return null;
+
+  // Parse markdown content into blocks
+  const blocks: React.ReactNode[] = [];
+  const lines = content.split("\n");
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Fenced Code Block ```language
+    if (line.trim().startsWith("```")) {
+      const language = line.trim().replace(/^```/, "").trim();
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      i++; // skip closing ```
+      blocks.push(
+        <CodeBlock
+          key={`code-${i}`}
+          language={language || "text"}
+          code={codeLines.join("\n")}
+        />
+      );
+      continue;
+    }
+
+    // Headings
+    if (line.startsWith("# ")) {
+      blocks.push(
+        <h1
+          key={`h1-${i}`}
+          className="text-xl sm:text-2xl font-bold font-sans tracking-tight text-[#edebe6] mt-6 mb-3 first:mt-0"
+        >
+          {renderInline(line.replace(/^# /, ""))}
+        </h1>
+      );
+      i++;
+      continue;
+    }
+    if (line.startsWith("## ")) {
+      blocks.push(
+        <h2
+          key={`h2-${i}`}
+          className="text-lg sm:text-xl font-bold font-sans tracking-tight text-[#edebe6] mt-5 mb-2.5"
+        >
+          {renderInline(line.replace(/^## /, ""))}
+        </h2>
+      );
+      i++;
+      continue;
+    }
+    if (line.startsWith("### ")) {
+      blocks.push(
+        <h3
+          key={`h3-${i}`}
+          className="text-base font-bold font-sans text-[#edebe6] mt-4 mb-2"
+        >
+          {renderInline(line.replace(/^### /, ""))}
+        </h3>
+      );
+      i++;
+      continue;
+    }
+
+    // Blockquote
+    if (line.startsWith("> ")) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].startsWith("> ")) {
+        quoteLines.push(lines[i].replace(/^> /, ""));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={`quote-${i}`}
+          className="border-l-2 border-[#d2f832] pl-3.5 py-1 my-3 text-sm italic text-[#8d93a5] bg-[#141722]/30 rounded-r"
+        >
+          {quoteLines.map((ql, qidx) => (
+            <p key={qidx}>{renderInline(ql)}</p>
+          ))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    // Unordered List (- or *)
+    if (/^[\*\-]\s+/.test(line)) {
+      const listItems: string[] = [];
+      while (i < lines.length && /^[\*\-]\s+/.test(lines[i])) {
+        listItems.push(lines[i].replace(/^[\*\-]\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="list-disc list-inside space-y-1 my-2.5 text-sm text-[#edebe6]/90 pl-1">
+          {listItems.map((item, idx) => (
+            <li key={idx} className="leading-relaxed">
+              {renderInline(item)}
+            </li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // Numbered List
+    if (/^\d+\.\s+/.test(line)) {
+      const listItems: { num: string; text: string }[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        const match = lines[i].match(/^(\d+)\.\s+(.*)$/);
+        if (match) {
+          listItems.push({ num: match[1], text: match[2] });
+        }
+        i++;
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="space-y-1.5 my-3 text-sm text-[#edebe6]/90">
+          {listItems.map((item, idx) => (
+            <li key={idx} className="flex items-start gap-2 leading-relaxed">
+              <span className="text-[#8d93a5] font-mono text-xs mt-0.5 select-none">{item.num}.</span>
+              <span>{renderInline(item.text)}</span>
+            </li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // Empty lines
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    // Regular Paragraph
+    blocks.push(
+      <p key={`p-${i}`} className="text-sm sm:text-[15px] leading-relaxed text-[#edebe6]/90 my-2.5 font-sans">
+        {renderInline(line)}
+      </p>
+    );
+    i++;
+  }
+
+  return <div className={`markdown-body space-y-1 ${className}`}>{blocks}</div>;
+};
+
+// Helper to render inline markdown: bold, italic, inline code, and links
+function renderInline(text: string): React.ReactNode {
+  // Pattern matches `inline code`, **bold**, *italic*, and [link](url)
+  const regex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.substring(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("`") && token.endsWith("`")) {
+      parts.push(
+        <code
+          key={match.index}
+          className="px-1.5 py-0.5 rounded bg-[#171a26] border border-[#262c3e] text-[#d2f832] font-mono text-[12px]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith("**") && token.endsWith("**")) {
+      parts.push(
+        <strong key={match.index} className="font-bold text-[#edebe6]">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      parts.push(
+        <em key={match.index} className="italic text-[#edebe6]/90">
+          {token.slice(1, -1)}
+        </em>
+      );
+    } else if (token.startsWith("[") && token.includes("](")) {
+      const linkMatch = token.match(/\[([^\]]+)\]\(([^)]+)\)/);
+      if (linkMatch) {
+        parts.push(
+          <a
+            key={match.index}
+            href={linkMatch[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#d2f832] underline underline-offset-2 hover:text-[#bef264]"
+          >
+            {linkMatch[1]}
+          </a>
+        );
+      }
+    }
+    lastIndex = match.index + token.length;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.substring(lastIndex));
+  }
+
+  return parts.length > 0 ? parts : text;
+}

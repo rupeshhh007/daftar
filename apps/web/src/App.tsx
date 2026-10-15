@@ -8,6 +8,8 @@ import { LandingPage } from "./pages/LandingPage";
 import { MissionDetailPage } from "./pages/MissionDetailPage";
 import { ProjectDashboardPage } from "./pages/ProjectDashboardPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
+import { ChatPage } from "./pages/ChatPage";
+import { BuildPage } from "./pages/BuildPage";
 
 const AppRoutes: React.FC = () => {
   return (
@@ -18,6 +20,38 @@ const AppRoutes: React.FC = () => {
         element={
           <AppShell>
             <ProjectsPage />
+          </AppShell>
+        }
+      />
+      <Route
+        path="/app/chat"
+        element={
+          <AppShell>
+            <ChatPage />
+          </AppShell>
+        }
+      />
+      <Route
+        path="/app/chat/:conversationId"
+        element={
+          <AppShell>
+            <ChatPage />
+          </AppShell>
+        }
+      />
+      <Route
+        path="/app/build"
+        element={
+          <AppShell>
+            <BuildPage />
+          </AppShell>
+        }
+      />
+      <Route
+        path="/app/build/:sessionId"
+        element={
+          <AppShell>
+            <BuildPage />
           </AppShell>
         }
       />
@@ -45,6 +79,7 @@ const AppRoutes: React.FC = () => {
     </Routes>
   );
 };
+
 
 export const App: React.FC = () => {
   return (

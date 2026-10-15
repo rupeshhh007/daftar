@@ -38,3 +38,28 @@ export type ConnectionStatus =
   | "reconnecting"
   | "disconnected"
   | "preview_mode";
+
+export type {
+  CapabilityItem,
+  RuntimeCapabilitiesResponse,
+  ConnectionStatusResponse,
+  RuntimeAccountResponse,
+  ModelChoice,
+  ModelListResponse,
+  ConversationResponse,
+  ConversationDetailResponse,
+  ConversationCreate,
+  ConversationRename,
+  ChatMessageResponse,
+  ChatAcceptedResponse,
+  RepositoryResponse,
+  RepositoryCreate,
+  CodingSessionResponse,
+  CodingSessionCreate,
+  ToolApprovalResponse,
+  ToolApprovalDecision,
+  UsageListResponse,
+  UsageRecordResponse,
+  ChatStreamEvent,
+  CodingStreamEvent,
+} from "../api/runtimeClient";
