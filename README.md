@@ -1,15 +1,21 @@
 # Daftar (दफ़्तर)
 
 Daftar is a local-first AI engineering office. The backend persists projects and missions, queues
-future planning work in PostgreSQL, and exposes a replayable mission event stream. It does **not**
-run agents or call Gemini yet, so newly created missions truthfully remain `QUEUED`. Plan generation
-and approval routes return a structured `501 PHASE_B_NOT_IMPLEMENTED` response.
+future planning work in PostgreSQL, and exposes replayable event streams. Milestone 1C also provides
+ordinary persisted Chat and one supervised local Codex workflow using an eligible user's authorized
+ChatGPT-plan usage. It never reads or falls back to `OPENAI_API_KEY`.
+
+Mission planning on this branch remains the merged `main` behavior: new missions stay truthfully
+`QUEUED`, and plan/approval routes remain `501 PHASE_B_NOT_IMPLEMENTED` until the separate Gemini
+planning PR is integrated. Normal Chat does not activate mission agents.
 
 ## Prerequisites
 
 - Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/)
 - Docker with Compose v2
 - Node.js 22+ and pnpm 10 (only for regenerating TypeScript contracts)
+- macOS Keychain for OAuth credential storage (the default supported development host)
+- The official `codex` CLI on `PATH` for Build mode
 
 ## Local setup
 
@@ -21,8 +27,11 @@ uv run alembic -c services/api/alembic.ini upgrade head
 uv run uvicorn daftar_api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open API documentation at <http://127.0.0.1:8000/api/docs>. The service intentionally binds to
-loopback in the documented command because Milestone 1 has no authentication.
+Open API documentation at <http://127.0.0.1:8000/api/docs>. Keep the service on loopback. Runtime
+routes have local browser session and CSRF protection but are not safe to expose remotely; remote
+pairing and user authentication are not implemented.
+For a UI served at `http://localhost:5173`, use `http://localhost:8000` as its API base URL so the
+strict SameSite runtime cookie remains same-site; the server is still bound only to loopback.
 
 Configuration is read from `.env` using the `DAFTAR_` prefix:
 
@@ -31,6 +40,15 @@ Configuration is read from `.env` using the `DAFTAR_` prefix:
 | `DAFTAR_DATABASE_URL` | `postgresql+psycopg://daftar:daftar@localhost:5432/daftar` | SQLAlchemy connection URL |
 | `DAFTAR_LOG_LEVEL` | `INFO` | Application logging level |
 | `DAFTAR_CORS_ORIGINS` | `["http://localhost:5173"]` | JSON array of allowed browser origins |
+| `DAFTAR_RUNTIME_OAUTH_CALLBACK_URL` | `http://127.0.0.1:8000/api/v1/runtime/auth/callback` | Exact OAuth loopback callback |
+| `DAFTAR_RUNTIME_DATA_DIR` | `~/.local/share/daftar` | Host identity and isolated Codex state |
+| `DAFTAR_RUNTIME_WORKTREE_ROOT` | `~/.local/share/daftar/worktrees` | Dedicated coding worktrees |
+| `DAFTAR_RUNTIME_CODEX_BINARY` | `codex` | Official app-server executable |
+| `DAFTAR_RUNTIME_MAX_CHAT_GENERATIONS` | `2` | Maximum simultaneous plan-backed chat streams |
+| `DAFTAR_RUNTIME_CHAT_SUBSCRIBER_QUEUE_SIZE` | `256` | Per-browser-stream backpressure bound |
+| `DAFTAR_RUNTIME_MAX_CODING_AGENTS` | `1` | Local concurrency circuit breaker |
+| `DAFTAR_RUNTIME_SESSION_DURATION_SECONDS` | `7200` | Maximum coding-session duration |
+| `DAFTAR_RUNTIME_IDLE_PROCESS_SECONDS` | `900` | Idle app-server timeout |
 
 The checked-in Compose password is for the local disposable database only. Use a separate secret
 outside version control in any other environment.
@@ -105,12 +123,50 @@ as an internal Python service for the future worker and are covered by integrati
 [`docs/events.md`](docs/events.md) for cursor semantics and [`docs/architecture.md`](docs/architecture.md)
 for transaction and lease invariants.
 
+## Subscription-first Chat and Build
+
+Read [`docs/subscription-runtime.md`](docs/subscription-runtime.md) before connecting an account or
+enabling repository writes. The local flow is:
+
+1. Start PostgreSQL and the API with the commands above. Keep the API on `127.0.0.1`.
+2. The frontend calls `POST /api/v1/runtime/session` from an allowed origin and uses the returned
+   in-memory CSRF value for mutations.
+3. Call `POST /api/v1/runtime/auth/start`; Daftar opens the system browser for official dynamic
+   Sign in with ChatGPT. No client secret or OpenAI API key is used.
+4. Fetch `/api/v1/runtime/models`, create a conversation, post a message with an idempotency key,
+   and consume its returned SSE stream URL.
+5. Register an existing Git root through `/api/v1/runtime/repositories`, then grant local write
+   authority outside the browser:
+
+   ```bash
+   uv run python -m daftar_api.runtime_cli approve-repository <repository-uuid>
+   ```
+
+6. Create a coding session. Daftar creates a detached worktree, starts official Codex app-server
+   with network and multi-agent execution disabled, persists genuine events/approvals, and exposes
+   the actual final diff without committing or pushing it.
+
+Automated tests never make subscription-consuming calls. Live verification requires the owner to
+initiate OAuth and explicitly submit a request. ChatGPT-plan access depends on account eligibility,
+consent, model availability, and usage limits. For strict no-credit behavior, leave “Allow apps to
+use credits” disabled in ChatGPT Settings → Usage; Daftar cannot override that account setting.
+
+Runtime endpoint groups:
+
+- `/api/v1/runtime/session`, `/capabilities`, `/connection`, `/auth/*`, `/models`
+- `/api/v1/runtime/conversations/*`, `/chat/messages/*`
+- `/api/v1/runtime/repositories/*`
+- `/api/v1/runtime/coding-sessions/*`, `/tool-approvals/*`, `/usage`
+
+The generated frontend contract and interaction guide are in
+[`docs/frontend-subscription-runtime-handoff.md`](docs/frontend-subscription-runtime-handoff.md).
+
 ## Repository layout
 
 ```text
 apps/                    frontend ownership boundary (Phase B parallel work)
 services/api/            FastAPI package, Alembic, and PostgreSQL-backed tests
-services/worker/         Phase B boundary; no simulated worker
+services/worker/         planning boundary from the merged baseline
 packages/contracts/      generated OpenAPI/TypeScript contracts and fixtures
 infrastructure/          local PostgreSQL Compose stack
 docs/                    architecture, product, and event entry points

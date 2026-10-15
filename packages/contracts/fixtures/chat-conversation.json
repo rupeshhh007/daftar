@@ -1,0 +1,31 @@
+{
+  "id": "128881c8-acde-4e86-ae24-222b94bb1281",
+  "title": "Indexing discussion",
+  "model": "gpt-6.1-sol",
+  "created_at": "2026-10-14T08:30:00Z",
+  "updated_at": "2026-10-14T08:31:10Z",
+  "messages": [
+    {
+      "id": "f64e1e8e-8613-4474-8039-3bc87fdd4df1",
+      "conversation_id": "128881c8-acde-4e86-ae24-222b94bb1281",
+      "seq": 1,
+      "role": "USER",
+      "state": "COMPLETED",
+      "content": "Explain covering indexes.",
+      "error_code": null,
+      "created_at": "2026-10-14T08:30:00Z",
+      "completed_at": "2026-10-14T08:30:00Z"
+    },
+    {
+      "id": "1930ec7b-365c-4c5d-8f4b-11fda0c2a494",
+      "conversation_id": "128881c8-acde-4e86-ae24-222b94bb1281",
+      "seq": 2,
+      "role": "ASSISTANT",
+      "state": "COMPLETED",
+      "content": "A covering index contains every column needed by a query.",
+      "error_code": null,
+      "created_at": "2026-10-14T08:30:00Z",
+      "completed_at": "2026-10-14T08:31:10Z"
+    }
+  ]
+}
