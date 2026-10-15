@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import App from "../App";
 
@@ -80,19 +80,69 @@ describe("Daftar App Navigation & Visual Layout", () => {
     window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office");
     render(<App />);
 
-    expect(await screen.findByText(/Offline \(0 agents online\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/API Offline \(0 active\)/i)).toBeInTheDocument();
   });
 
-  it("exits preview cleanly: strips ?preview=true from URL and returns to live offline state without fixture leaks", async () => {
-    window.history.pushState({}, "Dashboard", "/app/projects/10000000-0000-4000-8000-000000000001?preview=true");
-    render(<App />);
+  it("exits preview cleanly from office route without fixture reentry across rerender", async () => {
+    window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office?preview=true");
+    const { rerender } = render(<App />);
 
-    const returnBtn = await screen.findByRole("button", { name: /Return to Live State/i });
-    expect(returnBtn).toBeInTheDocument();
+    expect(await screen.findByText(/SAMPLE PREVIEW MODE/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sample Preview \(4 agents\)/i)).toBeInTheDocument();
 
+    const returnBtn = screen.getByRole("button", { name: /Return to Authoritative Live Backend/i });
     fireEvent.click(returnBtn);
 
+    // Banner must disappear immediately
+    expect(screen.queryByText(/SAMPLE PREVIEW MODE/i)).not.toBeInTheDocument();
     expect(window.location.search).not.toContain("preview=true");
-    expect(screen.queryByText(/Fixture Showcase Preview/i)).not.toBeInTheDocument();
+
+    // Must remain absent across rerender and URL/router state agrees
+    rerender(<App />);
+    expect(screen.queryByText(/SAMPLE PREVIEW MODE/i)).not.toBeInTheDocument();
+    expect(window.location.search).not.toContain("preview=true");
+    expect(screen.getByText(/API Offline \(0 active\)/i)).toBeInTheDocument();
+  });
+
+  it("distinguishes API connected, 2 agent roles enabled, 0 active when backend has no active run", async () => {
+    const { api } = await import("../api/client");
+    const healthSpy = vi.spyOn(api, "health").mockResolvedValue({ status: "healthy", version: "0.1.0" } as any);
+    const listSpy = vi.spyOn(api, "listProjects").mockResolvedValue({
+      items: [
+        {
+          id: "10000000-0000-4000-8000-000000000001",
+          workspace_id: "ws-1",
+          name: "test-workspace",
+          description: null,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+      ],
+      total: 1,
+    } as any);
+    const getAgentsSpy = vi.spyOn(api, "getAgents").mockResolvedValue({
+      agents: [
+        { id: "ag-mgr", project_id: "10000000-0000-4000-8000-000000000001", role: "MANAGER", display_name: "Manager", enabled: true, status: "IDLE", system_prompt: null },
+        { id: "ag-pm", project_id: "10000000-0000-4000-8000-000000000001", role: "PRODUCT_MANAGER", display_name: "Product Manager", enabled: true, status: "IDLE", system_prompt: null },
+        { id: "ag-eng", project_id: "10000000-0000-4000-8000-000000000001", role: "ENGINEER", display_name: "Engineer", enabled: false, status: "NOT_ACTIVATED", system_prompt: null },
+        { id: "ag-rev", project_id: "10000000-0000-4000-8000-000000000001", role: "REVIEWER", display_name: "Reviewer", enabled: false, status: "NOT_ACTIVATED", system_prompt: null },
+      ],
+    } as any);
+
+    window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office");
+    render(<App />);
+
+    // Assert truthful label: API Connected • 0 active (2 roles enabled)
+    expect(await screen.findByText(/API Connected • 0 active \(2 roles enabled\)/i)).toBeInTheDocument();
+
+    // Assert sidebar badge: 0 ACTIVE • 2 ROLES
+    expect(screen.getByText(/0 ACTIVE • 2 ROLES/i)).toBeInTheDocument();
+
+    // Assert NO false online claim
+    expect(screen.queryByText(/agents online/i)).not.toBeInTheDocument();
+
+    healthSpy.mockRestore();
+    listSpy.mockRestore();
+    getAgentsSpy.mockRestore();
   });
 });

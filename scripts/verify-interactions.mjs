@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
-import path from "node:path";
+import assert from "node:assert";
 
 const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = 9222;
@@ -52,7 +52,7 @@ async function createCDPSession(wsUrl) {
 }
 
 async function main() {
-  console.log("=== DAFTAR INTERACTION & MINIMAP VERIFICATION ===");
+  console.log("=== DAFTAR INTERACTION & HARDENED BROWSER VERIFICATION ===");
   const userDataDir = `/tmp/daftar-cdp-${Date.now()}`;
 
   const chromeProc = spawn(
@@ -82,75 +82,156 @@ async function main() {
         await sleep(200);
       }
     }
-    if (!connected) throw new Error("Could not connect to Chrome debugging port");
-
-    console.log("Chrome launched successfully with remote debugging.");
+    assert(connected, "Could not connect to Chrome debugging port");
+    console.log("✓ Chrome launched with remote debugging port active.");
 
     // Get target page from /json/list
     const targets = await fetchJson(`http://127.0.0.1:${PORT}/json/list`);
     const pageTarget = targets.find((t) => t.type === "page") || targets[0];
-    if (!pageTarget) throw new Error("No page target found");
+    assert(pageTarget, "No browser page target found");
 
     const { send, ws } = await createCDPSession(pageTarget.webSocketDebuggerUrl);
 
     await send("Page.enable");
     await send("Runtime.enable");
-    await send("Page.navigate", { url: "http://127.0.0.1:5173/app/projects/10000000-0000-4000-8000-000000000001/office?preview=true" });
-    await send("Runtime.enable");
-    await sleep(4000); // Allow office room art texture and PixiJS to load and render
+    await send("Page.navigate", {
+      url: "http://127.0.0.1:5173/app/projects/10000000-0000-4000-8000-000000000001/office?preview=true",
+    });
 
-    const containerMetrics = await send("Runtime.evaluate", {
+    // Poll until canvas mounts and room textures initialize
+    console.log("Waiting for office room canvas to mount...");
+    let canvasReady = false;
+    for (let i = 0; i < 40; i++) {
+      const check = await send("Runtime.evaluate", {
+        expression: "!!document.querySelector('canvas')",
+        returnByValue: true,
+      });
+      if (check.result?.value === true) {
+        canvasReady = true;
+        break;
+      }
+      await sleep(250);
+    }
+    assert(canvasReady, "Canvas element must mount within 10 seconds");
+    await sleep(2000); // Allow room art and Pixi scene to finish rendering frame 1
+
+    // 1. ASSERT WEBGL IS ACTIVE AND RENDERING
+    console.log("\n[Assertion 1] Verifying WebGL Renderer Context...");
+    const webglAudit = await send("Runtime.evaluate", {
       expression: `(() => {
-        const c = document.querySelector("canvas");
+        const canvas = document.querySelector("canvas");
+        if (!canvas) return { ok: false, error: "Canvas element not found in DOM" };
+        const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+        if (!gl) return { ok: false, error: "WebGL context is null; canvas may have fallen back to 2D or failed" };
+        const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+        const renderer = debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : "WebGL Active";
+        const vendor = debugInfo ? gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) : "Unknown Vendor";
+        const dataUrl = canvas.toDataURL ? canvas.toDataURL("image/png") : "";
         return {
-          canvasW: c?.width,
-          canvasH: c?.height,
-          parentW: c?.parentElement?.clientWidth,
-          parentH: c?.parentElement?.clientHeight,
-          dataUrlLen: c?.toDataURL ? c.toDataURL("image/png").length : 0,
+          ok: true,
+          width: canvas.width,
+          height: canvas.height,
+          renderer,
+          vendor,
+          hasContent: dataUrl.length > 1000,
         };
       })()`,
       returnByValue: true,
     });
-    console.log("Container Metrics & DataURL:", containerMetrics.result.value);
+    assert.strictEqual(webglAudit.result.value?.ok, true, `WebGL must be active: ${webglAudit.result.value?.error}`);
+    assert.strictEqual(webglAudit.result.value?.hasContent, true, "Canvas must have non-empty rendered pixels");
+    assert(webglAudit.result.value.width > 0 && webglAudit.result.value.height > 0, "Canvas dimensions must be non-zero");
+    console.log(`✓ WebGL active: ${webglAudit.result.value.renderer} (${webglAudit.result.value.width}x${webglAudit.result.value.height})`);
 
-    // 1. Capture initial Office view with Mini-map
-    console.log("1. Capturing Initial Office View with Real-Time Minimap...");
+    // 2. CAPTURE INITIAL VIEW & RECORD INITIAL COORDINATES
+    console.log("\n[Assertion 2] Recording Initial Agent & Camera Coordinates...");
+    const startState = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const dots = Array.from(document.querySelectorAll("[data-testid='minimap-svg'] circle[data-role]"));
+        const engDot = document.querySelector("[data-testid='minimap-svg'] circle[data-role='ENGINEER']");
+        const camBox = document.querySelector("[data-testid='minimap-camera-viewport']");
+        return {
+          dotCount: dots.length,
+          engDotCx: engDot ? parseFloat(engDot.getAttribute("cx")) : null,
+          engDotCy: engDot ? parseFloat(engDot.getAttribute("cy")) : null,
+          camX: camBox ? parseFloat(camBox.getAttribute("x")) : null,
+          camY: camBox ? parseFloat(camBox.getAttribute("y")) : null,
+        };
+      })()`,
+      returnByValue: true,
+    });
+    assert(startState.result.value.dotCount >= 4, "Minimap must display at least 4 agent dots");
+    assert(startState.result.value.engDotCx !== null && startState.result.value.engDotCy !== null, "Engineer dot coordinates must be numeric");
+    console.log("✓ Initial state recorded:", startState.result.value);
+
     const snap1 = await send("Page.captureScreenshot", { format: "png" });
     await fs.writeFile("docs/evidence/01_office_initial_minimap.png", Buffer.from(snap1.data, "base64"));
     console.log("-> Saved docs/evidence/01_office_initial_minimap.png");
 
-    // 2. Trigger Walk scenario and verify live character movement + minimap dot tracking
-    console.log("2. Clicking 'Walk' Scenario Button...");
+    // 3. TRIGGER WALK SCENARIO AND ASSERT MOVEMENT
+    console.log("\n[Assertion 3] Triggering Walk Scenario and Verifying Live Motion...");
     const clickWalk = await send("Runtime.evaluate", {
       expression: `(() => {
         const btns = Array.from(document.querySelectorAll("button"));
         const walkBtn = btns.find(b => b.textContent && b.textContent.includes("Walk"));
-        if (walkBtn) { walkBtn.click(); return true; }
+        if (walkBtn) {
+          walkBtn.click();
+          return true;
+        }
         return false;
       })()`,
       returnByValue: true,
     });
-    console.log("Walk scenario clicked:", clickWalk.result.value);
+    assert.strictEqual(clickWalk.result.value, true, "Walk: Bench ↔ Table scenario button must exist and be clicked");
 
-    // Give character time to walk midway along corridor
-    await sleep(2000);
+    // Wait 1200ms for character to walk mid-corridor
+    await sleep(1200);
 
-    console.log("3. Capturing Mid-Walk Screenshot (characters walking along corridors & minimap dots actively tracking)...");
+    const midState = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const engDot = document.querySelector("[data-testid='minimap-svg'] circle[data-role='ENGINEER']");
+        return {
+          engDotCx: engDot ? parseFloat(engDot.getAttribute("cx")) : null,
+          engDotCy: engDot ? parseFloat(engDot.getAttribute("cy")) : null,
+        };
+      })()`,
+      returnByValue: true,
+    });
+
+    const deltaX = Math.abs(midState.result.value.engDotCx - startState.result.value.engDotCx);
+    const deltaY = Math.abs(midState.result.value.engDotCy - startState.result.value.engDotCy);
+    console.log(`Mid-walk minimap dot: cx=${midState.result.value.engDotCx}, cy=${midState.result.value.engDotCy} (Δx=${deltaX.toFixed(2)}, Δy=${deltaY.toFixed(2)})`);
+    assert(deltaX > 0.4 || deltaY > 0.4, `Minimap agent dot must measurably move during walking animation. Measured Δx=${deltaX}, Δy=${deltaY}`);
+    console.log("✓ Live character movement and minimap dot tracking confirmed with measurable delta.");
+
     const snap2 = await send("Page.captureScreenshot", { format: "png" });
     await fs.writeFile("docs/evidence/02_office_character_walking_and_minimap_tracking.png", Buffer.from(snap2.data, "base64"));
     console.log("-> Saved docs/evidence/02_office_character_walking_and_minimap_tracking.png");
 
-    // 4. Test Minimap Click-to-Pan Navigation
-    console.log("4. Testing Minimap Click-to-Pan Camera Navigation...");
-    const minimapPanResult = await send("Runtime.evaluate", {
+    // Wait for walk completion
+    await sleep(2000);
+
+    // 4. TEST MINIMAP CLICK-TO-PAN CAMERA NAVIGATION
+    console.log("\n[Assertion 4] Testing Minimap Click-to-Pan Navigation...");
+    const prePanCamera = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const camBox = document.querySelector("[data-testid='minimap-camera-viewport']");
+        return {
+          camX: camBox ? parseFloat(camBox.getAttribute("x")) : null,
+          camY: camBox ? parseFloat(camBox.getAttribute("y")) : null,
+        };
+      })()`,
+      returnByValue: true,
+    });
+
+    const clickMinimap = await send("Runtime.evaluate", {
       expression: `(() => {
         const svg = document.querySelector("[data-testid='minimap-svg']");
-        if (!svg) return { error: "SVG minimap not found" };
+        if (!svg) return { ok: false, error: "Minimap SVG not found" };
         const rect = svg.getBoundingClientRect();
-        // Click on the bottom-right zone of the minimap (approx x: 190, y: 130 in SVG space)
-        const clientX = rect.left + rect.width * 0.75;
-        const clientY = rect.top + rect.height * 0.75;
+        // Click on southeastern zone of the minimap
+        const clientX = rect.left + rect.width * 0.8;
+        const clientY = rect.top + rect.height * 0.8;
         const evt = new MouseEvent("click", {
           bubbles: true,
           cancelable: true,
@@ -158,48 +239,110 @@ async function main() {
           clientY,
         });
         svg.dispatchEvent(evt);
-        return { success: true, rectLeft: rect.left, rectTop: rect.top, clientX, clientY };
+        return { ok: true, clientX, clientY };
       })()`,
       returnByValue: true,
     });
-    console.log("Minimap click dispatch:", minimapPanResult.result.value);
+    assert.strictEqual(clickMinimap.result.value?.ok, true, "Minimap click must be successfully dispatched");
 
-    await sleep(600); // Allow camera pan animation to settle
+    // Allow camera pan animation to settle
+    await sleep(800);
 
-    console.log("5. Capturing Post-Pan Office View (Camera panned via Minimap)...");
+    const postPanCamera = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const camBox = document.querySelector("[data-testid='minimap-camera-viewport']");
+        return {
+          camX: camBox ? parseFloat(camBox.getAttribute("x")) : null,
+          camY: camBox ? parseFloat(camBox.getAttribute("y")) : null,
+        };
+      })()`,
+      returnByValue: true,
+    });
+
+    const camDeltaX = Math.abs(postPanCamera.result.value.camX - prePanCamera.result.value.camX);
+    const camDeltaY = Math.abs(postPanCamera.result.value.camY - prePanCamera.result.value.camY);
+    console.log(`Pre-pan camera: (${prePanCamera.result.value.camX}, ${prePanCamera.result.value.camY}), Post-pan camera: (${postPanCamera.result.value.camX}, ${postPanCamera.result.value.camY})`);
+    assert(camDeltaX > 0.5 || camDeltaY > 0.5, `Camera viewport rectangle on minimap must measurably pan after click. Measured Δx=${camDeltaX}, Δy=${camDeltaY}`);
+    console.log(`✓ Minimap click-to-pan camera navigation confirmed: ΔcamX=${camDeltaX.toFixed(2)}, ΔcamY=${camDeltaY.toFixed(2)}`);
+
     const snap3 = await send("Page.captureScreenshot", { format: "png" });
     await fs.writeFile("docs/evidence/03_office_after_minimap_pan.png", Buffer.from(snap3.data, "base64"));
     console.log("-> Saved docs/evidence/03_office_after_minimap_pan.png");
 
-    // 6. Test Projects Page (Live Grounding & Disabled Filters)
-    console.log("6. Testing Projects Page in Live Mode (/app)...");
+    // 5. TEST PREVIEW EXIT ON OFFICE ROUTE (NO RE-ENTRY)
+    console.log("\n[Assertion 5] Testing Office Preview Exit and Routing State Synchronization...");
+    const exitPreview = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const btns = Array.from(document.querySelectorAll("button"));
+        const returnBtn = btns.find(b => b.textContent && b.textContent.includes("Return to Authoritative Live Backend"));
+        if (returnBtn) {
+          returnBtn.click();
+          return true;
+        }
+        return false;
+      })()`,
+      returnByValue: true,
+    });
+    assert.strictEqual(exitPreview.result.value, true, "Return to Authoritative Live Backend button must exist and be clicked");
+
+    await sleep(600);
+
+    const postExitAudit = await send("Runtime.evaluate", {
+      expression: `(() => {
+        const banner = Array.from(document.querySelectorAll("div")).find(d => d.textContent && d.textContent.includes("SAMPLE PREVIEW MODE"));
+        const urlSearch = window.location.search;
+        const headerText = document.querySelector("header")?.textContent || "";
+        const rightBadge = document.querySelector("aside")?.querySelector("span")?.textContent || "";
+        return {
+          hasBanner: !!banner,
+          urlSearch,
+          headerText,
+          rightBadge,
+        };
+      })()`,
+      returnByValue: true,
+    });
+    console.log("Post-exit office audit:", postExitAudit.result.value);
+    assert.strictEqual(postExitAudit.result.value.hasBanner, false, "Preview mode banner must disappear after exit");
+    assert(!postExitAudit.result.value.urlSearch.includes("preview=true"), `URL search must not contain preview=true. Current: ${postExitAudit.result.value.urlSearch}`);
+    assert(!postExitAudit.result.value.headerText.includes("Sample Preview"), "Header must not display Sample Preview after exit");
+    console.log("✓ Office preview mode exit verified cleanly without fixture re-entry.");
+
+    // 6. TEST PROJECTS PAGE LIVE GROUNDING & NEUTRAL STATUS
+    console.log("\n[Assertion 6] Testing Live Projects Page Grounding & Disabled Filters (/app)...");
     await send("Page.navigate", { url: "http://127.0.0.1:5173/app" });
-    await sleep(1500);
+    await sleep(2000);
 
     const liveProjectsAudit = await send("Runtime.evaluate", {
       expression: `(() => {
         const filterBtns = Array.from(document.querySelectorAll("button")).filter(b => ["All", "Active", "Planning", "Completed", "On Hold"].some(lbl => b.textContent && b.textContent.includes(lbl)));
         const disabledFilters = filterBtns.filter(b => b.disabled).map(b => b.textContent.trim());
         const enabledFilters = filterBtns.filter(b => !b.disabled).map(b => b.textContent.trim());
-        const offlineBanner = document.body.innerText.includes("Local backend is offline");
-        return { disabledFilters, enabledFilters, offlineBanner };
+        const offlineText = document.body.innerText.includes("offline") || document.body.innerText.includes("Offline");
+        return { disabledFilters, enabledFilters, offlineText };
       })()`,
       returnByValue: true,
     });
     console.log("Live Projects Page Audit:", liveProjectsAudit.result.value);
+    assert(liveProjectsAudit.result.value.disabledFilters.some(f => f.includes("Active")), "Active filter must be disabled in live mode");
+    assert(liveProjectsAudit.result.value.disabledFilters.some(f => f.includes("Planning")), "Planning filter must be disabled in live mode");
+    assert(liveProjectsAudit.result.value.disabledFilters.some(f => f.includes("Completed")), "Completed filter must be disabled in live mode");
+    assert(liveProjectsAudit.result.value.disabledFilters.some(f => f.includes("On Hold")), "On Hold filter must be disabled in live mode");
+    assert(liveProjectsAudit.result.value.enabledFilters.some(f => f.includes("All")), "All filter must remain enabled in live mode");
+    console.log("✓ Live projects filters verified: ungrounded lifecycle filters disabled, All enabled.");
 
     const snap4 = await send("Page.captureScreenshot", { format: "png" });
     await fs.writeFile("docs/evidence/04_projects_page_live_grounded.png", Buffer.from(snap4.data, "base64"));
     console.log("-> Saved docs/evidence/04_projects_page_live_grounded.png");
 
     ws.close();
-    console.log("=== ALL BROWSER INTERACTIONS DEMONSTRATED & VERIFIED SUCCESSFULLY ===");
+    console.log("\n=== ALL ASSERTIONS & BROWSER INTERACTIONS DEMONSTRATED AND PASSED ===");
   } finally {
     chromeProc.kill("SIGTERM");
   }
 }
 
 main().catch((err) => {
-  console.error("Verification failed:", err);
+  console.error("Verification failed with assertion error:", err);
   process.exit(1);
 });

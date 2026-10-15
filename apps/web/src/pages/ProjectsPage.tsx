@@ -26,7 +26,7 @@ function formatRelativeTime(dateString?: string | null): string {
   return `Updated ${Math.floor(diffSec / (7 * 86400))}w ago`;
 }
 
-type ProjectStatusType = "active" | "planning" | "completed" | "on_hold";
+type ProjectStatusType = "workspace" | "active" | "planning" | "completed" | "on_hold";
 
 export function getProjectStatus(
   project: ProjectResponse,
@@ -38,7 +38,7 @@ export function getProjectStatus(
       type: FIXTURE_PROJECT_METADATA[project.id].status,
     };
   }
-  return { label: "Active", type: "active" };
+  return { label: "Workspace", type: "workspace" };
 }
 
 export function getProjectRoles(
@@ -100,7 +100,7 @@ export const ProjectsPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!previewMode && statusFilter !== "all" && statusFilter !== "active") {
+    if (!previewMode && statusFilter !== "all") {
       setStatusFilter("all");
     }
   }, [previewMode, statusFilter]);
@@ -117,7 +117,7 @@ export const ProjectsPage: React.FC = () => {
 
   const filterTabs = [
     { id: "all", label: `All (${projects.length})`, disabled: false },
-    { id: "active", label: "Active", disabled: false },
+    { id: "active", label: "Active", disabled: !previewMode },
     { id: "planning", label: "Planning", disabled: !previewMode },
     { id: "completed", label: "Completed", disabled: !previewMode },
     { id: "on_hold", label: "On Hold", disabled: !previewMode },
@@ -125,6 +125,13 @@ export const ProjectsPage: React.FC = () => {
 
   const renderStatusBadge = (type: ProjectStatusType, label: string) => {
     switch (type) {
+      case "workspace":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono border border-zinc-700/60 text-zinc-300 bg-zinc-800/40">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+            <span>{label}</span>
+          </span>
+        );
       case "active":
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono border border-emerald-500/40 text-emerald-400 bg-emerald-500/10">
@@ -294,7 +301,7 @@ export const ProjectsPage: React.FC = () => {
                         </div>
                       ))}
                     </div>
-                    <span className="text-[11px]">{roles.length} agents</span>
+                    <span className="text-[11px]">{previewMode ? `${roles.length} agents` : `${roles.length} roster roles`}</span>
                   </div>
 
                   <div className="flex items-center justify-between pt-1">

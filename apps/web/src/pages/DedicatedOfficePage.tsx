@@ -130,7 +130,7 @@ const SCENARIO_EVENTS: Record<DemoScenario, ScenarioEventItem[]> = {
 
 export const DedicatedOfficePage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isPopup = searchParams.get("window") === "true" || searchParams.get("popup") === "true";
 
   const {
@@ -150,8 +150,8 @@ export const DedicatedOfficePage: React.FC = () => {
     toggleReducedMotion,
     isApprovalPending,
     setActiveRunId,
-    connectionStatus,
     setAgentsState,
+    cameraState,
     setCameraState,
     events,
   } = useOffice();
@@ -169,20 +169,24 @@ export const DedicatedOfficePage: React.FC = () => {
   const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
   const projectName = currentProject?.name || "personal-os";
 
-  const onlineAgentCount = Object.values(agentsState).filter(
+  const enabledRoleCount = Object.values(agentsState).filter(
     (a) => a.status !== "NOT_ACTIVATED"
   ).length;
 
-  const isOnline = !previewMode && isBackendAvailable && connectionStatus === "connected";
+  const activeAgentCount = Object.values(agentsState).filter(
+    (a) => a.status === "ACTIVE" || a.status === "WAITING_FOR_APPROVAL"
+  ).length;
+
+  const isConnected = !previewMode && isBackendAvailable;
   const statusLabel = previewMode
     ? `Sample Preview (4 agents)`
-    : isOnline
-    ? `${onlineAgentCount} agent${onlineAgentCount === 1 ? "" : "s"} online`
-    : `Offline (0 agents online)`;
+    : isConnected
+    ? `API Connected • ${activeAgentCount} active (${enabledRoleCount} role${enabledRoleCount === 1 ? "" : "s"} enabled)`
+    : `API Offline (0 active)`;
 
   const dotColor = previewMode
     ? "bg-amber-400"
-    : isOnline && onlineAgentCount > 0
+    : isConnected
     ? "bg-emerald-400"
     : "bg-zinc-500";
 
@@ -265,6 +269,20 @@ export const DedicatedOfficePage: React.FC = () => {
     });
   }, [enablePreviewMode, setAgentsState]);
 
+  const handleReturnToLive = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("preview");
+        next.delete("scenario");
+        return next;
+      },
+      { replace: true }
+    );
+    disablePreviewMode();
+    setScenarioApproval(null);
+  }, [setSearchParams, disablePreviewMode]);
+
   // URL scenario activation & cross-window parameter sync
   useEffect(() => {
     const urlRunId = searchParams.get("runId");
@@ -276,9 +294,9 @@ export const DedicatedOfficePage: React.FC = () => {
       setActiveRunId(effectiveRunId);
     }
 
-    const scenario = searchParams.get("scenario");
     if (searchParams.get("preview") === "true") {
       if (!previewMode) enablePreviewMode();
+      const scenario = searchParams.get("scenario");
       if (scenario === "engineer") {
         handleScenarioActiveEngineer();
       } else if (scenario === "approval") {
@@ -289,7 +307,7 @@ export const DedicatedOfficePage: React.FC = () => {
         handleScenarioReset();
       }
     }
-  }, [searchParams, projectId, currentProject, previewMode, enablePreviewMode, setActiveRunId, handleScenarioActiveEngineer, handleScenarioManagerApproval, handleScenarioWalk, handleScenarioReset]);
+  }, [searchParams, projectId, currentProject, setActiveRunId, enablePreviewMode, handleScenarioActiveEngineer, handleScenarioManagerApproval, handleScenarioWalk, handleScenarioReset]);
 
   const openOfficeInNewWindow = () => {
     const url = `/app/projects/${effectiveProjectId}/office?window=true`;
@@ -317,7 +335,7 @@ export const DedicatedOfficePage: React.FC = () => {
             </span>
             <button
               type="button"
-              onClick={disablePreviewMode}
+              onClick={handleReturnToLive}
               className="underline hover:text-black/80 font-bold text-[11px] ml-2"
             >
               [Return to Authoritative Live Backend]
@@ -529,7 +547,7 @@ export const DedicatedOfficePage: React.FC = () => {
                 <div className="text-[11px] text-[#8d93a5] font-mono">{projectName}</div>
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#141722] border border-[#222738] text-[#d2f832]">
-                {previewMode ? "4 AGENTS" : `${onlineAgentCount} AGENT${onlineAgentCount === 1 ? "" : "S"}`}
+                {previewMode ? "4 AGENTS" : `${activeAgentCount} ACTIVE • ${enabledRoleCount} ROLES`}
               </span>
             </div>
 
@@ -604,6 +622,10 @@ export const DedicatedOfficePage: React.FC = () => {
                   : isBackendAvailable
                   ? isWorking
                     ? "Executing active task"
+                    : liveState?.status === "WAITING_FOR_APPROVAL"
+                    ? "Awaiting approval"
+                    : liveState?.status === "NOT_ACTIVATED"
+                    ? "Not activated"
                     : "Standby (Idle)"
                   : "Standby (Offline)";
 
@@ -617,7 +639,15 @@ export const DedicatedOfficePage: React.FC = () => {
                     statusDot = "bg-emerald-400";
                   }
                 } else if (isBackendAvailable) {
-                  statusDot = isWorking ? "bg-[#38bdf8]" : "bg-emerald-400";
+                  if (liveState?.status === "ACTIVE") {
+                    statusDot = "bg-[#38bdf8]";
+                  } else if (liveState?.status === "WAITING_FOR_APPROVAL") {
+                    statusDot = "bg-[#f59e0b]";
+                  } else if (liveState?.status === "IDLE") {
+                    statusDot = "bg-zinc-400";
+                  } else {
+                    statusDot = "bg-zinc-600";
+                  }
                 }
 
                 return (
@@ -721,6 +751,7 @@ export const DedicatedOfficePage: React.FC = () => {
             <div className="pt-2">
               <OfficeMiniMap
                 onClose={() => setShowMiniMap(false)}
+                cameraState={cameraState}
                 livePositions={livePositions}
                 onNavigateCamera={(wx, wy) => {
                   if (canvasRef.current?.setCameraPosition) {

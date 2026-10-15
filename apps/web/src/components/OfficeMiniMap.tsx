@@ -1,19 +1,23 @@
 import React, { useRef } from "react";
 import { X } from "lucide-react";
+import type { CameraState } from "@daftar/office-scene";
 import { useOffice } from "../context/OfficeContext";
 
 interface OfficeMiniMapProps {
   onClose?: () => void;
   onNavigateCamera?: (worldX: number, worldY: number) => void;
   livePositions?: Record<string, { x: number; y: number }>;
+  cameraState?: CameraState | null;
 }
 
 export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
   onClose,
   onNavigateCamera,
   livePositions,
+  cameraState: propCameraState,
 }) => {
-  const { agentsState, selectedAgentId, selectAgent, cameraState } = useOffice();
+  const { agentsState, selectedAgentId, selectAgent, cameraState: contextCameraState } = useOffice();
+  const cameraState = propCameraState !== undefined ? propCameraState : contextCameraState;
   const svgRef = useRef<SVGSVGElement>(null);
 
   const sceneW = cameraState?.sceneWidth || 861;
@@ -151,6 +155,8 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
                   />
                 )}
                 <circle
+                  data-role={agent.role}
+                  data-agent-id={agent.id}
                   cx={mx}
                   cy={my}
                   r={isSelected ? 4 : 3}
@@ -164,6 +170,7 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
 
           {/* Active Camera Viewport Box (synchronously tracks pan and zoom) */}
           <rect
+            data-testid="minimap-camera-viewport"
             x={viewX}
             y={viewY}
             width={Math.max(16, viewW)}

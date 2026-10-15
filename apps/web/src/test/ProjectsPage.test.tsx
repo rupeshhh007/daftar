@@ -89,11 +89,13 @@ describe("ProjectsPage — Editorial Direction (Reference 01)", () => {
     expect(completedBtn).toBeDisabled();
     expect(onHoldBtn).toBeDisabled();
 
-    // All and Active buttons must remain enabled
-    const allBtn = screen.getByRole("button", { name: /^All/i });
+    // Active, Planning, Completed, On Hold lifecycle filters must be disabled in live mode
     const activeBtn = screen.getByRole("button", { name: /^Active$/i });
+    expect(activeBtn).toBeDisabled();
+
+    // All button must remain enabled
+    const allBtn = screen.getByRole("button", { name: /^All/i });
     expect(allBtn).not.toBeDisabled();
-    expect(activeBtn).not.toBeDisabled();
   });
 });
 
@@ -111,9 +113,9 @@ describe("getProjectStatus & getProjectRoles — Factual Live Grounding", () => 
     ];
 
     for (const proj of arbitraryLiveProjects) {
-      // In LIVE mode (previewMode = false), every project must be Active with full 4-agent roster
+      // In LIVE mode (previewMode = false), every project reports neutral Workspace status without invented lifecycle
       const status = getProjectStatus(proj, false);
-      expect(status).toEqual({ label: "Active", type: "active" });
+      expect(status).toEqual({ label: "Workspace", type: "workspace" });
 
       const roles = getProjectRoles(proj, false);
       expect(roles).toEqual(["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"]);
@@ -133,8 +135,8 @@ describe("getProjectStatus & getProjectRoles — Factual Live Grounding", () => 
     expect(getProjectStatus(crisis, true)).toEqual({ label: "On Hold", type: "on_hold" });
     expect(getProjectStatus(wordle, true)).toEqual({ label: "Completed", type: "completed" });
 
-    // When previewMode = false, even fixture projects return Active with full roster
-    expect(getProjectStatus(jansetu, false)).toEqual({ label: "Active", type: "active" });
+    // When previewMode = false, projects return neutral Workspace status
+    expect(getProjectStatus(jansetu, false)).toEqual({ label: "Workspace", type: "workspace" });
     expect(getProjectRoles(wordle, false)).toEqual(["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"]);
   });
 });
