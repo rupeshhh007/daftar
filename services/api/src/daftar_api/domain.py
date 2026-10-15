@@ -64,3 +64,55 @@ class EventType(StrEnum):
     APPROVAL_RESOLVED = "approval.resolved"
     RUN_FAILED = "run.failed"
     RUN_CANCELLED = "run.cancelled"
+
+
+class RuntimeAccountState(StrEnum):
+    CONNECTED = "CONNECTED"
+    REAUTH_REQUIRED = "REAUTH_REQUIRED"
+    DISCONNECTED = "DISCONNECTED"
+
+
+class ChatMessageRole(StrEnum):
+    USER = "USER"
+    ASSISTANT = "ASSISTANT"
+
+
+class ChatMessageState(StrEnum):
+    PENDING = "PENDING"
+    STREAMING = "STREAMING"
+    COMPLETED = "COMPLETED"
+    INTERRUPTED = "INTERRUPTED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+class CodingSessionState(StrEnum):
+    CREATED = "CREATED"
+    RUNNING = "RUNNING"
+    WAITING_FOR_APPROVAL = "WAITING_FOR_APPROVAL"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+class ToolApprovalState(StrEnum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    DENIED = "DENIED"
+
+
+class CodingEventType(StrEnum):
+    SESSION_STARTED = "coding.session_started"
+    FILE_INSPECTED = "coding.file_inspected"
+    EDIT_PROPOSED = "coding.edit_proposed"
+    EDIT_APPLIED = "coding.edit_applied"
+    COMMAND_STARTED = "coding.command_started"
+    COMMAND_COMPLETED = "coding.command_completed"
+    TEST_STARTED = "coding.test_started"
+    TEST_COMPLETED = "coding.test_completed"
+    APPROVAL_REQUIRED = "coding.approval_required"
+    APPROVAL_RESOLVED = "coding.approval_resolved"
+    AGENT_MESSAGE_DELTA = "coding.agent_message_delta"
+    SESSION_FAILED = "coding.session_failed"
+    SESSION_FINISHED = "coding.session_finished"
+    SESSION_CANCELLED = "coding.session_cancelled"

@@ -5,7 +5,9 @@ Read `BLUEPRINT.md` (or `docs/architecture.md` after copying into the repository
 ## Never compromise
 - No fake agent activity or predetermined success screens masquerading as live work. Component-only fixtures must be labeled.
 - No raw model internal reasoning exposed to end users.
-- No shell commands/GitHub writes in milestone 1.
+- No shell commands/GitHub writes in milestone 1, except the owner-authorized Milestone 1C local
+  Codex runner may execute approval-gated commands inside its dedicated isolated worktree. That
+  exception never permits automatic commit, push, deploy, GitHub credentials, or tool network access.
 - No credential in browser JS, Git, logs, screenshots or committed env files.
 - No bypass of type checking, tests, database constraints, approval checks, or lint to claim completion.
 - Do not add broad dependencies when simple established approaches suffice. Prefer clear code to clever abstractions.

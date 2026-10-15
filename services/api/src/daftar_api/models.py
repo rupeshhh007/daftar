@@ -25,10 +25,16 @@ from daftar_api.domain import (
     AgentRole,
     ApprovalDecision,
     ApprovalState,
+    ChatMessageRole,
+    ChatMessageState,
+    CodingEventType,
+    CodingSessionState,
     EventType,
     JobKind,
     JobState,
     RunState,
+    RuntimeAccountState,
+    ToolApprovalState,
 )
 
 LOCAL_WORKSPACE_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
@@ -271,3 +277,215 @@ class Job(TimestampMixin, Base):
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     run: Mapped[Run] = relationship(back_populates="jobs")
+
+
+class RuntimeAccount(TimestampMixin, Base):
+    __tablename__ = "runtime_accounts"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", "client_id", name="uq_runtime_account_identity"),
+        CheckConstraint(f"state IN ({enum_values(RuntimeAccountState)})", name="state_valid"),
+        Index("ix_runtime_accounts_active", "active"),
+        Index(
+            "uq_runtime_accounts_one_active",
+            "active",
+            unique=True,
+            postgresql_where=text("active IS TRUE"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    issuer: Mapped[str] = mapped_column(String(240), nullable=False)
+    subject: Mapped[str] = mapped_column(String(240), nullable=False)
+    client_id: Mapped[str] = mapped_column(String(240), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    display_name: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    state: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=RuntimeAccountState.CONNECTED.value
+    )
+    scopes: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class ChatConversation(TimestampMixin, Base):
+    __tablename__ = "chat_conversations"
+    __table_args__ = (
+        CheckConstraint("next_seq >= 1", name="next_seq_positive"),
+        Index("ix_chat_conversations_updated", "updated_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    next_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+    messages: Mapped[list[ChatMessage]] = relationship(
+        back_populates="conversation",
+        cascade="all, delete-orphan",
+        order_by="ChatMessage.seq",
+    )
+
+
+class ChatMessage(TimestampMixin, Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "seq", name="uq_chat_messages_conversation_seq"),
+        UniqueConstraint(
+            "conversation_id", "idempotency_key", name="uq_chat_messages_conversation_idempotency"
+        ),
+        CheckConstraint(f"role IN ({enum_values(ChatMessageRole)})", name="role_valid"),
+        CheckConstraint(f"state IN ({enum_values(ChatMessageState)})", name="state_valid"),
+        CheckConstraint("seq >= 1", name="seq_positive"),
+        Index("ix_chat_messages_conversation_created", "conversation_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("chat_conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    state: Mapped[str] = mapped_column(String(20), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    provider_response_id: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    conversation: Mapped[ChatConversation] = relationship(back_populates="messages")
+
+
+class RepositoryRegistration(TimestampMixin, Base):
+    __tablename__ = "repository_registrations"
+    __table_args__ = (UniqueConstraint("canonical_path", name="uq_repository_canonical_path"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    canonical_path: Mapped[str] = mapped_column(Text, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    current_branch: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    dirty: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    write_approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    coding_sessions: Mapped[list[CodingSession]] = relationship(back_populates="repository")
+
+
+class CodingSession(TimestampMixin, Base):
+    __tablename__ = "coding_sessions"
+    __table_args__ = (
+        CheckConstraint(f"state IN ({enum_values(CodingSessionState)})", name="state_valid"),
+        CheckConstraint("next_seq >= 1", name="next_seq_positive"),
+        CheckConstraint("inference_turns >= 0", name="inference_turns_nonnegative"),
+        CheckConstraint("retry_count >= 0", name="retry_count_nonnegative"),
+        Index("ix_coding_sessions_repository_created", "repository_id", "created_at"),
+        Index("ix_coding_sessions_state", "state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    repository_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("repository_registrations.id", ondelete="RESTRICT"), nullable=False
+    )
+    task: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    state: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=CodingSessionState.CREATED.value
+    )
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    next_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    thread_id: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    turn_id: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    workspace_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    final_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    diff_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    diff_stat: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    inference_turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+    repository: Mapped[RepositoryRegistration] = relationship(back_populates="coding_sessions")
+    events: Mapped[list[CodingEvent]] = relationship(
+        back_populates="session", cascade="all, delete-orphan", order_by="CodingEvent.seq"
+    )
+    approvals: Mapped[list[ToolApproval]] = relationship(
+        back_populates="session", cascade="all, delete-orphan"
+    )
+
+
+class CodingEvent(Base):
+    __tablename__ = "coding_events"
+    __table_args__ = (
+        UniqueConstraint("session_id", "seq", name="uq_coding_events_session_seq"),
+        CheckConstraint("seq >= 1", name="seq_positive"),
+        CheckConstraint(f"event_type IN ({enum_values(CodingEventType)})", name="event_type_valid"),
+        Index("ix_coding_events_replay", "session_id", "seq"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("coding_sessions.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    session: Mapped[CodingSession] = relationship(back_populates="events")
+
+
+class ToolApproval(TimestampMixin, Base):
+    __tablename__ = "tool_approvals"
+    __table_args__ = (
+        UniqueConstraint("session_id", "request_id", name="uq_tool_approvals_session_request"),
+        CheckConstraint(f"state IN ({enum_values(ToolApprovalState)})", name="state_valid"),
+        CheckConstraint(
+            "(state = 'PENDING' AND decided_by IS NULL AND decided_at IS NULL) OR "
+            "(state IN ('APPROVED', 'DENIED') AND decided_by IS NOT NULL "
+            "AND decided_at IS NOT NULL)",
+            name="decision_consistent",
+        ),
+        Index("ix_tool_approvals_session_state", "session_id", "state"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("coding_sessions.id", ondelete="CASCADE"), nullable=False
+    )
+    request_id: Mapped[str] = mapped_column(String(240), nullable=False)
+    request_method: Mapped[str] = mapped_column(String(120), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    command: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    cwd: Mapped[str | None] = mapped_column(Text, nullable=True)
+    state: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=ToolApprovalState.PENDING.value
+    )
+    decided_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    session: Mapped[CodingSession] = relationship(back_populates="approvals")
+
+
+class UsageRecord(TimestampMixin, Base):
+    __tablename__ = "usage_records"
+    __table_args__ = (Index("ix_usage_records_session_created", "session_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    provider: Mapped[str] = mapped_column(String(80), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    operation: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    inference_turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    separately_billed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

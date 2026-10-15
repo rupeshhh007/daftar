@@ -1,0 +1,20 @@
+{
+  "id": "b97280b1-35ca-4b45-9f9d-3c321538550d",
+  "repository_id": "afe93e77-71ce-43cc-8486-28d622f04cb3",
+  "task": "Add a health-check endpoint and a test.",
+  "model": "gpt-6.1-sol",
+  "mode": "workspace_write",
+  "state": "WAITING_FOR_APPROVAL",
+  "next_seq": 6,
+  "thread_id": "thr_example",
+  "workspace_path": "/Users/example/.local/share/daftar/worktrees/b97280b1-35ca-4b45-9f9d-3c321538550d",
+  "final_message": null,
+  "diff_text": null,
+  "diff_stat": null,
+  "error_code": null,
+  "inference_turns": 1,
+  "retry_count": 0,
+  "created_at": "2026-10-14T09:00:00Z",
+  "started_at": "2026-10-14T09:00:02Z",
+  "completed_at": null
+}
