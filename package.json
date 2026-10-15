@@ -4,7 +4,11 @@
   "packageManager": "pnpm@10.13.1",
   "scripts": {
     "contracts:generate": "pnpm --filter @daftar/contracts generate",
-    "contracts:check": "pnpm --filter @daftar/contracts check"
+    "contracts:check": "pnpm --filter @daftar/contracts check",
+    "build": "pnpm -r build",
+    "check": "pnpm -r check",
+    "test": "pnpm -r test",
+    "dev": "pnpm --filter @daftar/web dev"
   },
   "devDependencies": {
     "openapi-typescript": "^7.10.1",

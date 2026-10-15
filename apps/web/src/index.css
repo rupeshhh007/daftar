@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    min-height: 100%;
+  }
+
+  body {
+    background-color: #0c0d11;
+    color: #edebe6;
+    overflow-x: hidden;
+  }
+}
+
+/* Custom minimal dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #12141a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232634;
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3d445c;
+}
+
+@layer components {
+  /* Neobrutalist button & element classes */
+  .btn-neo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-weight: 700;
+    border: 2px solid #0e1017;
+    box-shadow: 2px 2px 0px #0e1017;
+    border-radius: 6px;
+    transition: all 0.12s ease-in-out;
+  }
+
+  .btn-neo:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px #0e1017;
+  }
+
+  .btn-neo:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0px #0e1017;
+  }
+}
+
+/* Pixel art crisp rendering */
+.pixelated {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}

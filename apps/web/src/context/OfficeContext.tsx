@@ -1,0 +1,206 @@
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import {
+  OfficeEventAdapter,
+  type AgentVisualState,
+  type AgentVisualStateMap,
+  type CameraState,
+} from "@daftar/office-scene";
+import {
+  FIXTURE_EVENTS,
+  FIXTURE_RUN_SNAPSHOT,
+  FIXTURE_AGENTS,
+} from "../fixtures/contractFixtures";
+import type {
+  ConnectionStatus,
+  EventEnvelope,
+  RunSnapshotResponse,
+} from "../types";
+import { useProjects } from "./ProjectContext";
+import { RunEventSubscriber } from "../api/events";
+
+interface OfficeContextValue {
+  agentsState: AgentVisualStateMap;
+  selectedAgent: AgentVisualState | null;
+  selectedAgentId: string | null;
+  events: EventEnvelope[];
+  runSnapshot: RunSnapshotResponse | null;
+  connectionStatus: ConnectionStatus;
+  reducedMotion: boolean;
+  isApprovalPending: boolean;
+  activeRunId: string | null;
+  cameraState: CameraState | null;
+  setCameraState: (camera: CameraState) => void;
+  selectAgent: (agentId: string | null) => void;
+  applyEvent: (event: EventEnvelope) => void;
+  setSnapshot: (snapshot: RunSnapshotResponse | null) => void;
+  setActiveRunId: (runId: string | null) => void;
+  toggleReducedMotion: () => void;
+  setAgentsState: React.Dispatch<React.SetStateAction<AgentVisualStateMap>>;
+}
+
+const OfficeContext = createContext<OfficeContextValue | null>(null);
+
+export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { agents, currentProject, previewMode, isBackendAvailable } = useProjects();
+
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [runSnapshot, setRunSnapshot] = useState<RunSnapshotResponse | null>(null);
+  const [events, setEvents] = useState<EventEnvelope[]>([]);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
+  const [cameraState, setCameraState] = useState<CameraState | null>(null);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+    return false;
+  });
+
+  const [agentsState, setAgentsState] = useState<AgentVisualStateMap>({});
+  const subscriberRef = useRef<RunEventSubscriber | null>(null);
+  const appliedEventKeys = useRef<Set<string>>(new Set());
+
+  // Clear events and run state when switching projects to prevent state leakage
+  useEffect(() => {
+    setActiveRunId(null);
+    setRunSnapshot(null);
+    setEvents([]);
+    setSelectedAgentId(null);
+    appliedEventKeys.current.clear();
+    if (subscriberRef.current) {
+      subscriberRef.current.disconnect();
+      subscriberRef.current = null;
+    }
+  }, [currentProject?.id]);
+
+  // Initialize and reconcile visual state from agents and current snapshot
+  useEffect(() => {
+    if (previewMode) {
+      setRunSnapshot(FIXTURE_RUN_SNAPSHOT);
+      setEvents(FIXTURE_EVENTS);
+      setConnectionStatus("preview_mode");
+      const previewAgents = agents.length > 0 ? agents : FIXTURE_AGENTS;
+      const initial = OfficeEventAdapter.reconcileFromSnapshot(
+        previewAgents,
+        FIXTURE_RUN_SNAPSHOT
+      );
+      setAgentsState(initial);
+      return;
+    }
+
+    if (agents.length === 0) {
+      setAgentsState({});
+      setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
+      return;
+    }
+
+    const initial = OfficeEventAdapter.reconcileFromSnapshot(agents, runSnapshot);
+    setAgentsState(initial);
+
+    // If no active run is being streamed, report backend connectivity status truthfully
+    if (!activeRunId) {
+      setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
+    }
+  }, [agents, previewMode, runSnapshot, isBackendAvailable, activeRunId]);
+
+  // Wire live event subscriber lifecycle when activeRunId is set and not in preview mode
+  useEffect(() => {
+    if (previewMode || !activeRunId || !isBackendAvailable) {
+      if (subscriberRef.current) {
+        subscriberRef.current.disconnect();
+        subscriberRef.current = null;
+      }
+      return;
+    }
+
+    const subscriber = new RunEventSubscriber({
+      runId: activeRunId,
+      onEvent: (event) => {
+        applyEvent(event);
+      },
+      onStatusChange: (status) => {
+        setConnectionStatus(status);
+      },
+      onError: (err) => {
+        console.warn("Event subscriber encountered error:", err);
+      },
+    });
+
+    subscriberRef.current = subscriber;
+    subscriber.connect();
+
+    return () => {
+      subscriber.disconnect();
+      subscriberRef.current = null;
+    };
+  }, [activeRunId, previewMode, isBackendAvailable]);
+
+  const selectAgent = useCallback((agentId: string | null) => {
+    setSelectedAgentId(agentId);
+  }, []);
+
+  const applyEvent = useCallback((event: EventEnvelope) => {
+    const key = `${event.run_id}:${event.run_seq}`;
+    if (appliedEventKeys.current.has(key)) {
+      // Event already applied idempotently; ignore duplicate
+      return;
+    }
+    appliedEventKeys.current.add(key);
+
+    setEvents((prev) => {
+      if (prev.some((e) => `${e.run_id}:${e.run_seq}` === key)) return prev;
+      return [...prev, event];
+    });
+
+    setAgentsState((current) => OfficeEventAdapter.applyEvent(current, event));
+  }, []);
+
+  const setSnapshot = useCallback(
+    (snapshot: RunSnapshotResponse | null) => {
+      setRunSnapshot(snapshot);
+      if (agents.length > 0) {
+        setAgentsState(OfficeEventAdapter.reconcileFromSnapshot(agents, snapshot));
+      }
+    },
+    [agents]
+  );
+
+  const toggleReducedMotion = useCallback(() => {
+    setReducedMotion((prev) => !prev);
+  }, []);
+
+  const selectedAgent = selectedAgentId ? agentsState[selectedAgentId] || null : null;
+  const isApprovalPending = runSnapshot?.run.state === "AWAITING_APPROVAL";
+
+  return (
+    <OfficeContext.Provider
+      value={{
+        agentsState,
+        selectedAgent,
+        selectedAgentId,
+        events,
+        runSnapshot,
+        connectionStatus,
+        reducedMotion,
+        isApprovalPending,
+        activeRunId,
+        cameraState,
+        setCameraState,
+        selectAgent,
+        applyEvent,
+        setSnapshot,
+        setActiveRunId,
+        toggleReducedMotion,
+        setAgentsState,
+      }}
+    >
+      {children}
+    </OfficeContext.Provider>
+  );
+};
+
+export const useOffice = (): OfficeContextValue => {
+  const ctx = useContext(OfficeContext);
+  if (!ctx) throw new Error("useOffice must be used within OfficeProvider");
+  return ctx;
+};
