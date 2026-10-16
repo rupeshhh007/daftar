@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,8 @@ from daftar_api.domain import (
     ToolApprovalState,
 )
 from daftar_api.errors import ApiError
+from daftar_api.execution_service import capability_set_fingerprint
+from daftar_api.executors import ExecutorCapabilities
 from daftar_api.models import (
     ChatConversation,
     ChatMessage,
@@ -172,6 +175,118 @@ def test_chat_crud_contract_uses_local_session(client: TestClient) -> None:
     assert detail.status_code == 200
     assert [message["role"] for message in detail.json()["messages"]] == ["USER", "ASSISTANT"]
     assert [message["seq"] for message in detail.json()["messages"]] == [1, 2]
+
+
+def test_execution_recommendation_requires_explicit_idempotent_confirmation(
+    db_session: Session,
+    client: TestClient,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    capability = ExecutorCapabilities(
+        provider_id="codex",
+        display_name="Codex",
+        enabled=True,
+        installed=True,
+        authenticated=True,
+        available=True,
+        read_only_supported=True,
+        workspace_write_supported=True,
+        streaming_events_supported=True,
+        human_approvals_supported=True,
+        network_control_supported=True,
+        cancellation_supported=True,
+        known_version="codex-test",
+        availability_reason=None,
+        usage_information="Unavailable",
+    )
+
+    async def capabilities(*, codex_authenticated: bool):  # type: ignore[no-untyped-def]
+        assert codex_authenticated is True
+        return [capability]
+
+    launched: list[uuid.UUID] = []
+    monkeypatch.setattr("daftar_api.runtime_api._codex_authenticated", lambda _db: True)
+    monkeypatch.setattr("daftar_api.runtime_api.executor_registry.list", capabilities)
+    monkeypatch.setattr("daftar_api.runtime_api.coding_runtime.launch", launched.append)
+    repository = RepositoryRegistration(
+        canonical_path=str(tmp_path),
+        display_name="sample",
+        current_branch="main",
+        dirty=False,
+        write_approved_at=datetime.now(UTC),
+    )
+    db_session.add(repository)
+    db_session.flush()
+
+    origin = "http://localhost:5173"
+    local_session = client.post("/api/v1/runtime/session", headers={"Origin": origin})
+    headers = {
+        "Origin": origin,
+        "X-Daftar-CSRF": local_session.json()["csrf_token"],
+    }
+    recommended = client.post(
+        "/api/v1/runtime/execution-recommendations",
+        headers=headers,
+        json={
+            "repository_id": str(repository.id),
+            "task": "Implement a safe endpoint",
+            "mode": "workspace_write",
+        },
+    )
+    assert recommended.status_code == 201
+    assert recommended.json()["state"] == "AWAITING_CONFIRMATION"
+    assert launched == []
+
+    confirmation = {
+        "provider_id": "codex",
+        "model": "gpt-test",
+        "capability_fingerprint": capability_set_fingerprint([capability]),
+        "allow_network_tools": False,
+        "max_duration_seconds": 600,
+    }
+    oversized = client.post(
+        f"/api/v1/runtime/execution-requests/{recommended.json()['id']}/confirm",
+        headers={**headers, "Idempotency-Key": "confirm-too-long"},
+        json={**confirmation, "max_duration_seconds": 7201},
+    )
+    assert oversized.status_code == 409
+    assert oversized.json()["error"]["code"] == "EXECUTION_LIMIT_EXCEEDS_POLICY"
+    assert launched == []
+    confirmed = client.post(
+        f"/api/v1/runtime/execution-requests/{recommended.json()['id']}/confirm",
+        headers={**headers, "Idempotency-Key": "confirm-safe-endpoint"},
+        json=confirmation,
+    )
+    replay = client.post(
+        f"/api/v1/runtime/execution-requests/{recommended.json()['id']}/confirm",
+        headers={**headers, "Idempotency-Key": "confirm-safe-endpoint"},
+        json=confirmation,
+    )
+    assert confirmed.status_code == 202
+    assert replay.status_code == 202
+    assert replay.json()["idempotent_replay"] is True
+    assert confirmed.json()["session"]["id"] == replay.json()["session"]["id"]
+    assert launched == [uuid.UUID(confirmed.json()["session"]["id"])]
+
+    handoff = client.post(
+        "/api/v1/runtime/execution-recommendations",
+        headers=headers,
+        json={
+            "repository_id": str(repository.id),
+            "task": "A request that should be cancelled",
+            "mode": "read_only",
+        },
+    )
+    cancelled = client.post(
+        f"/api/v1/runtime/execution-requests/{handoff.json()['id']}/cancel", headers=headers
+    )
+    cancelled_again = client.post(
+        f"/api/v1/runtime/execution-requests/{handoff.json()['id']}/cancel", headers=headers
+    )
+    assert cancelled.status_code == 200
+    assert cancelled_again.status_code == 200
+    assert cancelled.json()["state"] == "CANCELLED"
 
 
 def test_no_runtime_model_contains_provider_token_columns(db_session: Session) -> None:

@@ -4,6 +4,29 @@ The canonical product specification is [`../BLUEPRINT.md`](../BLUEPRINT.md). Mil
 durable mission substrate while intentionally deferring Gemini/LangGraph execution, the dashboard,
 and the office.
 
+## Authorized runtime evolution
+
+The original blueprint excludes repository modification and shell execution from Milestone 1. The
+later owner-authorized subscription runtime creates a narrow exception: an explicitly confirmed
+local coding task may run through an approved executor only in a dedicated isolated Git worktree,
+with no automatic commit, push, merge, deployment, or GitHub write. Milestone 1D-A preserves that
+exception and does not change the mission-planning state machine. On `main`, missions remain queued;
+the separate unmerged LangGraph planning work is not copied into this branch.
+
+Provider routing is deterministic and non-inferential. A durable `execution_requests` record stores
+the task, repository, mode, recommendation, and capability fingerprint. A separate idempotent
+confirmation locks that record and the registered repository, revalidates capabilities, persists
+the exact confirmed configuration, creates one coding session, and only then schedules the existing
+Codex runtime. PostgreSQL advisory and row locks prevent two providers from creating simultaneous
+active sessions for the same repository. Existing Codex endpoints remain compatible.
+
+The official Antigravity headless interface is represented by a bounded `agy -p ... --output-format
+stream-json --sandbox` parser. It rejects missing terminal results and exit-zero tool denials, uses a
+minimal environment, bounds output, redacts retained events, and terminates the process group on
+timeout/cancellation. Production launch remains unavailable until installation, authentication,
+and the requested permission boundary can be verified without hidden inference or credential
+inspection. This is an explicit safety limitation, not simulated availability.
+
 ## Mission transaction boundary
 
 Creating a mission uses PostgreSQL's unique `(project_id, idempotency_key)` constraint plus

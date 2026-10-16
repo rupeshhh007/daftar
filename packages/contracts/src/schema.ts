@@ -380,6 +380,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runtime/coding-sessions/{session_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Execution Evidence */
+        get: operations["get_execution_evidence_api_v1_runtime_coding_sessions__session_id__evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/coding-sessions/{session_id}/handoff-recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recommend Handoff */
+        post: operations["recommend_handoff_api_v1_runtime_coding_sessions__session_id__handoff_recommendations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runtime/connection": {
         parameters: {
             query?: never;
@@ -445,6 +479,108 @@ export interface paths {
         put?: never;
         /** Send Chat Message */
         post: operations["send_chat_message_api_v1_runtime_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/execution-recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recommend Execution */
+        post: operations["recommend_execution_api_v1_runtime_execution_recommendations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/execution-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Execution Request */
+        get: operations["get_execution_request_api_v1_runtime_execution_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/execution-requests/{request_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Execution Request */
+        post: operations["cancel_execution_request_api_v1_runtime_execution_requests__request_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/execution-requests/{request_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Execution */
+        post: operations["confirm_execution_api_v1_runtime_execution_requests__request_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/executors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Executors */
+        get: operations["list_executors_api_v1_runtime_executors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/executors/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Executor */
+        get: operations["get_executor_api_v1_runtime_executors__provider_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -806,6 +942,8 @@ export interface components {
             id: string;
             /** Inference Turns */
             inference_turns: number;
+            /** Max Duration Seconds */
+            max_duration_seconds: number;
             /**
              * Mode
              * @enum {string}
@@ -815,6 +953,10 @@ export interface components {
             model: string;
             /** Next Seq */
             next_seq: number;
+            /** Provider Id */
+            provider_id: string;
+            /** Provider Version */
+            provider_version: string | null;
             /**
              * Repository Id
              * Format: uuid
@@ -988,6 +1130,180 @@ export interface components {
          * @enum {string}
          */
         EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled";
+        /** ExecutionConfirmation */
+        ExecutionConfirmation: {
+            /**
+             * Allow Network Tools
+             * @default false
+             * @constant
+             */
+            allow_network_tools: false;
+            /** Capability Fingerprint */
+            capability_fingerprint: string;
+            /** Max Duration Seconds */
+            max_duration_seconds: number;
+            /** Model */
+            model: string;
+            /**
+             * Provider Id
+             * @enum {string}
+             */
+            provider_id: "codex" | "antigravity";
+        };
+        /** ExecutionConfirmationResponse */
+        ExecutionConfirmationResponse: {
+            /** Idempotent Replay */
+            idempotent_replay: boolean;
+            request: components["schemas"]["ExecutionRequestResponse"];
+            session: components["schemas"]["CodingSessionResponse"];
+        };
+        /** ExecutionEvidenceResponse */
+        ExecutionEvidenceResponse: {
+            /** Approvals Observed */
+            approvals_observed: number;
+            /** Changed Files Manifest */
+            changed_files_manifest: string | null;
+            /** Commands Observed */
+            commands_observed: number;
+            /** Deterministic Checks */
+            deterministic_checks: string[];
+            /** Diff Text */
+            diff_text: string | null;
+            /** Evidence Complete */
+            evidence_complete: boolean;
+            /** Final Message */
+            final_message: string | null;
+            /**
+             * Human Review Status
+             * @default pending
+             * @constant
+             */
+            human_review_status: "pending";
+            /** Provider Errors */
+            provider_errors: string[];
+            /** Provider Id */
+            provider_id: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            terminal_state: components["schemas"]["CodingSessionState"];
+            /** Tests Observed */
+            tests_observed: number;
+        };
+        /** ExecutionRecommendationCreate */
+        ExecutionRecommendationCreate: {
+            /**
+             * Mode
+             * @default workspace_write
+             * @enum {string}
+             */
+            mode: "read_only" | "workspace_write";
+            /** Preferred Provider */
+            preferred_provider?: ("codex" | "antigravity") | null;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Task */
+            task: string;
+        };
+        /** ExecutionRequestResponse */
+        ExecutionRequestResponse: {
+            /** Capability Fingerprint */
+            capability_fingerprint: string;
+            /** Coding Session Id */
+            coding_session_id: string | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed Configuration */
+            confirmed_configuration: {
+                [key: string]: unknown;
+            } | null;
+            /** Confirmed Model */
+            confirmed_model: string | null;
+            /** Confirmed Provider */
+            confirmed_provider: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "read_only" | "workspace_write";
+            /** Parent Session Id */
+            parent_session_id: string | null;
+            /** Preferred Provider */
+            preferred_provider: string | null;
+            /** Recommendation */
+            recommendation: components["schemas"]["ProviderRecommendation"][];
+            /** Recommended Provider */
+            recommended_provider: string | null;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            state: components["schemas"]["ExecutionRequestState"];
+            /** Task */
+            task: string;
+        };
+        /**
+         * ExecutionRequestState
+         * @enum {string}
+         */
+        ExecutionRequestState: "AWAITING_CONFIRMATION" | "CONFIRMED" | "CANCELLED";
+        /** ExecutorCapabilityResponse */
+        ExecutorCapabilityResponse: {
+            /** Authenticated */
+            authenticated: boolean | null;
+            /** Availability Reason */
+            availability_reason: string | null;
+            /** Available */
+            available: boolean;
+            /** Cancellation Supported */
+            cancellation_supported: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Human Approvals Supported */
+            human_approvals_supported: boolean;
+            /** Installed */
+            installed: boolean;
+            /** Known Version */
+            known_version: string | null;
+            /** Network Control Supported */
+            network_control_supported: boolean | null;
+            /**
+             * Provider Id
+             * @enum {string}
+             */
+            provider_id: "codex" | "antigravity";
+            /** Read Only Supported */
+            read_only_supported: boolean;
+            /** Streaming Events Supported */
+            streaming_events_supported: boolean;
+            /** Usage Information */
+            usage_information: string;
+            /** Workspace Write Supported */
+            workspace_write_supported: boolean;
+        };
+        /** ExecutorListResponse */
+        ExecutorListResponse: {
+            /** Items */
+            items: components["schemas"]["ExecutorCapabilityResponse"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -1131,6 +1447,24 @@ export interface components {
              * Format: uuid
              */
             workspace_id: string;
+        };
+        /** ProviderRecommendation */
+        ProviderRecommendation: {
+            /** Compatible */
+            compatible: boolean;
+            /** Limitations */
+            limitations: string[];
+            /**
+             * Provider Id
+             * @enum {string}
+             */
+            provider_id: "codex" | "antigravity";
+            /** Reason */
+            reason: string;
+            /** Repository Authorization Required */
+            repository_authorization_required: boolean;
+            /** Usage Information */
+            usage_information: string;
         };
         /** RepositoryCreate */
         RepositoryCreate: {
@@ -2283,6 +2617,68 @@ export interface operations {
             };
         };
     };
+    get_execution_evidence_api_v1_runtime_coding_sessions__session_id__evidence_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionEvidenceResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    recommend_handoff_api_v1_runtime_coding_sessions__session_id__handoff_recommendations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionRequestResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     connection_status_api_v1_runtime_connection_get: {
         parameters: {
             query?: never;
@@ -2493,6 +2889,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatAcceptedResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    recommend_execution_api_v1_runtime_execution_recommendations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecutionRecommendationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionRequestResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_execution_request_api_v1_runtime_execution_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionRequestResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_execution_request_api_v1_runtime_execution_requests__request_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionRequestResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_execution_api_v1_runtime_execution_requests__request_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecutionConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutionConfirmationResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_executors_api_v1_runtime_executors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutorListResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_executor_api_v1_runtime_executors__provider_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecutorCapabilityResponse"];
                 };
             };
             /** @description Unprocessable Content */

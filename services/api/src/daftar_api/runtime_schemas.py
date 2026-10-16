@@ -11,6 +11,7 @@ from daftar_api.domain import (
     ChatMessageState,
     CodingEventType,
     CodingSessionState,
+    ExecutionRequestState,
     RuntimeAccountState,
     ToolApprovalState,
 )
@@ -48,6 +49,71 @@ class RuntimeCapabilitiesResponse(RuntimeModel):
     usage_remaining: None = None
     usage_display: Literal["Unavailable"] = "Unavailable"
     capabilities: list[CapabilityItem]
+
+
+class ExecutorCapabilityResponse(RuntimeModel):
+    provider_id: Literal["codex", "antigravity"]
+    display_name: str
+    enabled: bool
+    installed: bool
+    authenticated: bool | None
+    available: bool
+    read_only_supported: bool
+    workspace_write_supported: bool
+    streaming_events_supported: bool
+    human_approvals_supported: bool
+    network_control_supported: bool | None
+    cancellation_supported: bool
+    known_version: str | None
+    availability_reason: str | None
+    usage_information: str
+
+
+class ExecutorListResponse(RuntimeModel):
+    items: list[ExecutorCapabilityResponse]
+
+
+class ExecutionRecommendationCreate(RuntimeModel):
+    repository_id: uuid.UUID
+    task: NonBlankText
+    mode: Literal["read_only", "workspace_write"] = "workspace_write"
+    preferred_provider: Literal["codex", "antigravity"] | None = None
+
+
+class ProviderRecommendation(RuntimeModel):
+    provider_id: Literal["codex", "antigravity"]
+    compatible: bool
+    reason: str
+    limitations: list[str]
+    repository_authorization_required: bool
+    usage_information: str
+
+
+class ExecutionRequestResponse(RuntimeModel):
+    id: uuid.UUID
+    repository_id: uuid.UUID
+    task: str
+    mode: Literal["read_only", "workspace_write"]
+    preferred_provider: str | None
+    recommended_provider: str | None
+    recommendation: list[ProviderRecommendation]
+    capability_fingerprint: str
+    state: ExecutionRequestState
+    confirmed_provider: str | None
+    confirmed_model: str | None
+    confirmed_configuration: dict[str, Any] | None
+    confirmed_at: datetime | None
+    coding_session_id: uuid.UUID | None
+    parent_session_id: uuid.UUID | None
+    created_at: datetime
+
+
+class ExecutionConfirmation(RuntimeModel):
+    provider_id: Literal["codex", "antigravity"]
+    model: ShortText
+    capability_fingerprint: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    allow_network_tools: Literal[False] = False
+    max_duration_seconds: int = Field(ge=60, le=14_400)
 
 
 class RuntimeAccountResponse(RuntimeModel):
@@ -171,6 +237,8 @@ class CodingSessionResponse(RuntimeModel):
     repository_id: uuid.UUID
     task: str
     model: str
+    provider_id: str
+    provider_version: str | None
     mode: Literal["read_only", "workspace_write"]
     state: CodingSessionState
     next_seq: int
@@ -182,9 +250,32 @@ class CodingSessionResponse(RuntimeModel):
     error_code: str | None
     inference_turns: int
     retry_count: int
+    max_duration_seconds: int
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None
+
+
+class ExecutionConfirmationResponse(RuntimeModel):
+    request: ExecutionRequestResponse
+    session: CodingSessionResponse
+    idempotent_replay: bool
+
+
+class ExecutionEvidenceResponse(RuntimeModel):
+    session_id: uuid.UUID
+    provider_id: str
+    terminal_state: CodingSessionState
+    changed_files_manifest: str | None
+    diff_text: str | None
+    final_message: str | None
+    commands_observed: int
+    tests_observed: int
+    approvals_observed: int
+    provider_errors: list[str]
+    deterministic_checks: list[str]
+    human_review_status: Literal["pending"] = "pending"
+    evidence_complete: bool
 
 
 class CodingEventResponse(RuntimeModel):

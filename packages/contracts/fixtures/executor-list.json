@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "provider_id": "codex",
+      "display_name": "Codex",
+      "enabled": true,
+      "installed": true,
+      "authenticated": true,
+      "available": true,
+      "read_only_supported": true,
+      "workspace_write_supported": true,
+      "streaming_events_supported": true,
+      "human_approvals_supported": true,
+      "network_control_supported": true,
+      "cancellation_supported": true,
+      "known_version": "codex-cli 1.0",
+      "availability_reason": null,
+      "usage_information": "ChatGPT plan allowance is not programmatically available"
+    },
+    {
+      "provider_id": "antigravity",
+      "display_name": "Google Antigravity",
+      "enabled": false,
+      "installed": false,
+      "authenticated": null,
+      "available": false,
+      "read_only_supported": false,
+      "workspace_write_supported": true,
+      "streaming_events_supported": true,
+      "human_approvals_supported": false,
+      "network_control_supported": null,
+      "cancellation_supported": true,
+      "known_version": null,
+      "availability_reason": "Antigravity execution is disabled by local configuration",
+      "usage_information": "Allowance and billing status are not exposed by the CLI"
+    }
+  ]
+}

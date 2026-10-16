@@ -1,0 +1,27 @@
+{
+  "id": "10000000-0000-4000-8000-000000000001",
+  "repository_id": "20000000-0000-4000-8000-000000000002",
+  "task": "Add a health endpoint and regression tests.",
+  "mode": "workspace_write",
+  "preferred_provider": null,
+  "recommended_provider": "codex",
+  "recommendation": [
+    {
+      "provider_id": "codex",
+      "compatible": true,
+      "reason": "Best available deterministic match for this task and mode",
+      "limitations": [],
+      "repository_authorization_required": false,
+      "usage_information": "ChatGPT plan allowance is not programmatically available"
+    }
+  ],
+  "capability_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "state": "AWAITING_CONFIRMATION",
+  "confirmed_provider": null,
+  "confirmed_model": null,
+  "confirmed_configuration": null,
+  "confirmed_at": null,
+  "coding_session_id": null,
+  "parent_session_id": null,
+  "created_at": "2026-10-16T10:00:00Z"
+}
