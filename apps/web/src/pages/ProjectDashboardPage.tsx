@@ -2,10 +2,8 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   Plus,
-  BarChart2,
   Loader2,
   CheckCircle2,
-  Clock,
   CheckSquare,
   Activity,
   Settings,
@@ -14,7 +12,6 @@ import {
   Shield,
   Code,
   FileCode,
-  Check,
   Search,
   FileText,
 } from "lucide-react";
@@ -119,8 +116,8 @@ export const ProjectDashboardPage: React.FC = () => {
       state: "In Progress",
       role: "ENGINEER" as AgentRole,
       time: "12m ago",
-      badge: "border-blue-300 text-blue-700 bg-blue-50",
-      dot: "bg-blue-500",
+      badge: "border-[#111310] text-[#111310] bg-[#F5F1E8]",
+      dot: "bg-[#111310]",
     },
     {
       id: "M-1041",
@@ -128,8 +125,8 @@ export const ProjectDashboardPage: React.FC = () => {
       state: "Awaiting Review",
       role: "PRODUCT_MANAGER" as AgentRole,
       time: "2h ago",
-      badge: "border-amber-300 text-amber-800 bg-amber-50",
-      dot: "bg-amber-500",
+      badge: "border-amber-300 text-amber-900 bg-amber-50",
+      dot: "bg-amber-600",
     },
     {
       id: "M-1040",
@@ -137,8 +134,8 @@ export const ProjectDashboardPage: React.FC = () => {
       state: "In Progress",
       role: "ENGINEER" as AgentRole,
       time: "4h ago",
-      badge: "border-blue-300 text-blue-700 bg-blue-50",
-      dot: "bg-blue-500",
+      badge: "border-[#111310] text-[#111310] bg-[#F5F1E8]",
+      dot: "bg-[#111310]",
     },
     {
       id: "M-1038",
@@ -146,7 +143,7 @@ export const ProjectDashboardPage: React.FC = () => {
       state: "Not Started",
       role: "REVIEWER" as AgentRole,
       time: "1d ago",
-      badge: "border-[#DDD9CF] text-[#6E6B63] bg-[#F5F1E8]",
+      badge: "border-[#DDD9CF] text-[#8C887E] bg-white",
       dot: "bg-[#8C887E]",
     },
     {
@@ -156,7 +153,7 @@ export const ProjectDashboardPage: React.FC = () => {
       role: "ENGINEER" as AgentRole,
       time: "2d ago",
       badge: "border-emerald-300 text-emerald-800 bg-emerald-50",
-      dot: "bg-emerald-500",
+      dot: "bg-[#2BB864]",
     },
   ];
 
@@ -336,68 +333,51 @@ export const ProjectDashboardPage: React.FC = () => {
       {/* Tab Content Display */}
       {activeTab === "overview" && (
         <div className="p-6 sm:p-8 space-y-6">
-          {/* 4 Metric Cards Strip matching Reference 04 */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {/* Editorial Metric Strip */}
+          <div className="bg-white border border-[#DDD9CF] rounded-xl grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#DDD9CF] shadow-xs">
             {/* 1. Total Missions */}
-            <div className="p-4 bg-white border border-[#DDD9CF] rounded-2xl flex items-center justify-between shadow-xs">
-              <div>
-                <div className="text-2xl sm:text-3xl font-black text-[#111310] leading-none">
-                  {totalMissions}
-                </div>
-                <div className="text-xs text-[#6E6B63] mt-1 font-mono font-medium">
-                  Total Missions
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-[#F5F1E8] border border-[#DDD9CF] flex items-center justify-center text-[#111310]">
-                <BarChart2 className="w-4 h-4" />
+            <div className="p-4 sm:p-5 flex flex-col justify-between">
+              <span className="text-[11px] text-[#6E6B63] font-mono uppercase tracking-wider">
+                Total Missions
+              </span>
+              <div className="text-2xl sm:text-3xl font-bold font-serif text-[#111310] mt-1">
+                {totalMissions}
               </div>
             </div>
 
             {/* 2. In Progress */}
-            <div className="p-4 bg-white border border-[#DDD9CF] rounded-2xl flex items-center justify-between shadow-xs">
-              <div>
-                <div className="text-2xl sm:text-3xl font-black text-[#111310] leading-none">
-                  {inProgressMissions}
-                </div>
-                <div className="text-xs text-[#6E6B63] mt-1 font-mono font-medium">
-                  In Progress
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
-                <Loader2 className="w-4 h-4" />
+            <div className="p-4 sm:p-5 flex flex-col justify-between">
+              <span className="text-[11px] text-[#6E6B63] font-mono uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#111310]" />
+                In Progress
+              </span>
+              <div className="text-2xl sm:text-3xl font-bold font-serif text-[#111310] mt-1">
+                {inProgressMissions}
               </div>
             </div>
 
             {/* 3. Completed (Plan Approved) */}
             <div
-              className="p-4 bg-white border border-[#DDD9CF] rounded-2xl flex items-center justify-between shadow-xs"
+              className="p-4 sm:p-5 flex flex-col justify-between"
               title="Milestone 1 scopes plan approval; background execution continues in Milestone 2."
             >
-              <div>
-                <div className="text-2xl sm:text-3xl font-black text-[#111310] leading-none">
-                  {completedMissions}
-                </div>
-                <div className="text-xs text-[#6E6B63] mt-1 font-mono font-medium">
-                  Completed
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
-                <CheckCircle2 className="w-4 h-4" />
+              <span className="text-[11px] text-[#6E6B63] font-mono uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#2BB864]" />
+                Completed
+              </span>
+              <div className="text-2xl sm:text-3xl font-bold font-serif text-[#111310] mt-1">
+                {completedMissions}
               </div>
             </div>
 
             {/* 4. Awaiting Review */}
-            <div className="p-4 bg-white border border-[#DDD9CF] rounded-2xl flex items-center justify-between shadow-xs">
-              <div>
-                <div className="text-2xl sm:text-3xl font-black text-[#111310] leading-none">
-                  {awaitingReviewMissions}
-                </div>
-                <div className="text-xs text-[#6E6B63] mt-1 font-mono font-medium">
-                  Awaiting Review
-                </div>
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-                <Clock className="w-4 h-4" />
+            <div className="p-4 sm:p-5 flex flex-col justify-between">
+              <span className="text-[11px] text-[#6E6B63] font-mono uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
+                Awaiting Review
+              </span>
+              <div className="text-2xl sm:text-3xl font-bold font-serif text-[#111310] mt-1">
+                {awaitingReviewMissions}
               </div>
             </div>
           </div>
@@ -441,7 +421,7 @@ export const ProjectDashboardPage: React.FC = () => {
                           </span>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono flex items-center gap-1.5 border ${m.badge}`}>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${m.badge}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} />
                             <span>{m.state}</span>
                           </span>
@@ -459,11 +439,8 @@ export const ProjectDashboardPage: React.FC = () => {
                         <span>Fetching real mission records...</span>
                       </div>
                     ) : runs.length === 0 ? (
-                      <div className="py-8 text-center border border-dashed border-[#DDD9CF] rounded-xl space-y-2">
-                        <div className="text-xs font-bold text-[#111310]">No active missions</div>
-                        <p className="text-[11px] text-[#6E6B63] max-w-sm mx-auto">
-                          Submit a prompt above to launch your first mission. Your agent team will decompose the spec, produce an architectural plan, and execute tasks.
-                        </p>
+                      <div className="py-6 px-4 text-center border border-dashed border-[#DDD9CF] rounded-xl text-xs text-[#8C887E] font-mono">
+                        No active missions. Submit a prompt above to start planning.
                       </div>
                     ) : (
                       runs.slice(0, 6).map((r) => {
@@ -471,19 +448,19 @@ export const ProjectDashboardPage: React.FC = () => {
                         const isInProgress = r.state === "PLANNING" || r.state === "QUEUED";
                         const isDone = r.state === "PLAN_APPROVED";
                         const badgeStyle = isAwaiting
-                          ? "border-amber-300 text-amber-800 bg-amber-50"
+                          ? "border-amber-300 text-amber-900 bg-amber-50"
                           : isInProgress
-                          ? "border-blue-300 text-blue-700 bg-blue-50"
+                          ? "border-[#111310] text-[#111310] bg-[#F5F1E8]"
                           : isDone
                           ? "border-emerald-300 text-emerald-800 bg-emerald-50"
                           : "border-[#DDD9CF] text-[#6E6B63] bg-[#F5F1E8]";
 
                         const dotStyle = isAwaiting
-                          ? "bg-amber-500"
+                          ? "bg-amber-600"
                           : isInProgress
-                          ? "bg-blue-500"
+                          ? "bg-[#111310]"
                           : isDone
-                          ? "bg-emerald-500"
+                          ? "bg-[#2BB864]"
                           : "bg-[#8C887E]";
 
                         return (
@@ -502,7 +479,7 @@ export const ProjectDashboardPage: React.FC = () => {
                             </div>
 
                             <div className="flex items-center gap-3 shrink-0">
-                              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono flex items-center gap-1.5 border ${badgeStyle}`}>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${badgeStyle}`}>
                                 <span className={`w-1.5 h-1.5 rounded-full ${dotStyle}`} />
                                 <span>{r.state.replace("_", " ")}</span>
                               </span>
@@ -575,8 +552,8 @@ export const ProjectDashboardPage: React.FC = () => {
               <div className="border border-[#DDD9CF] bg-white rounded-2xl p-5 space-y-4 shadow-xs">
                 <div className="flex items-center justify-between pb-2 border-b border-[#DDD9CF]">
                   <h3 className="font-serif text-lg font-bold text-[#111310]">Current Mission</h3>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono flex items-center gap-1.5 border border-blue-300 text-blue-700 bg-blue-50">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border border-[#111310] text-[#111310] bg-[#F5F1E8]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#111310]" />
                     <span>
                       {previewMode
                         ? "In Progress"
@@ -598,75 +575,40 @@ export const ProjectDashboardPage: React.FC = () => {
                       </p>
                     </div>
 
-                    {/* Stepped Phase Timeline */}
-                    <div className="space-y-2.5 pt-1">
-                      {/* Step 1: Define the work (Completed) */}
-                      <div className="p-3 rounded-xl bg-[#F5F1E8] border border-[#DDD9CF] flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#111310]">Define the work</div>
-                            <div className="text-[11px] text-[#6E6B63] mt-0.5">
-                              Requirements and architectural goals analyzed.
-                            </div>
-                          </div>
+                    {/* Editorial Phase Track */}
+                    <div className="py-2 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-[#DDD9CF]/60">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="font-semibold text-[#111310]">1. Define Work</span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#8C887E] shrink-0">12:14 PM</span>
+                        <span className="text-[11px] text-[#8C887E]">12:14 PM</span>
                       </div>
 
-                      {/* Step 2: Review the plan (Active / Awaiting approval) */}
-                      <div className="p-3 rounded-xl bg-[#E8F89A]/40 border-2 border-[#D2F832] flex items-start justify-between gap-3 shadow-xs">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-[#D2F832] text-[#111310] border-2 border-[#111310] flex items-center justify-center shrink-0 mt-0.5 animate-pulse">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#111310]" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#111310] flex items-center gap-1.5">
-                              <span>Review the plan</span>
-                              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                Awaiting approval
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-[#111310]/80 mt-0.5 leading-snug">
-                              Review decomposed task plan before code implementation.
-                            </div>
-                          </div>
+                      <div className="flex items-center justify-between text-xs font-mono py-1.5 px-2.5 rounded-lg bg-[#D2F832]/20 border border-[#D2F832]">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-[#111310] animate-ping shrink-0" />
+                          <span className="font-bold text-[#111310]">2. Review Plan</span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#111310] font-bold shrink-0">01:32 PM</span>
+                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#111310] text-[#D2F832]">
+                          Awaiting Approval
+                        </span>
                       </div>
 
-                      {/* Step 3: Build with approval */}
-                      <div className="p-3 rounded-xl bg-white border border-[#DDD9CF] flex items-start justify-between gap-3 opacity-75">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-[#EAE5D9] text-[#8C887E] font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 border border-[#DDD9CF]">
-                            3
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#6E6B63]">Build with approval</div>
-                            <div className="text-[11px] text-[#8C887E] mt-0.5">
-                              Codex workbench execution with tool confirmations.
-                            </div>
-                          </div>
+                      <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-[#DDD9CF]/40 opacity-50">
+                        <div className="flex items-center gap-2">
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-[#8C887E]">3</span>
+                          <span className="text-[#6E6B63]">3. Build</span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#8C887E] shrink-0">—</span>
+                        <span className="text-[11px] text-[#8C887E]">Pending</span>
                       </div>
 
-                      {/* Step 4: Inspect the result */}
-                      <div className="p-3 rounded-xl bg-white border border-[#DDD9CF] flex items-start justify-between gap-3 opacity-75">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-[#EAE5D9] text-[#8C887E] font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 border border-[#DDD9CF]">
-                            4
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#6E6B63]">Inspect the result</div>
-                            <div className="text-[11px] text-[#8C887E] mt-0.5">
-                              Verify diffs and automated test results.
-                            </div>
-                          </div>
+                      <div className="flex items-center justify-between text-xs font-mono py-1.5 opacity-40">
+                        <div className="flex items-center gap-2">
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-[#8C887E]">4</span>
+                          <span className="text-[#6E6B63]">4. Verify</span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#8C887E] shrink-0">—</span>
+                        <span className="text-[11px] text-[#8C887E]">Pending</span>
                       </div>
                     </div>
 
@@ -701,90 +643,56 @@ export const ProjectDashboardPage: React.FC = () => {
                       </p>
                     </div>
 
-                    {/* Stepped Phase Timeline */}
-                    <div className="space-y-2.5 pt-1">
-                      {/* Step 1: Define the work */}
-                      <div className="p-3 rounded-xl bg-[#F5F1E8] border border-[#DDD9CF] flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#111310]">Define the work</div>
-                            <div className="text-[11px] text-[#6E6B63] mt-0.5">
-                              Mission prompt accepted and queued.
-                            </div>
-                          </div>
+                    {/* Editorial Phase Track */}
+                    <div className="py-2 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-[#DDD9CF]/60">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="font-semibold text-[#111310]">1. Define Work</span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#8C887E] shrink-0">
+                        <span className="text-[11px] text-[#8C887E]">
                           {new Date(activeRun.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </div>
 
-                      {/* Step 2: Review the plan */}
-                      <div className={`p-3 rounded-xl border flex items-start justify-between gap-3 ${
+                      <div className={`flex items-center justify-between text-xs font-mono py-1.5 px-2.5 rounded-lg ${
                         activeRun.state === "AWAITING_APPROVAL"
-                          ? "bg-[#E8F89A]/40 border-2 border-[#D2F832] shadow-xs"
-                          : activeRun.state === "PLAN_APPROVED"
-                          ? "bg-[#F5F1E8] border-[#DDD9CF]"
-                          : "bg-white border-[#DDD9CF]"
+                          ? "bg-[#D2F832]/20 border border-[#D2F832]"
+                          : "border-b border-[#DDD9CF]/60"
                       }`}>
-                        <div className="flex items-start gap-2.5">
+                        <div className="flex items-center gap-2">
                           {activeRun.state === "PLAN_APPROVED" ? (
-                            <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            </div>
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           ) : (
-                            <div className="w-5 h-5 rounded-full bg-[#D2F832] text-[#111310] border border-[#111310] flex items-center justify-center shrink-0 mt-0.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#111310]" />
-                            </div>
+                            <span className="w-2 h-2 rounded-full bg-[#111310] shrink-0" />
                           )}
-                          <div>
-                            <div className="text-xs font-bold text-[#111310] flex items-center gap-1.5">
-                              <span>Review the plan</span>
-                              {activeRun.state === "AWAITING_APPROVAL" && (
-                                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                  Awaiting approval
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-[#6E6B63] mt-0.5">
-                              {currentPlan ? `${currentPlan.tasks.length} tasks generated.` : "Manager and PM proposing architectural breakdown."}
-                            </div>
-                          </div>
+                          <span className="font-bold text-[#111310]">2. Review Plan</span>
                         </div>
+                        {activeRun.state === "AWAITING_APPROVAL" ? (
+                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[#111310] text-[#D2F832]">
+                            Awaiting Approval
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[#8C887E]">
+                            {activeRun.state.replace("_", " ")}
+                          </span>
+                        )}
                       </div>
 
-                      {/* Step 3: Build with approval */}
-                      <div className="p-3 rounded-xl bg-white border border-[#DDD9CF] flex items-start justify-between gap-3 opacity-75">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-[#EAE5D9] text-[#8C887E] font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 border border-[#DDD9CF]">
-                            3
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#6E6B63]">Build with approval</div>
-                            <div className="text-[11px] text-[#8C887E] mt-0.5">
-                              Codex workbench execution with tool confirmations.
-                            </div>
-                          </div>
+                      <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-[#DDD9CF]/40 opacity-50">
+                        <div className="flex items-center gap-2">
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-[#8C887E]">3</span>
+                          <span className="text-[#6E6B63]">3. Build</span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#8C887E] shrink-0">—</span>
+                        <span className="text-[11px] text-[#8C887E]">Milestone 2</span>
                       </div>
 
-                      {/* Step 4: Inspect the result */}
-                      <div className="p-3 rounded-xl bg-white border border-[#DDD9CF] flex items-start justify-between gap-3 opacity-75">
-                        <div className="flex items-start gap-2.5">
-                          <div className="w-5 h-5 rounded-full bg-[#EAE5D9] text-[#8C887E] font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 border border-[#DDD9CF]">
-                            4
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-[#6E6B63]">Inspect the result</div>
-                            <div className="text-[11px] text-[#8C887E] mt-0.5">
-                              Verify diffs and automated test results.
-                            </div>
-                          </div>
+                      <div className="flex items-center justify-between text-xs font-mono py-1.5 opacity-40">
+                        <div className="flex items-center gap-2">
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-[#8C887E]">4</span>
+                          <span className="text-[#6E6B63]">4. Verify</span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#8C887E] shrink-0">—</span>
+                        <span className="text-[11px] text-[#8C887E]">Pending</span>
                       </div>
                     </div>
 
@@ -799,8 +707,8 @@ export const ProjectDashboardPage: React.FC = () => {
                     </div>
                   </>
                 ) : (
-                  <div className="text-xs text-[#8C887E] py-6 text-center border border-dashed border-[#DDD9CF] rounded-xl">
-                    No mission active. Submit a prompt above to launch a new mission with your AI engineering team.
+                  <div className="text-xs text-[#8C887E] py-6 px-4 text-center border border-dashed border-[#DDD9CF] rounded-xl font-mono">
+                    No active mission. Submit a prompt above to start planning.
                   </div>
                 )}
               </div>
@@ -813,18 +721,6 @@ export const ProjectDashboardPage: React.FC = () => {
 
               {/* Dashboard Office Companion Widget */}
               <DashboardOfficeCompanion projectId={effectiveProjectId} theme="paper" />
-
-              {/* Editorial Quote Box matching Reference 04 */}
-              <div className="rounded-2xl bg-[#EAE5D9]/70 border border-[#DDD9CF] p-4 flex items-center justify-between gap-4">
-                <div className="font-serif italic text-sm text-[#111310] leading-snug">
-                  <div>// A small team of agents.</div>
-                  <div>A big place for ideas.</div>
-                </div>
-                <div className="text-right font-mono text-[9px] uppercase tracking-widest text-[#8C887E] shrink-0">
-                  <div>MAKE IT REAL</div>
-                  <div>TOGETHER</div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -893,7 +789,7 @@ export const ProjectDashboardPage: React.FC = () => {
                           <span>{m.time}</span>
                         </div>
                       </div>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono flex items-center gap-1.5 border ${m.badge}`}>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${m.badge}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} />
                         <span>{m.state}</span>
                       </span>
@@ -929,7 +825,7 @@ export const ProjectDashboardPage: React.FC = () => {
                           Created: {new Date(m.created_at).toLocaleDateString()} {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </div>
                       </div>
-                      <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#F5F1E8] text-[#111310] border border-[#DDD9CF]">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F5F1E8] text-[#111310] border border-[#DDD9CF]">
                         {m.state.replace("_", " ")}
                       </span>
                     </Link>
@@ -979,38 +875,27 @@ export const ProjectDashboardPage: React.FC = () => {
               <span className="text-xs font-mono text-[#8C887E]">Milestone 1 Contracts</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-4 bg-[#F5F1E8] border border-[#DDD9CF] rounded-xl space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#111310]">
-                  <FileCode className="w-4 h-4 text-blue-600" />
-                  <span>@daftar/contracts</span>
+            <div className="divide-y divide-[#DDD9CF] border border-[#DDD9CF] rounded-xl overflow-hidden bg-white text-xs font-mono">
+              <div className="px-4 py-3 flex items-center justify-between hover:bg-[#F5F1E8] transition-colors">
+                <div className="flex items-center gap-2.5">
+                  <FileCode className="w-4 h-4 text-[#111310]" />
+                  <span className="font-bold text-[#111310]">packages/contracts/src/index.ts</span>
                 </div>
-                <p className="text-[11px] text-[#6E6B63] leading-relaxed">
-                  Strict OpenAPI TypeScript schemas defining missions, approvals, and SSE envelopes.
-                </p>
-                <div className="text-[10px] font-mono text-emerald-700 font-bold">Validated 100%</div>
+                <span className="text-[#6E6B63]">OpenAPI Schemas · Validated</span>
               </div>
-
-              <div className="p-4 bg-[#F5F1E8] border border-[#DDD9CF] rounded-xl space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#111310]">
+              <div className="px-4 py-3 flex items-center justify-between hover:bg-[#F5F1E8] transition-colors">
+                <div className="flex items-center gap-2.5">
                   <Code className="w-4 h-4 text-[#111310]" />
-                  <span>@daftar/office-scene</span>
+                  <span className="font-bold text-[#111310]">packages/office-scene/src/index.ts</span>
                 </div>
-                <p className="text-[11px] text-[#6E6B63] leading-relaxed">
-                  Independent PixiJS office scene with waypoint graph pathfinding and decoupled render ticks.
-                </p>
-                <div className="text-[10px] font-mono text-emerald-700 font-bold">PixiJS v8 Ready</div>
+                <span className="text-[#6E6B63]">PixiJS Engine · Standalone</span>
               </div>
-
-              <div className="p-4 bg-[#F5F1E8] border border-[#DDD9CF] rounded-xl space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#111310]">
-                  <Shield className="w-4 h-4 text-purple-600" />
-                  <span>Approval Policy</span>
+              <div className="px-4 py-3 flex items-center justify-between hover:bg-[#F5F1E8] transition-colors">
+                <div className="flex items-center gap-2.5">
+                  <Shield className="w-4 h-4 text-[#111310]" />
+                  <span className="font-bold text-[#111310]">docs/architecture.md</span>
                 </div>
-                <p className="text-[11px] text-[#6E6B63] leading-relaxed">
-                  Human-in-the-loop approval gate. Architecture plans require user sign-off before code execution.
-                </p>
-                <div className="text-[10px] font-mono text-emerald-700 font-bold">Enforced</div>
+                <span className="text-[#6E6B63]">System Architecture & Blueprints</span>
               </div>
             </div>
           </div>
@@ -1028,32 +913,24 @@ export const ProjectDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-4 max-w-2xl text-xs">
-              <div className="p-4 bg-[#F5F1E8] border border-[#DDD9CF] rounded-xl space-y-2">
-                <div className="font-bold text-[#111310]">Model Orchestration Engine</div>
-                <p className="text-[#6E6B63] leading-relaxed">
-                  Daftar multi-agent coordination powered by Google Gemini (Gemini 2.5 Pro for planning & architecture, Gemini 2.5 Flash for rapid tasks).
-                </p>
-                <div className="font-mono text-[11px] text-[#111310] font-bold">gemini-2.5-pro / gemini-2.5-flash</div>
+            <div className="border border-[#DDD9CF] rounded-xl overflow-hidden bg-white divide-y divide-[#DDD9CF] text-xs font-mono max-w-2xl">
+              <div className="px-4 py-3 flex items-center justify-between">
+                <span className="text-[#6E6B63]">Model Engine</span>
+                <span className="font-bold text-[#111310]">gemini-2.5-pro / gpt-4o</span>
               </div>
-
-              <div className="p-4 bg-[#F5F1E8] border border-[#DDD9CF] rounded-xl space-y-2">
-                <div className="font-bold text-[#111310]">Approval Gates & Fencing</div>
-                <p className="text-[#6E6B63] leading-relaxed">
-                  Autonomous workers are constrained to planning in Milestone 1. Direct shell execution and repository write commands are blocked until Milestone 2.
-                </p>
-                <div className="flex items-center gap-2 text-emerald-700 font-mono text-[11px] font-bold">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Execution fence active</span>
-                </div>
+              <div className="px-4 py-3 flex items-center justify-between">
+                <span className="text-[#6E6B63]">Execution Mode</span>
+                <span className="font-bold text-[#111310]">Planning Gate · Isolated Worktree</span>
               </div>
-
-              <div className="p-4 bg-[#F5F1E8] border border-[#DDD9CF] rounded-xl space-y-2">
-                <div className="font-bold text-[#111310]">Live Office Streaming</div>
-                <p className="text-[#6E6B63] leading-relaxed">
-                  SSE stream with automatic exponential reconnect and idempotent run sequence application.
-                </p>
-                <div className="text-[#6E6B63] font-mono text-[11px]">SSE Endpoint: /api/v1/projects/:id/events</div>
+              <div className="px-4 py-3 flex items-center justify-between">
+                <span className="text-[#6E6B63]">Streaming Transport</span>
+                <span className="font-bold text-[#111310]">SSE (/api/v1/projects/:id/events)</span>
+              </div>
+              <div className="px-4 py-3 flex items-center justify-between">
+                <span className="text-[#6E6B63]">Human Approval Gate</span>
+                <span className="px-2 py-0.5 rounded bg-[#D2F832] text-[#111310] font-bold text-[10px]">
+                  Enforced
+                </span>
               </div>
             </div>
           </div>

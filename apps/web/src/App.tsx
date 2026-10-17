@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { OfficeProvider } from "./context/OfficeContext";
 import { ProjectProvider } from "./context/ProjectContext";
+import { ToastProvider } from "./context/ToastContext";
 import { DedicatedOfficePage } from "./pages/DedicatedOfficePage";
 import { LandingPage } from "./pages/LandingPage";
 import { MissionDetailPage } from "./pages/MissionDetailPage";
@@ -124,11 +125,13 @@ const AppRoutes: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
-      <ProjectProvider>
-        <OfficeProvider>
-          <AppRoutes />
-        </OfficeProvider>
-      </ProjectProvider>
+      <ToastProvider>
+        <ProjectProvider>
+          <OfficeProvider>
+            <AppRoutes />
+          </OfficeProvider>
+        </ProjectProvider>
+      </ToastProvider>
     </BrowserRouter>
   );
 };

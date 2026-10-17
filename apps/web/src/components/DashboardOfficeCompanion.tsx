@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, Sparkles } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { IsometricOfficeIllustration } from "./IsometricOfficeIllustration";
 import { useProjects } from "../context/ProjectContext";
 import { useOffice } from "../context/OfficeContext";
@@ -109,7 +109,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
         }`}
       >
         <span className="flex items-center gap-1.5">
-          <Sparkles className="w-3 h-3 text-[#d2f832]" />
+          <span className="w-2 h-2 rounded-full bg-[#2BB864] shrink-0" />
           <span>{statusFooter}</span>
         </span>
         <Link

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { FileCode, ChevronLeft, ChevronRight } from "lucide-react";
+import { TreeView, type TreeFileItem } from "./TreeView";
 
 export interface DiffViewerProps {
   diffText: string | null;
@@ -230,6 +231,14 @@ export function parseUnifiedDiff(rawDiff: string, rawStat?: string | null): Diff
 export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, className = "" }) => {
   const files = useMemo(() => parseUnifiedDiff(diffText || "", diffStat), [diffText, diffStat]);
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
+  const [fileListMode, setFileListMode] = useState<"tree" | "flat">("tree");
+
+  const treeFiles = useMemo<TreeFileItem[]>(() => {
+    return files.map((f, idx) => ({
+      ...f,
+      originalIndex: idx,
+    }));
+  }, [files]);
 
   const activeFile = files[selectedFileIdx] || files[0];
 
@@ -379,53 +388,85 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
         </div>
       )}
 
-      {/* Changed Files Summary List matching Reference 02 / 03 */}
+      {/* Changed Files Summary List matching Reference 02 / 03 & Bencho TreeView */}
       {files.length > 1 && (
         <div className="p-3 bg-[#131511] border-t border-[#282B24] select-none">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[#8C887E] mb-2">
-            Changed Files ({files.length})
-          </div>
-          <div className="space-y-1">
-            {files.map((file, idx) => (
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C887E]">
+              Changed Files ({files.length})
+            </span>
+            <div className="flex items-center gap-1 bg-[#1A1D16] border border-[#282B24] rounded-lg p-0.5 text-[10px] font-mono">
               <button
-                key={`${file.path}-${idx}`}
                 type="button"
-                onClick={() => setSelectedFileIdx(idx)}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                  idx === selectedFileIdx
-                    ? "bg-[#282C22] text-[#D2F832] font-bold"
-                    : "text-[#8C887E] hover:text-[#EDEBE6] hover:bg-[#1D201A]"
+                onClick={() => setFileListMode("tree")}
+                className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                  fileListMode === "tree" ? "bg-[#282C22] text-[#D2F832] font-bold" : "text-[#8C887E] hover:text-white"
                 }`}
               >
-                <div className="flex items-center gap-2 truncate">
-                  <span className="font-bold">
-                    {file.status === "NEW" ? "+" : file.status === "DELETED" ? "-" : file.status === "RENAMED" ? "→" : "○"}
-                  </span>
-                  <span className="truncate">{file.path}</span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {file.isBinary && (
-                    <span className="text-[9px] uppercase px-1 rounded bg-[#282C22] text-amber-400 font-sans">
-                      bin
-                    </span>
-                  )}
-                  <span
-                    className={`text-[10px] uppercase font-sans ${
-                      file.status === "RENAMED"
-                        ? "text-amber-400 font-bold"
-                        : file.status === "NEW"
-                        ? "text-[#9fe3cc]"
-                        : file.status === "DELETED"
-                        ? "text-[#f49696]"
-                        : "text-[#6E6B63]"
-                    }`}
-                  >
-                    {file.status}
-                  </span>
-                </div>
+                Tree
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setFileListMode("flat")}
+                className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                  fileListMode === "flat" ? "bg-[#282C22] text-[#D2F832] font-bold" : "text-[#8C887E] hover:text-white"
+                }`}
+              >
+                Flat
+              </button>
+            </div>
           </div>
+
+          {fileListMode === "tree" ? (
+            <TreeView
+              files={treeFiles}
+              selectedIndex={selectedFileIdx}
+              onSelectFile={setSelectedFileIdx}
+              className="max-h-52 bg-[#0E100D] rounded-xl border border-[#20231C]"
+            />
+          ) : (
+            <div className="space-y-1 max-h-52 overflow-y-auto">
+              {files.map((file, idx) => (
+                <button
+                  key={`${file.path}-${idx}`}
+                  type="button"
+                  onClick={() => setSelectedFileIdx(idx)}
+                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                    idx === selectedFileIdx
+                      ? "bg-[#282C22] text-[#D2F832] font-bold"
+                      : "text-[#8C887E] hover:text-[#EDEBE6] hover:bg-[#1D201A]"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <span className="font-bold">
+                      {file.status === "NEW" ? "+" : file.status === "DELETED" ? "-" : file.status === "RENAMED" ? "→" : "○"}
+                    </span>
+                    <span className="truncate">{file.path}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {file.isBinary && (
+                      <span className="text-[9px] uppercase px-1 rounded bg-[#282C22] text-amber-400 font-sans">
+                        bin
+                      </span>
+                    )}
+                    <span
+                      className={`text-[10px] uppercase font-sans ${
+                        file.status === "RENAMED"
+                          ? "text-amber-400 font-bold"
+                          : file.status === "NEW"
+                          ? "text-[#9fe3cc]"
+                          : file.status === "DELETED"
+                          ? "text-[#f49696]"
+                          : "text-[#6E6B63]"
+                      }`}
+                    >
+                      {file.status}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

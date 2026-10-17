@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Send, Paperclip, AlertCircle, Sparkles, X, FileText } from "lucide-react";
+import { Send, Paperclip, AlertCircle, X, FileText } from "lucide-react";
 import { api, ApiClientError } from "../api/client";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
@@ -139,11 +139,10 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
         {/* Quick Starters */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <span
-            className={`text-[10px] font-mono mr-1 flex items-center gap-1 ${
+            className={`text-[10px] font-mono mr-1 ${
               isPaper ? "text-[#8C887E]" : "text-[#8d93a5]"
             }`}
           >
-            <Sparkles className="w-3 h-3 text-[#d2f832]" />
             Starters:
           </span>
           {STARTER_PROMPTS.map((starter) => (
@@ -238,19 +237,6 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
                   </span>
                 )}
               </button>
-
-              {/* Truthful Pipeline Indicator matching Reference 02/04 */}
-              <div
-                className={`px-2.5 py-1 text-xs font-mono rounded-lg flex items-center gap-1.5 select-none border ${
-                  isPaper
-                    ? "text-[#6E6B63] bg-[#F5F1E8] border-[#DDD9CF]"
-                    : "text-[#8d93a5] bg-[#161a26] border-[#222738]"
-                }`}
-                title="Milestone 1B.1 standard durable mission queue. Autonomous Gemini 2.5 Pro worker pipeline connects in Milestone 1B.2."
-              >
-                <Sparkles className="w-3 h-3 text-[#d2f832]" />
-                <span>Standard Pipeline (1B.1 Queue)</span>
-              </div>
             </div>
 
             {/* Lime Send Arrow Button */}
