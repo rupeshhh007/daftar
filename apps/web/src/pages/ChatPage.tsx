@@ -1,3 +1,5 @@
+import { StudioSelect } from "../components/StudioSelect";
+import { SearchField } from "../components/SearchField";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -7,19 +9,16 @@ import {
   Download,
   AlertCircle,
   ExternalLink,
-  ChevronDown,
   Plus,
   Layers,
-  Check,
   Lock,
-  Search,
-  ArrowRight,
   PanelLeft,
   X,
   Copy,
 } from "lucide-react";
 import { runtimeApi, type ChatStreamEvent } from "../api/runtimeClient";
 import { MarkdownContent } from "../components/MarkdownContent";
+import { ChatStarterDesk } from "../components/ChatStarterDesk";
 import { AiChatInput } from "../components/AiChatInput";
 import { InlineConfirm } from "../components/InlineConfirm";
 import { useToast } from "../context/ToastContext";
@@ -37,29 +36,43 @@ export const ChatPage: React.FC = () => {
   const { addToast } = useToast();
 
   // State
-  const [conversation, setConversation] = useState<ConversationDetailResponse | null>(null);
-  const [conversationsList, setConversationsList] = useState<ConversationResponse[]>([]);
+  const [conversation, setConversation] =
+    useState<ConversationDetailResponse | null>(null);
+  const [conversationsList, setConversationsList] = useState<
+    ConversationResponse[]
+  >([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [messages, setMessages] = useState<ChatMessageResponse[]>([]);
   const [inputText, setInputText] = useState("");
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [models, setModels] = useState<ModelChoice[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>("");
-  const [connection, setConnection] = useState<ConnectionStatusResponse | null>(null);
+  const [connection, setConnection] = useState<ConnectionStatusResponse | null>(
+    null,
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [streamStatus, setStreamStatus] = useState<"idle" | "streaming" | "reconnecting">("idle");
-  const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<
+    "idle" | "streaming" | "reconnecting"
+  >("idle");
+  const [streamingMessageId, setStreamingMessageId] = useState<string | null>(
+    null,
+  );
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameTitle, setRenameTitle] = useState("");
-  const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
-  const [switchModelModalOpen, setSwitchModelModalOpen] = useState<{ open: boolean; targetModel: string } | null>(null);
+  const modelPickerRef = useRef<HTMLButtonElement>(null);
+  const [switchModelModalOpen, setSwitchModelModalOpen] = useState<{
+    open: boolean;
+    targetModel: string;
+  } | null>(null);
   const [showRightPanel, setShowRightPanel] = useState(false);
-  const [showLeftRail, setShowLeftRail] = useState(true);
+  const [showLeftRail, setShowLeftRail] = useState(
+    () => window.matchMedia("(min-width: 1100px)").matches,
+  );
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sseCleanupRef = useRef<(() => void) | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const suppressNextLoadRef = useRef<string | null>(null);
   const inFlightAssistantIdRef = useRef<string | null>(null);
 
@@ -100,16 +113,26 @@ export const ChatPage: React.FC = () => {
         if (connRes.status === "fulfilled" && active) {
           setConnection(connRes.value);
         }
-        if (modelsRes.status === "fulfilled" && active && modelsRes.value.items.length > 0) {
+        if (
+          modelsRes.status === "fulfilled" &&
+          active &&
+          modelsRes.value.items.length > 0
+        ) {
           setModels(modelsRes.value.items);
           setSelectedModel((prev) => prev || modelsRes.value.items[0].slug);
         }
-        if (convListRes.status === "fulfilled" && active && convListRes.value.items) {
+        if (
+          convListRes.status === "fulfilled" &&
+          active &&
+          convListRes.value.items
+        ) {
           setConversationsList(convListRes.value.items);
         }
       } catch (err) {
         if (active) {
-          setErrorBanner((err as Error).message || "Failed to initialize runtime session");
+          setErrorBanner(
+            (err as Error).message || "Failed to initialize runtime session",
+          );
         }
       }
     }
@@ -160,12 +183,20 @@ export const ChatPage: React.FC = () => {
           }
           // Protect in-flight streaming assistant message from being wiped by stale snapshot
           const serverMsgs = detail.messages || [];
-          const hasStreamingInServer = serverMsgs.some((m) => m.id === activeStreamingId);
+          const hasStreamingInServer = serverMsgs.some(
+            (m) => m.id === activeStreamingId,
+          );
           if (hasStreamingInServer) {
             return serverMsgs.map((sm) => {
               if (sm.id === activeStreamingId) {
                 const inMem = prev.find((m) => m.id === activeStreamingId);
-                return inMem ? { ...sm, content: inMem.content || sm.content, state: "STREAMING" } : sm;
+                return inMem
+                  ? {
+                      ...sm,
+                      content: inMem.content || sm.content,
+                      state: "STREAMING",
+                    }
+                  : sm;
               }
               return sm;
             });
@@ -195,7 +226,10 @@ export const ChatPage: React.FC = () => {
 
     return () => {
       isMounted = false;
-      if (sseCleanupRef.current && suppressNextLoadRef.current !== conversationId) {
+      if (
+        sseCleanupRef.current &&
+        suppressNextLoadRef.current !== conversationId
+      ) {
         sseCleanupRef.current();
         sseCleanupRef.current = null;
       }
@@ -229,14 +263,17 @@ export const ChatPage: React.FC = () => {
           setStreamingMessageId(null);
           inFlightAssistantIdRef.current = null;
         }
-      }
+      },
     );
 
     sseCleanupRef.current = cleanup;
   };
 
   // Process SSE events: snapshot, delta, completed, failed, cancelled, interrupted
-  const handleChatStreamEvent = (event: ChatStreamEvent, assistantMsgId: string) => {
+  const handleChatStreamEvent = (
+    event: ChatStreamEvent,
+    assistantMsgId: string,
+  ) => {
     setMessages((prev) => {
       return prev.map((msg) => {
         if (msg.id !== assistantMsgId) return msg;
@@ -244,7 +281,8 @@ export const ChatPage: React.FC = () => {
         if (event.type === "chat.snapshot") {
           return {
             ...msg,
-            content: typeof event.content === "string" ? event.content : msg.content,
+            content:
+              typeof event.content === "string" ? event.content : msg.content,
             state: "STREAMING",
           };
         }
@@ -268,7 +306,8 @@ export const ChatPage: React.FC = () => {
           inFlightAssistantIdRef.current = null;
           return {
             ...msg,
-            content: typeof event.content === "string" ? event.content : msg.content,
+            content:
+              typeof event.content === "string" ? event.content : msg.content,
             state: "COMPLETED",
             completed_at: new Date().toISOString(),
           };
@@ -342,8 +381,12 @@ export const ChatPage: React.FC = () => {
     try {
       // If no conversation active, create one atomically
       if (!activeConvId) {
-        const titleSnippet = content.length > 32 ? content.slice(0, 32) + "..." : content;
-        const newConv = await runtimeApi.createConversation(titleSnippet, selectedModel);
+        const titleSnippet =
+          content.length > 32 ? content.slice(0, 32) + "..." : content;
+        const newConv = await runtimeApi.createConversation(
+          titleSnippet,
+          selectedModel,
+        );
         activeConvId = newConv.id;
         suppressNextLoadRef.current = newConv.id;
         setConversation({
@@ -401,10 +444,14 @@ export const ChatPage: React.FC = () => {
             return { ...m, id: accepted.user_message_id };
           }
           if (m.id === tempAssistantId) {
-            return { ...m, id: accepted.assistant_message_id, state: "STREAMING" };
+            return {
+              ...m,
+              id: accepted.assistant_message_id,
+              state: "STREAMING",
+            };
           }
           return m;
-        })
+        }),
       );
       setStreamingMessageId(accepted.assistant_message_id);
 
@@ -424,7 +471,7 @@ export const ChatPage: React.FC = () => {
             setStreamingMessageId(null);
             inFlightAssistantIdRef.current = null;
           }
-        }
+        },
       );
       sseCleanupRef.current = cleanup;
     } catch (err) {
@@ -452,8 +499,8 @@ export const ChatPage: React.FC = () => {
       inFlightAssistantIdRef.current = null;
       setMessages((prev) =>
         prev.map((m) =>
-          m.id === streamingMessageId ? { ...m, state: "CANCELLED" } : m
-        )
+          m.id === streamingMessageId ? { ...m, state: "CANCELLED" } : m,
+        ),
       );
     } catch {
       // handled
@@ -464,8 +511,13 @@ export const ChatPage: React.FC = () => {
   const handleRename = async () => {
     if (!conversation || !renameTitle.trim()) return;
     try {
-      const updated = await runtimeApi.renameConversation(conversation.id, renameTitle.trim());
-      setConversation((prev) => (prev ? { ...prev, title: updated.title } : prev));
+      const updated = await runtimeApi.renameConversation(
+        conversation.id,
+        renameTitle.trim(),
+      );
+      setConversation((prev) =>
+        prev ? { ...prev, title: updated.title } : prev,
+      );
       setIsRenaming(false);
       refreshConversationsList();
     } catch (err) {
@@ -478,7 +530,9 @@ export const ChatPage: React.FC = () => {
     const idToDelete = targetId || conversation?.id;
     if (!idToDelete) return;
     if (isStreaming && idToDelete === conversation?.id) {
-      addToast("Cannot delete conversation while generating", { type: "error" });
+      addToast("Cannot delete conversation while generating", {
+        type: "error",
+      });
       return;
     }
 
@@ -491,7 +545,9 @@ export const ChatPage: React.FC = () => {
       }
     } catch (err) {
       setErrorBanner((err as Error).message || "Failed to delete conversation");
-      addToast((err as Error).message || "Failed to delete conversation", { type: "error" });
+      addToast((err as Error).message || "Failed to delete conversation", {
+        type: "error",
+      });
     }
   };
 
@@ -499,7 +555,9 @@ export const ChatPage: React.FC = () => {
   const handleConnectAuth = async () => {
     try {
       await runtimeApi.startAuth();
-      alert("Opening ChatGPT authorization in system browser. Refresh this page once authorized.");
+      alert(
+        "Opening ChatGPT authorization in system browser. Refresh this page once authorized.",
+      );
     } catch (err) {
       setErrorBanner((err as Error).message || "Failed to start authorization");
     }
@@ -510,7 +568,9 @@ export const ChatPage: React.FC = () => {
     if (!connection?.active_account?.id) return;
     try {
       await runtimeApi.disconnectAuth(connection.active_account.id);
-      setConnection((prev) => (prev ? { ...prev, connected: false, active_account: null } : prev));
+      setConnection((prev) =>
+        prev ? { ...prev, connected: false, active_account: null } : prev,
+      );
     } catch (err) {
       setErrorBanner((err as Error).message || "Failed to disconnect");
     }
@@ -522,7 +582,7 @@ export const ChatPage: React.FC = () => {
     const md = messages
       .map(
         (m) =>
-          `### ${m.role === "USER" ? "You" : "Daftar"} (${new Date(m.created_at).toLocaleTimeString()})\n\n${m.content}\n`
+          `### ${m.role === "USER" ? "You" : "Daftar"} (${new Date(m.created_at).toLocaleTimeString()})\n\n${m.content}\n`,
       )
       .join("\n---\n\n");
     const blob = new Blob([md], { type: "text/markdown" });
@@ -544,7 +604,7 @@ export const ChatPage: React.FC = () => {
   const groupedConversations = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const filtered = conversationsList.filter((c) =>
-      query ? c.title.toLowerCase().includes(query) : true
+      query ? c.title.toLowerCase().includes(query) : true,
     );
 
     const now = Date.now();
@@ -571,28 +631,32 @@ export const ChatPage: React.FC = () => {
     });
 
     const groups: { label: string; items: ConversationResponse[] }[] = [];
-    if (todayItems.length > 0) groups.push({ label: "Today", items: todayItems });
-    if (yesterdayItems.length > 0) groups.push({ label: "Yesterday", items: yesterdayItems });
-    if (last7DaysItems.length > 0) groups.push({ label: "Last 7 days", items: last7DaysItems });
-    if (olderItems.length > 0) groups.push({ label: "Previous", items: olderItems });
+    if (todayItems.length > 0)
+      groups.push({ label: "Today", items: todayItems });
+    if (yesterdayItems.length > 0)
+      groups.push({ label: "Yesterday", items: yesterdayItems });
+    if (last7DaysItems.length > 0)
+      groups.push({ label: "Last 7 days", items: last7DaysItems });
+    if (olderItems.length > 0)
+      groups.push({ label: "Previous", items: olderItems });
 
     return groups;
   }, [conversationsList, searchQuery]);
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#F5F1E8] text-[#111310] font-sans selection:bg-[#D2F832] selection:text-[#111310]">
+    <div className="chat-workspace flex-1 flex overflow-hidden bg-studio-paper text-studio-ink font-sans selection:bg-studio-yellow selection:text-studio-ink">
       {/* Column 2: Warm Paper Conversation Index Rail matching Reference 01 */}
       {showLeftRail && (
-        <aside className="w-[240px] xl:w-[280px] bg-[#F5F1E8] border-r border-[#DDD9CF] flex flex-col shrink-0 h-full select-none z-10 transition-all">
+        <aside className="chat-history w-[240px] xl:w-[280px] bg-studio-paper border-r border-studio-line flex flex-col shrink-0 h-full select-none z-10 transition-all">
           {/* Header with Title and + Button */}
           <div className="p-4 pb-2 flex items-center justify-between">
-            <h2 className="font-serif text-xl font-bold tracking-tight text-[#111310]">
+            <h2 className="font-serif text-xl font-bold tracking-tight text-studio-ink">
               Conversations
             </h2>
             <button
               type="button"
               onClick={() => navigate("/app/chat")}
-              className="w-7 h-7 rounded-lg hover:bg-[#EAE5D9] border border-transparent hover:border-[#DDD9CF] flex items-center justify-center text-[#111310] transition-colors"
+              className="w-7 h-7 rounded-lg hover:bg-studio-surface border border-transparent hover:border-studio-line flex items-center justify-center text-studio-ink transition-colors"
               title="New conversation"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -601,19 +665,11 @@ export const ChatPage: React.FC = () => {
 
           {/* Search Input */}
           <div className="px-4 py-2">
-            <div className="relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-[#8C887E] absolute left-3 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search conversations..."
-                className="w-full pl-8 pr-10 py-1.5 bg-[#EAE5D9]/60 hover:bg-[#EAE5D9] focus:bg-white border border-[#DDD9CF] rounded-lg text-xs text-[#111310] placeholder-[#8C887E] focus:outline-none focus:border-[#111310] transition-colors font-sans"
-              />
-              <span className="absolute right-2.5 px-1.5 py-0.5 rounded text-[10px] font-mono text-[#8C887E] bg-[#DDD9CF]/60">
-                ⌘K
-              </span>
-            </div>
+            <SearchField
+              label="Search conversations"
+              value={searchQuery}
+              onChange={setSearchQuery}
+            />
           </div>
 
           {/* Categorized Conversation List */}
@@ -621,13 +677,15 @@ export const ChatPage: React.FC = () => {
             {groupedConversations.length > 0 ? (
               groupedConversations.map((group) => (
                 <div key={group.label} className="space-y-1">
-                  <div className="px-2 py-1 text-[11px] font-mono font-medium text-[#8C887E] uppercase tracking-wider">
+                  <div className="px-2 py-1 text-[11px] font-mono font-medium text-studio-muted uppercase tracking-wider">
                     {group.label}
                   </div>
                   <div className="space-y-1">
                     {group.items.map((item) => {
                       const isSelected = conversationId === item.id;
-                      const formattedTime = new Date(item.created_at).toLocaleTimeString([], {
+                      const formattedTime = new Date(
+                        item.created_at,
+                      ).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
                       });
@@ -637,8 +695,8 @@ export const ChatPage: React.FC = () => {
                           key={item.id}
                           className={`group relative rounded-xl transition-all ${
                             isSelected
-                              ? "bg-[#D2F832] text-[#111310] shadow-xs font-medium"
-                              : "hover:bg-[#ECE7DC] text-[#111310]"
+                              ? "bg-studio-yellow text-studio-ink shadow-xs font-medium"
+                              : "hover:bg-studio-surface text-studio-ink"
                           }`}
                         >
                           <button
@@ -647,23 +705,18 @@ export const ChatPage: React.FC = () => {
                             className="w-full text-left p-2.5 block pr-7"
                           >
                             <div className="flex items-center justify-between gap-1 mb-0.5">
-                              <span className="text-xs font-semibold truncate text-[#111310]">
+                              <span className="text-xs font-semibold truncate text-studio-ink">
                                 {item.title}
                               </span>
                               <span
                                 className={`text-[10px] font-mono shrink-0 ${
-                                  isSelected ? "text-[#111310]/80 font-bold" : "text-[#8C887E]"
+                                  isSelected
+                                    ? "text-studio-ink/80 font-bold"
+                                    : "text-studio-muted"
                                 }`}
                               >
                                 {formattedTime}
                               </span>
-                            </div>
-                            <div
-                              className={`text-[11px] truncate font-mono ${
-                                isSelected ? "text-[#111310]/80" : "text-[#8C887E]"
-                              }`}
-                            >
-                              {item.model}
                             </div>
                           </button>
 
@@ -671,7 +724,9 @@ export const ChatPage: React.FC = () => {
                           <div className="absolute right-1.5 top-2 opacity-0 group-hover:opacity-100 transition-opacity">
                             <InlineConfirm
                               iconOnly
-                              onConfirm={() => handleDeleteConversation(item.id)}
+                              onConfirm={() =>
+                                handleDeleteConversation(item.id)
+                              }
                             />
                           </div>
                         </div>
@@ -681,12 +736,12 @@ export const ChatPage: React.FC = () => {
                 </div>
               ))
             ) : (
-              <div className="py-8 px-2 text-center text-xs text-[#8C887E] font-mono space-y-2">
+              <div className="py-8 px-2 text-center text-xs text-studio-muted font-mono space-y-2">
                 <p>No conversations found.</p>
                 <button
                   type="button"
                   onClick={() => navigate("/app/chat")}
-                  className="text-xs text-[#111310] underline font-medium"
+                  className="text-xs text-studio-ink underline font-medium"
                 >
                   Start a new chat
                 </button>
@@ -697,27 +752,25 @@ export const ChatPage: React.FC = () => {
       )}
 
       {/* Column 3: The Thinking Room (Main Reading Canvas) matching Reference 01 */}
-      <div className="flex-1 flex flex-col min-w-0 h-full bg-[#F5F1E8] relative overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 h-full bg-studio-paper relative overflow-hidden">
         {/* Top Editorial Header */}
-        <header className="border-b border-[#DDD9CF] flex items-center justify-between shrink-0 bg-[#F5F1E8] px-4 py-3 sm:px-6 select-none z-20">
+        <header className="border-b border-studio-line flex items-center justify-between shrink-0 bg-studio-paper px-4 py-3 sm:px-6 select-none z-20">
           <div className="flex items-center gap-3 min-w-0">
             {/* Rail Toggle Button */}
             <button
               type="button"
               onClick={() => setShowLeftRail((prev) => !prev)}
-              className="p-1.5 rounded-lg border border-[#DDD9CF] hover:bg-[#EAE5D9] text-[#6E6B63] hover:text-[#111310] transition-colors"
+              className="p-1.5 rounded-lg border border-studio-line hover:bg-studio-surface text-studio-muted hover:text-studio-ink transition-colors"
               title="Toggle conversations rail"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
 
-            <h1 className="font-serif text-lg sm:text-xl xl:text-2xl font-bold tracking-tight text-[#111310] flex items-center min-w-0">
-              <span className="sr-only">Chat — </span>
-              <span className="sr-only">Think. Plan. Explore. Together.</span>
-              <span className="shrink-0">The thinking room</span>
-              <span className="w-2 h-2 rounded-full bg-[#D2F832] inline-block ml-2 shrink-0" />
+            <h1 className="font-serif text-lg sm:text-xl xl:text-2xl font-bold tracking-tight text-studio-ink flex items-center min-w-0">
+              <span className="shrink-0">Chat</span>
+              <span className="w-2 h-2 rounded-full bg-studio-yellow inline-block ml-2 shrink-0" />
               {conversation && (
-                <span className="text-xs sm:text-sm font-mono font-normal text-[#8C887E] ml-2.5 truncate max-w-[140px] sm:max-w-[220px]">
+                <span className="text-xs sm:text-sm font-mono font-normal text-studio-muted ml-2.5 truncate max-w-[140px] sm:max-w-[220px]">
                   <span>/ </span>
                   <span>{conversation.title}</span>
                 </span>
@@ -729,74 +782,50 @@ export const ChatPage: React.FC = () => {
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {/* Connection Indicator Pill */}
             <div
-              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#DDD9CF] text-xs font-mono font-medium text-[#111310] shadow-xs"
-              title={connection?.connected ? "ChatGPT Plan Connected" : "Not connected"}
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-studio-line text-xs font-mono font-medium text-studio-ink shadow-xs"
+              title={
+                connection?.connected
+                  ? "ChatGPT Plan Connected"
+                  : "Not connected"
+              }
             >
               <span
                 className={`w-2 h-2 rounded-full ${
                   connection?.connected ? "bg-[#2BB864]" : "bg-amber-500"
                 }`}
               />
-              <span className="hidden xl:inline">{connection?.connected ? "Connected" : "Local"}</span>
+              <span className="hidden xl:inline">
+                {connection?.connected ? "Connected" : "Local"}
+              </span>
             </div>
 
             {/* Model Picker Pill */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setModelDropdownOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-[#F9F7F1] border border-[#DDD9CF] text-xs font-mono font-medium text-[#111310] transition-colors shadow-xs"
-                title={
-                  conversation
-                    ? `Locked to ${conversation.model} for this conversation`
-                    : "Select model for new chat"
-                }
-              >
-                {conversation ? (
-                  <Lock className="w-3 h-3 text-amber-700" />
-                ) : (
-                  <span className="w-2 h-2 rounded-full bg-[#2BB864]" />
-                )}
-                <span className="max-w-[120px] sm:max-w-[160px] truncate">{activeModelDisplayName}</span>
-                <ChevronDown className="w-3 h-3 text-[#8C887E]" />
-              </button>
-
-              {modelDropdownOpen && (
-                <div className="absolute right-0 mt-1.5 w-56 bg-white border border-[#DDD9CF] rounded-xl shadow-xl py-1.5 z-50">
-                  <div className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider text-[#8C887E] flex items-center justify-between">
-                    <span>Available Models</span>
-                    {conversation && <span className="text-amber-700 font-mono text-[9px]">LOCKED</span>}
-                  </div>
-                  {models.length > 0 ? (
-                    models.map((m) => (
-                      <button
-                        key={m.slug}
-                        type="button"
-                        onClick={() => {
-                          if (conversation && conversation.model !== m.slug) {
-                            setSwitchModelModalOpen({ open: true, targetModel: m.slug });
-                            setModelDropdownOpen(false);
-                          } else {
-                            setSelectedModel(m.slug);
-                            setModelDropdownOpen(false);
-                          }
-                        }}
-                        className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between hover:bg-[#EAE5D9] transition-colors ${
-                          activeModelSlug === m.slug ? "text-[#111310] font-bold" : "text-[#6E6B63]"
-                        }`}
-                      >
-                        <span className="truncate">{m.display_name}</span>
-                        {activeModelSlug === m.slug && <Check className="w-3 h-3 text-[#111310]" />}
-                      </button>
-                    ))
-                  ) : (
-                    <div className="px-3 py-1.5 text-xs text-[#8C887E]">
-                      <span>No provider models available</span>
-                    </div>
-                  )}
-                </div>
+            <StudioSelect
+              triggerRef={modelPickerRef}
+              title={
+                conversation
+                  ? `Locked to ${conversation.model} for this conversation`
+                  : "Select model for new chat"
+              }
+              aria-label={conversation ? "Conversation model" : "Chat model"}
+              className="chat-model-picker"
+              value={activeModelSlug || ""}
+              onValueChange={(value) => {
+                if (conversation && conversation.model !== value) {
+                  setSwitchModelModalOpen({ open: true, targetModel: value });
+                } else setSelectedModel(value);
+              }}
+            >
+              {models.length ? (
+                models.map((model) => (
+                  <option key={model.slug} value={model.slug}>
+                    {model.display_name}
+                  </option>
+                ))
+              ) : (
+                <option value="">No models available</option>
               )}
-            </div>
+            </StudioSelect>
 
             {/* Conversation Details & Metadata Drawer Toggle */}
             <button
@@ -804,8 +833,8 @@ export const ChatPage: React.FC = () => {
               onClick={() => setShowRightPanel((prev) => !prev)}
               className={`p-1.5 px-2.5 rounded-lg border text-xs transition-colors flex items-center gap-1.5 shadow-xs ${
                 showRightPanel
-                  ? "bg-[#D2F832] border-[#111310] text-[#111310] font-medium"
-                  : "bg-white border-[#DDD9CF] text-[#6E6B63] hover:text-[#111310] hover:border-[#111310]"
+                  ? "bg-studio-yellow border-studio-ink text-studio-ink font-medium"
+                  : "bg-white border-studio-line text-studio-muted hover:text-studio-ink hover:border-studio-ink"
               }`}
               title="Toggle conversation details"
             >
@@ -835,70 +864,52 @@ export const ChatPage: React.FC = () => {
         {/* Reading & Thinking Stream */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-8 md:px-12 lg:px-16 py-6 space-y-6">
           <div className="max-w-3xl mx-auto space-y-6">
-
             {/* Empty conversation welcome state */}
             {messages.length === 0 && !isLoading && (
-              <div className="py-8 text-center select-none space-y-5">
+              <div className="chat-welcome text-center">
                 <div className="space-y-2">
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#111310]">
-                    Daftar Editorial Chat
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-studio-ink">
+                    New chat
                   </h2>
-                  <p className="text-sm text-[#6E6B63] max-w-md mx-auto leading-relaxed">
-                    Think deeply, plan systems, and explore ideas with your authorized ChatGPT plan in a calm, distraction-free environment.
-                  </p>
                 </div>
 
                 {/* Disconnected prompt if not connected */}
                 {!connection?.connected && (
-                  <div className="max-w-md mx-auto p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 text-left">
+                  <div className="chat-connection-prompt max-w-md mx-auto p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3 text-left">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-amber-900">ChatGPT Subscription Required</div>
-                      <div className="text-[11px] text-amber-800">Connect via OAuth to chat with real models.</div>
+                      <div className="text-xs font-bold text-amber-900">
+                        ChatGPT disconnected
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={handleConnectAuth}
-                      className="px-3 py-1.5 rounded-lg bg-[#D2F832] text-[#111310] text-xs font-bold hover:bg-[#C2E822] shrink-0 shadow-xs"
+                      className="px-3 py-1.5 rounded-lg bg-studio-yellow text-studio-ink text-xs font-bold hover:bg-studio-yellow shrink-0 shadow-xs"
                     >
                       Connect ChatGPT
                     </button>
                   </div>
                 )}
 
-                {/* Refined editorial suggestion prompts */}
-                <div className="max-w-lg mx-auto divide-y divide-[#DDD9CF] border-y border-[#DDD9CF] text-left pt-0 mt-3">
-                  {[
-                    "Explain database indexing with PostgreSQL examples",
-                    "How to design an idempotent tool approval system",
-                    "Compare SSE vs WebSockets for real-time telemetry",
-                    "Architect a multi-worktree git isolation runtime",
-                  ].map((prompt, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => {
-                        setInputText(prompt);
-                        textareaRef.current?.focus();
-                      }}
-                      className="w-full py-2.5 px-3 flex items-center justify-between text-xs text-[#111310] hover:bg-[#EAE5D9]/50 transition-colors group text-left cursor-pointer"
-                    >
-                      <span className="font-sans leading-snug group-hover:text-black">
-                        {prompt}
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#8C887E] group-hover:text-[#111310] group-hover:translate-x-1 transition-all shrink-0 ml-2" />
-                    </button>
-                  ))}
-                </div>
+                <ChatStarterDesk
+                  onSelect={(prompt) => {
+                    setInputText(prompt);
+                    composerRef.current?.focus();
+                  }}
+                />
               </div>
             )}
 
             {/* Conversation Messages List */}
             {messages.map((msg) => {
               const isUser = msg.role === "USER";
-              const formattedTime = new Date(msg.created_at).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              });
+              const formattedTime = new Date(msg.created_at).toLocaleTimeString(
+                [],
+                {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                },
+              );
 
               return (
                 <div
@@ -913,13 +924,14 @@ export const ChatPage: React.FC = () => {
                       <img
                         src="/assets/avatars/user_avatar.png"
                         alt="You"
-                        className="w-8 h-8 rounded-lg pixelated border border-[#DDD9CF] shadow-xs"
+                        className="w-8 h-8 rounded-lg pixelated border border-studio-line shadow-xs"
                         onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = "none";
+                          (e.currentTarget as HTMLImageElement).style.display =
+                            "none";
                         }}
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-lg bg-[#D2F832] border border-[#111310] flex items-center justify-center text-[#111310] shadow-xs">
+                      <div className="w-8 h-8 rounded-lg bg-studio-yellow border border-studio-ink flex items-center justify-center text-studio-ink shadow-xs">
                         <Bot className="w-4 h-4 stroke-[2.2]" />
                       </div>
                     )}
@@ -929,10 +941,10 @@ export const ChatPage: React.FC = () => {
                   <div className="flex-1 min-w-0 space-y-1.5">
                     {/* Header info */}
                     <div className="flex items-center gap-2 select-none">
-                      <span className="text-xs font-bold text-[#111310]">
+                      <span className="text-xs font-bold text-studio-ink">
                         {isUser ? "You" : "Daftar"}
                       </span>
-                      <span className="text-[10px] font-mono text-[#8C887E]">
+                      <span className="text-[10px] font-mono text-studio-muted">
                         {formattedTime}
                       </span>
                       {msg.state === "INTERRUPTED" && (
@@ -946,7 +958,7 @@ export const ChatPage: React.FC = () => {
                         </span>
                       )}
                       {msg.state === "CANCELLED" && (
-                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-[#EAE5D9] text-[#6E6B63] border border-[#DDD9CF]">
+                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-studio-surface text-studio-muted border border-studio-line">
                           Cancelled
                         </span>
                       )}
@@ -954,21 +966,26 @@ export const ChatPage: React.FC = () => {
 
                     {/* Body */}
                     {isUser ? (
-                      <div className="p-4 rounded-2xl bg-[#EAE5D9] border border-[#DDD9CF] text-sm text-[#111310] leading-relaxed shadow-xs font-sans whitespace-pre-wrap">
+                      <div className="p-4 rounded-2xl bg-studio-surface border border-studio-line text-sm text-studio-ink leading-relaxed shadow-xs font-sans whitespace-pre-wrap">
                         {msg.content}
                       </div>
                     ) : (
-                      <div className="text-sm text-[#111310] leading-relaxed relative group/msg">
+                      <div className="text-sm text-studio-ink leading-relaxed relative group/msg">
                         {msg.content ? (
                           <>
-                            <MarkdownContent content={msg.content} theme="paper" />
+                            <MarkdownContent
+                              content={msg.content}
+                              theme="paper"
+                            />
                             <button
                               type="button"
                               onClick={() => {
                                 navigator.clipboard.writeText(msg.content);
-                                addToast("Message copied to clipboard", { type: "copied" });
+                                addToast("Message copied to clipboard", {
+                                  type: "copied",
+                                });
                               }}
-                              className="absolute -top-1 -right-1 opacity-0 group-hover/msg:opacity-100 transition-opacity p-1.5 rounded-md bg-[#DDD9CF]/80 hover:bg-[#DDD9CF] text-[#111310] text-xs font-mono flex items-center gap-1 shadow-xs cursor-pointer"
+                              className="absolute -top-1 -right-1 opacity-0 group-hover/msg:opacity-100 transition-opacity p-1.5 rounded-md bg-[#DDD9CF]/80 hover:bg-[#DDD9CF] text-studio-ink text-xs font-mono flex items-center gap-1 shadow-xs cursor-pointer"
                               title="Copy response"
                             >
                               <Copy className="w-3.5 h-3.5" />
@@ -976,15 +993,15 @@ export const ChatPage: React.FC = () => {
                             </button>
                           </>
                         ) : (
-                          <div className="flex items-center gap-2 text-xs text-[#8C887E] italic py-2">
-                            <span className="w-2 h-2 rounded-full bg-[#D2F832] animate-ping" />
-                            <span>Thinking & crafting response...</span>
+                          <div className="flex items-center gap-2 text-xs text-studio-muted italic py-2">
+                            <span className="w-2 h-2 rounded-full bg-studio-yellow animate-ping" />
+                            <span>Responding…</span>
                           </div>
                         )}
 
                         {/* Streaming cursor */}
                         {msg.state === "STREAMING" && (
-                          <span className="inline-block w-2 h-4 bg-[#D2F832] ml-1 animate-pulse align-middle" />
+                          <span className="inline-block w-2 h-4 bg-studio-yellow ml-1 animate-pulse align-middle" />
                         )}
                       </div>
                     )}
@@ -998,7 +1015,7 @@ export const ChatPage: React.FC = () => {
         </div>
 
         {/* Bottom Composer matching Reference 01 & Bencho AiChatInput */}
-        <div className="p-4 border-t border-[#DDD9CF] bg-[#F5F1E8]">
+        <div className="p-4 border-t border-studio-line bg-studio-paper">
           <div className="max-w-3xl mx-auto">
             {streamStatus === "reconnecting" && (
               <div className="mb-2 flex items-center gap-1.5 text-xs text-amber-700 font-mono animate-pulse">
@@ -1007,6 +1024,7 @@ export const ChatPage: React.FC = () => {
               </div>
             )}
             <AiChatInput
+              inputRef={composerRef}
               value={inputText}
               onChange={setInputText}
               onSubmit={handleSendMessage}
@@ -1016,9 +1034,13 @@ export const ChatPage: React.FC = () => {
               isModelLocked={Boolean(conversation)}
               onModelClick={() => {
                 if (!conversation) {
-                  setModelDropdownOpen(true);
+                  modelPickerRef.current?.focus();
+                  modelPickerRef.current?.click();
                 } else {
-                  addToast("Model locked for this conversation. Start a new chat to switch models.", { type: "info" });
+                  addToast(
+                    "Model locked for this conversation. Start a new chat to switch models.",
+                    { type: "info" },
+                  );
                 }
               }}
             />
@@ -1028,14 +1050,16 @@ export const ChatPage: React.FC = () => {
 
       {/* Column 4: Right Contextual Drawer matching Reference 01 */}
       {showRightPanel && (
-        <aside className="fixed inset-y-0 right-0 w-80 bg-white border-l border-[#DDD9CF] shadow-2xl z-40 flex flex-col justify-between p-5 space-y-4 overflow-y-auto select-none">
+        <aside className="chat-details fixed inset-y-0 right-0 w-80 bg-white border-l border-studio-line shadow-2xl z-40 flex flex-col justify-between p-5 space-y-4 overflow-y-auto select-none">
           <div className="space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#DDD9CF]">
-              <h3 className="font-serif text-sm font-bold text-[#111310]">Details & Account</h3>
+            <div className="flex items-center justify-between pb-2 border-b border-studio-line">
+              <h3 className="font-serif text-sm font-bold text-studio-ink">
+                Details
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowRightPanel(false)}
-                className="p-1 rounded-lg hover:bg-[#EAE5D9] text-[#8C887E] hover:text-[#111310] transition-colors"
+                className="p-1 rounded-lg hover:bg-studio-surface text-studio-muted hover:text-studio-ink transition-colors"
                 title="Close details"
               >
                 <X className="w-4 h-4" />
@@ -1043,9 +1067,9 @@ export const ChatPage: React.FC = () => {
             </div>
             {/* Conversation Header & Details Card */}
             {conversation ? (
-              <div className="rounded-xl bg-white border border-[#DDD9CF] p-4 shadow-xs">
+              <div className="rounded-xl bg-white border border-studio-line p-4 shadow-xs">
                 <div className="flex items-center justify-between mb-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#8C887E]">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-studio-muted">
                     Conversation
                   </div>
                   <button
@@ -1054,7 +1078,7 @@ export const ChatPage: React.FC = () => {
                       setRenameTitle(conversation.title);
                       setIsRenaming((prev) => !prev);
                     }}
-                    className="text-[#8C887E] hover:text-[#111310] transition-colors p-1"
+                    className="text-studio-muted hover:text-studio-ink transition-colors p-1"
                     title="Rename conversation"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -1067,32 +1091,32 @@ export const ChatPage: React.FC = () => {
                       type="text"
                       value={renameTitle}
                       onChange={(e) => setRenameTitle(e.target.value)}
-                      className="w-full bg-[#F5F1E8] border border-[#DDD9CF] rounded-lg px-2.5 py-1 text-xs text-[#111310] focus:outline-none focus:border-[#111310]"
+                      className="w-full bg-studio-paper border border-studio-line rounded-lg px-2.5 py-1 text-xs text-studio-ink focus:outline-none focus:border-studio-ink"
                     />
                     <div className="flex gap-2 justify-end">
                       <button
                         type="button"
                         onClick={() => setIsRenaming(false)}
-                        className="px-2 py-0.5 rounded text-[11px] text-[#6E6B63] hover:text-[#111310]"
+                        className="px-2 py-0.5 rounded text-[11px] text-studio-muted hover:text-studio-ink"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={handleRename}
-                        className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-[#D2F832] text-[#111310]"
+                        className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-studio-yellow text-studio-ink"
                       >
                         Save
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <h3 className="text-sm font-bold text-[#111310] mb-1.5 leading-snug font-serif">
+                  <h3 className="text-sm font-bold text-studio-ink mb-1.5 leading-snug font-serif">
                     {conversation.title}
                   </h3>
                 )}
 
-                <div className="text-[11px] font-mono text-[#8C887E] space-y-1">
+                <div className="text-[11px] font-mono text-studio-muted space-y-1">
                   <div>Messages: {messages.length}</div>
                   <div>
                     Created:{" "}
@@ -1104,11 +1128,11 @@ export const ChatPage: React.FC = () => {
                 </div>
 
                 {/* Actions */}
-                <div className="mt-4 pt-3 border-t border-[#DDD9CF] space-y-1.5 text-xs font-sans">
+                <div className="mt-4 pt-3 border-t border-studio-line space-y-1.5 text-xs font-sans">
                   <button
                     type="button"
                     onClick={handleExport}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-[#EAE5D9] text-[#6E6B63] hover:text-[#111310] transition-colors"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-studio-surface text-studio-muted hover:text-studio-ink transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export Markdown</span>
@@ -1126,24 +1150,28 @@ export const ChatPage: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl bg-white border border-[#DDD9CF] p-4 text-xs text-[#8C887E] shadow-xs">
-                <p>Select or create a conversation to view metadata and controls.</p>
+              <div className="rounded-xl bg-white border border-studio-line p-4 text-xs text-studio-muted shadow-xs">
+                <p>No conversation selected.</p>
               </div>
             )}
 
             {/* Connection Status Card */}
-            <div className="rounded-xl bg-white border border-[#DDD9CF] p-4 space-y-3 shadow-xs">
+            <div className="rounded-xl bg-white border border-studio-line p-4 space-y-3 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C887E]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-studio-muted">
                   Connection
                 </span>
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      connection?.connected ? "bg-emerald-600 animate-pulse" : "bg-amber-600"
+                      connection?.connected
+                        ? "bg-emerald-600 animate-pulse"
+                        : "bg-amber-600"
                     }`}
                   />
-                  <span>{connection?.connected ? "Connected" : "Disconnected"}</span>
+                  <span>
+                    {connection?.connected ? "Connected" : "Disconnected"}
+                  </span>
                 </span>
               </div>
 
@@ -1153,36 +1181,39 @@ export const ChatPage: React.FC = () => {
                     <img
                       src="/assets/avatars/user_avatar.png"
                       alt=""
-                      className="w-7 h-7 rounded-lg pixelated border border-[#DDD9CF]"
+                      className="w-7 h-7 rounded-lg pixelated border border-studio-line"
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = "none";
+                        (e.currentTarget as HTMLImageElement).style.display =
+                          "none";
                       }}
                     />
                     <div className="truncate">
-                      <div className="text-xs font-bold text-[#111310] truncate">
+                      <div className="text-xs font-bold text-studio-ink truncate">
                         {connection.active_account?.display_name || "rupesh"}
                       </div>
-                      <div className="text-[10px] text-[#8C887E]">ChatGPT Plan</div>
+                      <div className="text-[10px] text-studio-muted">
+                        ChatGPT Plan
+                      </div>
                     </div>
                   </div>
 
                   <button
                     type="button"
                     onClick={handleDisconnect}
-                    className="w-full mt-2 py-1.5 rounded-lg border border-[#DDD9CF] hover:bg-[#EAE5D9] text-xs font-medium text-[#6E6B63] hover:text-[#111310] transition-colors"
+                    className="w-full mt-2 py-1.5 rounded-lg border border-studio-line hover:bg-studio-surface text-xs font-medium text-studio-muted hover:text-studio-ink transition-colors"
                   >
                     Disconnect
                   </button>
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <p className="text-xs text-[#6E6B63] leading-relaxed">
-                    Connect your ChatGPT subscription via official OAuth PKCE. Never requires an API key.
+                  <p className="text-xs text-studio-muted leading-relaxed">
+                    Connect your ChatGPT account.
                   </p>
                   <button
                     type="button"
                     onClick={handleConnectAuth}
-                    className="w-full py-2 rounded-lg bg-[#D2F832] text-[#111310] text-xs font-bold hover:bg-[#C2E822] transition-all shadow-xs"
+                    className="w-full py-2 rounded-lg bg-studio-yellow text-studio-ink text-xs font-bold hover:bg-studio-yellow transition-all shadow-xs"
                   >
                     Connect ChatGPT
                   </button>
@@ -1191,15 +1222,17 @@ export const ChatPage: React.FC = () => {
             </div>
 
             {/* Subscription Allowance Notice */}
-            <div className="rounded-xl bg-white border border-[#DDD9CF] p-4 text-xs space-y-1.5 shadow-xs">
+            <div className="rounded-xl bg-white border border-studio-line p-4 text-xs space-y-1.5 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C887E]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-studio-muted">
                   Remaining Allowance
                 </span>
-                <span className="font-mono text-xs font-bold text-[#111310]">Unavailable</span>
+                <span className="font-mono text-xs font-bold text-studio-ink">
+                  Unavailable
+                </span>
               </div>
-              <p className="text-[11px] text-[#6E6B63] leading-relaxed">
-                ChatGPT plan quotas are managed in your OpenAI account settings. Daftar never displays fabricated credit amounts.
+              <p className="text-[11px] text-studio-muted leading-relaxed">
+                View usage in your ChatGPT settings.
               </p>
               <a
                 href="https://chatgpt.com/#settings/usage"
@@ -1217,14 +1250,15 @@ export const ChatPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate("/app/chat")}
-            className="w-full p-3 rounded-xl bg-white hover:bg-[#F9F7F1] border border-[#DDD9CF] text-left transition-colors flex items-center gap-3 shadow-xs group"
+            className="w-full p-3 rounded-xl bg-white hover:bg-studio-paper border border-studio-line text-left transition-colors flex items-center gap-3 shadow-xs group"
           >
-            <div className="w-7 h-7 rounded-lg bg-[#EAE5D9] group-hover:bg-[#D2F832] group-hover:text-[#111310] text-[#111310] flex items-center justify-center transition-colors">
+            <div className="w-7 h-7 rounded-lg bg-studio-surface group-hover:bg-studio-yellow group-hover:text-studio-ink text-studio-ink flex items-center justify-center transition-colors">
               <Plus className="w-4 h-4 stroke-[3]" />
             </div>
             <div>
-              <div className="text-xs font-bold text-[#111310]">New conversation</div>
-              <div className="text-[10px] text-[#8C887E]">Start fresh discussion</div>
+              <div className="text-xs font-bold text-studio-ink">
+                New conversation
+              </div>
             </div>
           </button>
         </aside>
@@ -1233,26 +1267,34 @@ export const ChatPage: React.FC = () => {
       {/* Switch Model Modal */}
       {switchModelModalOpen?.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-white border border-[#DDD9CF] rounded-2xl p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-md bg-white border border-studio-line rounded-2xl p-5 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 shrink-0">
                 <Lock className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-sm font-bold text-[#111310] font-serif">Conversation Model Locked</h3>
-                <p className="text-xs text-[#6E6B63] leading-relaxed">
+                <h3 className="text-sm font-bold text-studio-ink font-serif">
+                  Change model?
+                </h3>
+                <p className="text-xs text-studio-muted leading-relaxed">
                   Existing conversations use their fixed model (
-                  <span className="font-mono text-[#111310] font-semibold">{conversation?.model || selectedModel}</span>
-                  ). To use <span className="font-mono text-[#111310] font-semibold">{switchModelModalOpen.targetModel}</span>, start a new chat.
+                  <span className="font-mono text-studio-ink font-semibold">
+                    {conversation?.model || selectedModel}
+                  </span>
+                  ). To use{" "}
+                  <span className="font-mono text-studio-ink font-semibold">
+                    {switchModelModalOpen.targetModel}
+                  </span>
+                  , start a new chat.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#DDD9CF]">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-studio-line">
               <button
                 type="button"
                 onClick={() => setSwitchModelModalOpen(null)}
-                className="px-3.5 py-1.5 rounded-lg border border-[#DDD9CF] hover:bg-[#EAE5D9] text-xs font-semibold text-[#6E6B63] hover:text-[#111310] transition-colors"
+                className="px-3.5 py-1.5 rounded-lg border border-studio-line hover:bg-studio-surface text-xs font-semibold text-studio-muted hover:text-studio-ink transition-colors"
               >
                 Keep Current Model
               </button>
@@ -1264,7 +1306,7 @@ export const ChatPage: React.FC = () => {
                   setSelectedModel(target);
                   navigate("/app/chat");
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-[#D2F832] hover:bg-[#C2E822] text-xs font-bold text-[#111310] transition-all shadow-xs active:scale-95"
+                className="px-3.5 py-1.5 rounded-lg bg-studio-yellow hover:bg-studio-yellow text-xs font-bold text-studio-ink transition-all shadow-xs active:scale-95"
               >
                 Start New Chat
               </button>

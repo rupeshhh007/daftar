@@ -62,8 +62,8 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
     <div
       className={`rounded-2xl p-4 space-y-3 font-sans relative group overflow-hidden ${
         isPaper
-          ? "border border-[#DDD9CF] bg-white shadow-xs"
-          : "border border-[#222738] bg-[#141722]"
+          ? "border border-studio-line bg-white shadow-xs"
+          : "border border-studio-line bg-studio-paper"
       }`}
     >
       <div className="flex items-center justify-between px-1">
@@ -71,7 +71,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
           <span className={`w-2 h-2 rounded-full ${dotColor}`} />
           <span
             className={`text-xs font-bold ${
-              isPaper ? "text-[#111310]" : "text-[#edebe6]"
+              isPaper ? "text-studio-ink" : "text-studio-ink"
             }`}
           >
             {statusTitle}
@@ -82,8 +82,8 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
           onClick={openOfficeInNewWindow}
           className={`transition-colors p-1 ${
             isPaper
-              ? "text-[#8C887E] hover:text-[#111310]"
-              : "text-[#8d93a5] hover:text-[#d2f832]"
+              ? "text-studio-muted hover:text-studio-ink"
+              : "text-studio-muted hover:text-studio-blue"
           }`}
           title="Open in new window"
         >
@@ -94,7 +94,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
       {/* Embedded Pixel Scene */}
       <div
         className={`relative rounded-xl overflow-hidden border ${
-          isPaper ? "border-[#DDD9CF]" : "border-[#222738]"
+          isPaper ? "border-studio-line" : "border-studio-line"
         }`}
       >
         <IsometricOfficeIllustration
@@ -105,7 +105,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
 
       <div
         className={`flex items-center justify-between text-[11px] font-mono px-1 ${
-          isPaper ? "text-[#6E6B63]" : "text-[#8d93a5]"
+          isPaper ? "text-studio-muted" : "text-studio-muted"
         }`}
       >
         <span className="flex items-center gap-1.5">
@@ -119,7 +119,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
               : `/app/projects/${projectId}/office`
           }
           className={`font-bold hover:underline ${
-            isPaper ? "text-[#111310]" : "text-[#d2f832]"
+            isPaper ? "text-studio-ink" : "text-studio-blue"
           }`}
         >
           Full Screen ↗

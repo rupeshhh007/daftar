@@ -1,5 +1,4 @@
 import React from "react";
-import cutawayImg from "../assets/isometric_cutaway_pixel_art.png";
 
 interface IsometricOfficeIllustrationProps {
   className?: string;
@@ -14,18 +13,19 @@ export const IsometricOfficeIllustration: React.FC<IsometricOfficeIllustrationPr
     <div
       className={`relative select-none w-full min-w-0 max-w-full flex items-center justify-center ${className}`}
     >
-      <div
+      <button
+        type="button"
         onClick={onExploreOffice}
-        className="relative w-full max-w-[660px] aspect-[580/470] cursor-pointer group"
+        className="relative w-full max-w-[660px] aspect-[4/3] cursor-pointer group"
         title="Explore Daftar Living Office"
       >
         <img
-          src={cutawayImg}
+          src="/assets/studio/office-diorama.webp"
           alt="Daftar Living Pixel Office Isometric Cutaway"
           className="w-full h-full object-contain pixelated select-none transition-transform duration-300 group-hover:scale-[1.01]"
           style={{ imageRendering: "pixelated" }}
         />
-      </div>
+      </button>
     </div>
   );
 };

@@ -28,25 +28,25 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
   const lines = code.trimEnd().split("\n");
 
   return (
-    <div className="my-4 rounded-lg overflow-hidden border border-[#222738] bg-[#0c0e14] text-xs font-mono shadow-md">
+    <div className="my-4 rounded-lg overflow-hidden border border-studio-line bg-studio-paper text-xs font-mono shadow-md">
       {/* Code Header Bar */}
-      <div className="flex items-center justify-between px-3.5 py-2 bg-[#141722] border-b border-[#222738] select-none">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-studio-paper border-b border-studio-line select-none">
         <div className="flex items-center gap-2">
-          <Terminal className="w-3.5 h-3.5 text-[#8d93a5]" />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#edebe6]/80">
+          <Terminal className="w-3.5 h-3.5 text-studio-muted" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-studio-ink/80">
             {language || "code"}
           </span>
         </div>
         <button
           type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1.5 px-2 py-1 rounded bg-[#1c202e] hover:bg-[#252b3d] text-[#8d93a5] hover:text-[#edebe6] transition-colors text-[11px]"
+          className="flex items-center gap-1.5 px-2 py-1 rounded bg-studio-paper hover:bg-studio-paper text-studio-muted hover:text-studio-ink transition-colors text-[11px]"
           title="Copy code to clipboard"
         >
           {copied ? (
             <>
-              <Check className="w-3 h-3 text-[#d2f832]" />
-              <span className="text-[#d2f832]">Copied</span>
+              <Check className="w-3 h-3 text-studio-blue" />
+              <span className="text-studio-blue">Copied</span>
             </>
           ) : (
             <>
@@ -62,11 +62,11 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
         <table className="w-full border-collapse">
           <tbody>
             {lines.map((line, idx) => (
-              <tr key={idx} className="hover:bg-[#141722]/50">
-                <td className="w-8 pr-4 text-right text-[#4e5467] select-none text-[11px] align-top">
+              <tr key={idx} className="hover:bg-studio-paper/50">
+                <td className="w-8 pr-4 text-right text-studio-muted select-none text-[11px] align-top">
                   {idx + 1}
                 </td>
-                <td className="text-[#edebe6] font-mono whitespace-pre text-[12px] align-top">
+                <td className="text-studio-ink font-mono whitespace-pre text-[12px] align-top">
                   {highlightSyntax(line, language)}
                 </td>
               </tr>
@@ -82,7 +82,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
 function highlightSyntax(line: string, _language: string): React.ReactNode {
   // Comments
   if (line.trim().startsWith("//") || line.trim().startsWith("#") || line.trim().startsWith("--")) {
-    return <span className="text-[#5a627a] italic">{line}</span>;
+    return <span className="text-studio-muted italic">{line}</span>;
   }
 
   // Common keywords regex
@@ -126,7 +126,7 @@ function highlightSyntax(line: string, _language: string): React.ReactNode {
       );
     } else {
       parts.push(
-        <span key={i} className="text-[#9fe3cc]">
+        <span key={i} className="text-studio-ink">
           {token.text}
         </span>
       );
@@ -184,7 +184,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
         <h1
           key={`h1-${i}`}
           className={`text-xl sm:text-2xl font-bold font-sans tracking-tight mt-6 mb-3 first:mt-0 ${
-            isPaper ? "text-[#111310]" : "text-[#edebe6]"
+            isPaper ? "text-studio-ink" : "text-studio-ink"
           }`}
         >
           {renderInline(line.replace(/^# /, ""), theme)}
@@ -198,7 +198,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
         <h2
           key={`h2-${i}`}
           className={`text-lg sm:text-xl font-bold font-sans tracking-tight mt-5 mb-2.5 ${
-            isPaper ? "text-[#111310]" : "text-[#edebe6]"
+            isPaper ? "text-studio-ink" : "text-studio-ink"
           }`}
         >
           {renderInline(line.replace(/^## /, ""), theme)}
@@ -212,7 +212,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
         <h3
           key={`h3-${i}`}
           className={`text-base font-bold font-sans mt-4 mb-2 ${
-            isPaper ? "text-[#111310]" : "text-[#edebe6]"
+            isPaper ? "text-studio-ink" : "text-studio-ink"
           }`}
         >
           {renderInline(line.replace(/^### /, ""), theme)}
@@ -232,10 +232,10 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
       blocks.push(
         <blockquote
           key={`quote-${i}`}
-          className={`border-l-2 border-[#D2F832] pl-3.5 py-1 my-3 text-sm italic rounded-r ${
+          className={`border-l-2 border-studio-blue pl-3.5 py-1 my-3 text-sm italic rounded-r ${
             isPaper
-              ? "text-[#6E6B63] bg-[#EAE5D9]/60"
-              : "text-[#8d93a5] bg-[#141722]/30"
+              ? "text-studio-muted bg-studio-surface/60"
+              : "text-studio-muted bg-studio-paper/30"
           }`}
         >
           {quoteLines.map((ql, qidx) => (
@@ -257,7 +257,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
         <ul
           key={`ul-${i}`}
           className={`list-disc list-inside space-y-1 my-2.5 text-sm pl-1 ${
-            isPaper ? "text-[#111310]" : "text-[#edebe6]/90"
+            isPaper ? "text-studio-ink" : "text-studio-ink/90"
           }`}
         >
           {listItems.map((item, idx) => (
@@ -284,14 +284,14 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
         <ol
           key={`ol-${i}`}
           className={`space-y-1.5 my-3 text-sm ${
-            isPaper ? "text-[#111310]" : "text-[#edebe6]/90"
+            isPaper ? "text-studio-ink" : "text-studio-ink/90"
           }`}
         >
           {listItems.map((item, idx) => (
             <li key={idx} className="flex items-start gap-2 leading-relaxed">
               <span
                 className={`font-mono text-xs mt-0.5 select-none ${
-                  isPaper ? "text-[#8C887E]" : "text-[#8d93a5]"
+                  isPaper ? "text-studio-muted" : "text-studio-muted"
                 }`}
               >
                 {item.num}.
@@ -315,7 +315,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
       <p
         key={`p-${i}`}
         className={`text-sm sm:text-[15px] leading-relaxed my-2.5 font-sans ${
-          isPaper ? "text-[#111310]" : "text-[#edebe6]/90"
+          isPaper ? "text-studio-ink" : "text-studio-ink/90"
         }`}
       >
         {renderInline(line, theme)}
@@ -347,8 +347,8 @@ function renderInline(text: string, theme: "dark" | "paper" = "paper"): React.Re
           key={match.index}
           className={`px-1.5 py-0.5 rounded font-mono text-[12px] border ${
             isPaper
-              ? "bg-[#EAE5D9] border-[#DDD9CF] text-[#111310]"
-              : "bg-[#171a26] border-[#262c3e] text-[#d2f832]"
+              ? "bg-studio-surface border-studio-line text-studio-ink"
+              : "bg-studio-paper border-studio-line text-studio-blue"
           }`}
         >
           {token.slice(1, -1)}
@@ -358,7 +358,7 @@ function renderInline(text: string, theme: "dark" | "paper" = "paper"): React.Re
       parts.push(
         <strong
           key={match.index}
-          className={`font-bold ${isPaper ? "text-[#111310]" : "text-[#edebe6]"}`}
+          className={`font-bold ${isPaper ? "text-studio-ink" : "text-studio-ink"}`}
         >
           {token.slice(2, -2)}
         </strong>
@@ -367,7 +367,7 @@ function renderInline(text: string, theme: "dark" | "paper" = "paper"): React.Re
       parts.push(
         <em
           key={match.index}
-          className={`italic ${isPaper ? "text-[#111310]/90" : "text-[#edebe6]/90"}`}
+          className={`italic ${isPaper ? "text-studio-ink/90" : "text-studio-ink/90"}`}
         >
           {token.slice(1, -1)}
         </em>
@@ -384,7 +384,7 @@ function renderInline(text: string, theme: "dark" | "paper" = "paper"): React.Re
             className={`underline underline-offset-2 ${
               isPaper
                 ? "text-blue-700 hover:text-blue-900 font-medium"
-                : "text-[#d2f832] hover:text-[#bef264]"
+                : "text-studio-blue hover:text-studio-blue"
             }`}
           >
             {linkMatch[1]}

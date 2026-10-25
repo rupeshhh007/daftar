@@ -49,7 +49,7 @@ export const AgentDetailsPanel: React.FC = () => {
         <button
           type="button"
           onClick={() => selectAgent(null)}
-          className="text-workspace-muted hover:text-white p-1 rounded hover:bg-workspace-card transition-colors"
+          className="text-workspace-muted hover:text-studio-ink p-1 rounded hover:bg-workspace-card transition-colors"
           title="Close agent inspector"
         >
           <X className="w-4 h-4" />

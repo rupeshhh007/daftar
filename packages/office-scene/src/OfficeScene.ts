@@ -9,7 +9,7 @@ import {
   TextStyle,
   TextureSource,
 } from "pixi.js";
-import roomArtUrl from "./assets/office_room_pixel_art.png";
+import roomArtUrl from "./assets/office-studio-daylight.webp";
 import { SpriteGenerator } from "./sprites/SpriteGenerator";
 import { WaypointGraph, type Point } from "./pathfinding/WaypointGraph";
 import type {
@@ -26,7 +26,9 @@ export interface OfficeSceneOptions {
   reducedMotion?: boolean;
   onSelectAgent?: (agentId: string) => void;
   onCameraChange?: (camera: CameraState) => void;
-  onAgentPositionsChange?: (positions: Record<string, { x: number; y: number }>) => void;
+  onAgentPositionsChange?: (
+    positions: Record<string, { x: number; y: number }>,
+  ) => void;
 }
 
 interface AgentRenderState {
@@ -50,9 +52,12 @@ export class OfficeScene {
   private width: number;
   private height: number;
   private reducedMotion: boolean = false;
+  private interactionCleanup?: () => void;
   private onSelectAgent?: (agentId: string) => void;
   private onCameraChange?: (camera: CameraState) => void;
-  private onAgentPositionsChange?: (positions: Record<string, { x: number; y: number }>) => void;
+  private onAgentPositionsChange?: (
+    positions: Record<string, { x: number; y: number }>,
+  ) => void;
 
   // Scene Dimensions matching Reference 03 (861 x 605)
   public readonly sceneWidth: number = 861;
@@ -69,14 +74,12 @@ export class OfficeScene {
   private floorLayer: Container = new Container();
   private interactiveLayer: Container = new Container();
   private characterLayer: Container = new Container();
-  private lightingLayer: Container = new Container();
   private overlayLayer: Container = new Container();
 
   // Central Table Approval Bubble Container
   private tableApprovalBubble: Container = new Container();
   private tableApprovalBg: Graphics = new Graphics();
   private tableApprovalHeader: Text;
-  private tableApprovalSub: Text;
 
   // Internal Sprite References
   private agentSprites: Map<
@@ -97,10 +100,6 @@ export class OfficeScene {
 
   private selectedAgentId: string | null = null;
   private isApprovalPending: boolean = false;
-
-  // Ambient lighting
-  private neonDaftarGlow: Graphics = new Graphics();
-  private neonMakeIdeasGlow: Graphics = new Graphics();
 
   // Animation tickers
   private animTick: number = 0;
@@ -131,23 +130,13 @@ export class OfficeScene {
 
     // Initialize texts for central approval notice
     this.tableApprovalHeader = new Text({
-      text: "PLAN PROPOSED • WAITING FOR APPROVAL",
+      text: "Awaiting approval",
       style: new TextStyle({
         fontFamily: "Inter, -apple-system, sans-serif",
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: "800",
-        fill: 0xfef08a,
+        fill: 0x272722,
         letterSpacing: 0.5,
-      }),
-    });
-
-    this.tableApprovalSub = new Text({
-      text: "Human sign-off required before implementation",
-      style: new TextStyle({
-        fontFamily: "Inter, -apple-system, sans-serif",
-        fontSize: 10.5,
-        fontWeight: "600",
-        fill: 0xffffff,
       }),
     });
   }
@@ -155,19 +144,23 @@ export class OfficeScene {
   async init(): Promise<void> {
     this.canvas.width = this.width;
     this.canvas.height = this.height;
-    this.app = new Application();
-    await this.app.init({
+    const app = new Application();
+    this.app = app;
+    await app.init({
       canvas: this.canvas,
       width: this.width,
       height: this.height,
-      backgroundColor: 0x090a0f,
+      backgroundColor: 0xf5f1df,
       resolution: window.devicePixelRatio || 1,
       autoDensity: true,
       roundPixels: true,
       preference: "webgl",
     });
 
-    if (this.isDestroyed) return;
+    if (this.isDestroyed) {
+      app.destroy(false, { children: true, texture: false });
+      return;
+    }
 
     // Build Scene Graph Hierarchy
     this.app.stage.addChild(this.worldContainer);
@@ -175,7 +168,6 @@ export class OfficeScene {
     this.worldContainer.addChild(this.interactiveLayer);
     this.characterLayer.sortableChildren = true;
     this.worldContainer.addChild(this.characterLayer);
-    this.worldContainer.addChild(this.lightingLayer);
     this.worldContainer.addChild(this.overlayLayer);
 
     // Initial camera positioning
@@ -186,9 +178,6 @@ export class OfficeScene {
 
     // Setup Central Approval Bubble
     this.setupTableApprovalBubble();
-
-    // Setup Ambient Lighting & Glowing Neon Signs
-    this.setupAmbientLighting();
 
     // Setup Interaction Listeners (Pan & Zoom)
     this.setupInteractions();
@@ -232,14 +221,10 @@ export class OfficeScene {
     this.tableApprovalBubble.eventMode = "none";
 
     this.tableApprovalHeader.anchor.set(0.5, 0.5);
-    this.tableApprovalHeader.position.set(0, -9);
-
-    this.tableApprovalSub.anchor.set(0.5, 0.5);
-    this.tableApprovalSub.position.set(0, 7);
+    this.tableApprovalHeader.position.set(0, 0);
 
     this.tableApprovalBubble.addChild(this.tableApprovalBg);
     this.tableApprovalBubble.addChild(this.tableApprovalHeader);
-    this.tableApprovalBubble.addChild(this.tableApprovalSub);
 
     this.overlayLayer.addChild(this.tableApprovalBubble);
   }
@@ -252,34 +237,31 @@ export class OfficeScene {
 
     this.tableApprovalBubble.visible = true;
 
-    const pulseAlpha = 0.88 + 0.12 * Math.sin(this.animTick * 0.08);
+    const pulseAlpha = this.reducedMotion
+      ? 1
+      : 0.88 + 0.12 * Math.sin(this.animTick * 0.08);
     const padX = 20;
-    const totalW = Math.max(this.tableApprovalHeader.width, this.tableApprovalSub.width) + padX * 2;
-    const totalH = 38;
+    const totalW = this.tableApprovalHeader.width + padX * 2;
+    const totalH = 28;
 
     this.tableApprovalBg.clear();
     this.tableApprovalBg.roundRect(-totalW / 2, -totalH / 2, totalW, totalH, 8);
-    this.tableApprovalBg.fill({ color: 0x1c1305, alpha: 0.96 });
-    this.tableApprovalBg.stroke({ width: 2, color: 0xf59e0b, alpha: pulseAlpha });
-  }
-
-  private setupAmbientLighting(): void {
-    this.neonDaftarGlow.circle(472, 70, 48);
-    this.neonDaftarGlow.fill({ color: 0xd2f832, alpha: 0.12 });
-    this.lightingLayer.addChild(this.neonDaftarGlow);
-
-    this.neonMakeIdeasGlow.circle(780, 245, 38);
-    this.neonMakeIdeasGlow.fill({ color: 0xf97316, alpha: 0.12 });
-    this.lightingLayer.addChild(this.neonMakeIdeasGlow);
+    this.tableApprovalBg.fill({ color: 0xede16a, alpha: 0.96 });
+    this.tableApprovalBg.stroke({
+      width: 2,
+      color: 0x272722,
+      alpha: pulseAlpha,
+    });
   }
 
   public centerCamera(): void {
     const scaleX = this.width / this.sceneWidth;
     const scaleY = this.height / this.sceneHeight;
     // Calculate best fit scale ensuring room fills view without excessive black letterboxing
-    this.cameraScale = Math.max(0.85, Math.min(scaleX, scaleY, 1.4));
+    this.cameraScale = Math.min(scaleX, scaleY, 1.4);
     this.cameraOffset.x = (this.width - this.sceneWidth * this.cameraScale) / 2;
-    this.cameraOffset.y = (this.height - this.sceneHeight * this.cameraScale) / 2;
+    this.cameraOffset.y =
+      (this.height - this.sceneHeight * this.cameraScale) / 2;
     this.clampCamera();
     this.applyCameraTransform();
   }
@@ -290,9 +272,15 @@ export class OfficeScene {
 
     // Prevent dragging office completely into black void:
     // Ensure at least 40% of the office room remains visible inside the viewport bounds
-    const minX = Math.min((this.width - scaledW) / 2, this.width * 0.3 - scaledW);
+    const minX = Math.min(
+      (this.width - scaledW) / 2,
+      this.width * 0.3 - scaledW,
+    );
     const maxX = Math.max((this.width - scaledW) / 2, this.width * 0.7);
-    const minY = Math.min((this.height - scaledH) / 2, this.height * 0.3 - scaledH);
+    const minY = Math.min(
+      (this.height - scaledH) / 2,
+      this.height * 0.3 - scaledH,
+    );
     const maxY = Math.max((this.height - scaledH) / 2, this.height * 0.7);
 
     this.cameraOffset.x = Math.max(minX, Math.min(maxX, this.cameraOffset.x));
@@ -306,7 +294,7 @@ export class OfficeScene {
   private applyCameraTransform(): void {
     this.worldContainer.position.set(
       Math.round(this.cameraOffset.x),
-      Math.round(this.cameraOffset.y)
+      Math.round(this.cameraOffset.y),
     );
     this.worldContainer.scale.set(this.cameraScale);
   }
@@ -368,14 +356,19 @@ export class OfficeScene {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-      const newScale = Math.min(Math.max(this.cameraScale * zoomFactor, 0.75), 2.2);
+      const newScale = Math.min(
+        Math.max(this.cameraScale * zoomFactor, 0.75),
+        2.2,
+      );
 
       const rect = this.canvas.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
 
-      this.cameraOffset.x = mouseX - (mouseX - this.cameraOffset.x) * (newScale / this.cameraScale);
-      this.cameraOffset.y = mouseY - (mouseY - this.cameraOffset.y) * (newScale / this.cameraScale);
+      this.cameraOffset.x =
+        mouseX - (mouseX - this.cameraOffset.x) * (newScale / this.cameraScale);
+      this.cameraOffset.y =
+        mouseY - (mouseY - this.cameraOffset.y) * (newScale / this.cameraScale);
       this.cameraScale = newScale;
 
       this.clampCamera();
@@ -386,6 +379,12 @@ export class OfficeScene {
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
     this.canvas.addEventListener("wheel", onWheel, { passive: false });
+    this.interactionCleanup = () => {
+      this.canvas.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      this.canvas.removeEventListener("wheel", onWheel);
+    };
   }
 
   /**
@@ -395,7 +394,7 @@ export class OfficeScene {
   public updateAgents(
     agents: AgentVisualStateMap,
     selectedAgentId?: string | null,
-    isApprovalPending?: boolean
+    isApprovalPending?: boolean,
   ): void {
     this.selectedAgentId = selectedAgentId ?? null;
     this.isApprovalPending = isApprovalPending ?? false;
@@ -435,7 +434,7 @@ export class OfficeScene {
         // Check if destination changed significantly (> 5 pixels)
         const destDist = Math.hypot(
           agent.targetPosition.x - renderState.targetDestination.x,
-          agent.targetPosition.y - renderState.targetDestination.y
+          agent.targetPosition.y - renderState.targetDestination.y,
         );
 
         if (destDist > 5) {
@@ -443,7 +442,7 @@ export class OfficeScene {
           // Calculate collision-free route through waypoint graph
           const path = this.waypointGraph.findPath(
             { x: renderState.currentX, y: renderState.currentY },
-            renderState.targetDestination
+            renderState.targetDestination,
           );
           renderState.waypoints = path;
           renderState.isWalking = path.length > 0;
@@ -542,7 +541,7 @@ export class OfficeScene {
             fontFamily: "Inter, -apple-system, sans-serif",
             fontSize: 9.5,
             fontWeight: "700",
-            fill: 0xffffff,
+            fill: 0x272722,
           }),
         });
         pillText.anchor.set(0, 0.5);
@@ -561,7 +560,7 @@ export class OfficeScene {
             fontFamily: "Inter, -apple-system, sans-serif",
             fontSize: 9.5,
             fontWeight: "600",
-            fill: 0xffffff,
+            fill: 0x272722,
           }),
         });
         bubbleContainer.addChild(bubbleBg);
@@ -588,7 +587,7 @@ export class OfficeScene {
       // Position container in world coordinates
       spriteData.container.position.set(
         Math.round(state.currentX),
-        Math.round(state.currentY)
+        Math.round(state.currentY),
       );
 
       // Depth sorting by Y
@@ -596,7 +595,8 @@ export class OfficeScene {
 
       // Facing horizontal flip
       const scaleMagnitude = 1.2;
-      spriteData.sprite.scale.x = state.facing === "left" ? -scaleMagnitude : scaleMagnitude;
+      spriteData.sprite.scale.x =
+        state.facing === "left" ? -scaleMagnitude : scaleMagnitude;
 
       // Frame selection
       let frameIndex = 0;
@@ -611,17 +611,23 @@ export class OfficeScene {
       } else if (state.status === "ERROR") {
         frameIndex = 5;
       } else {
-        frameIndex = !this.reducedMotion && Math.floor(this.animTick / 30) % 2 === 0 ? 1 : 0;
+        frameIndex =
+          !this.reducedMotion && Math.floor(this.animTick / 30) % 2 === 0
+            ? 1
+            : 0;
       }
-      spriteData.sprite.texture = SpriteGenerator.getAgentTexture(state.role, frameIndex);
+      spriteData.sprite.texture = SpriteGenerator.getAgentTexture(
+        state.role,
+        frameIndex,
+      );
 
       // Selection ring
       const isSelected = this.selectedAgentId === id;
       spriteData.selectionRing.clear();
       if (isSelected) {
         spriteData.selectionRing.ellipse(0, 0, 18, 8);
-        spriteData.selectionRing.stroke({ width: 2, color: 0xd2f832 });
-        spriteData.selectionRing.fill({ color: 0xd2f832, alpha: 0.28 });
+        spriteData.selectionRing.stroke({ width: 2, color: 0x2458df });
+        spriteData.selectionRing.fill({ color: 0x2458df, alpha: 0.28 });
       }
 
       // Status Pill Positioning
@@ -632,15 +638,25 @@ export class OfficeScene {
       spriteData.pillContainer.position.set(0, -52);
 
       spriteData.pillBg.clear();
-      spriteData.pillBg.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, pillH / 2);
-      spriteData.pillBg.fill({ color: 0x090a0f, alpha: 0.95 });
-      spriteData.pillBg.stroke({ width: 1, color: isSelected ? 0xd2f832 : 0x222738 });
+      spriteData.pillBg.roundRect(
+        -pillW / 2,
+        -pillH / 2,
+        pillW,
+        pillH,
+        pillH / 2,
+      );
+      spriteData.pillBg.fill({ color: 0xf5f1df, alpha: 0.98 });
+      spriteData.pillBg.stroke({
+        width: 1,
+        color: isSelected ? 0x2458df : 0x272722,
+      });
 
       let dotColor = 0x22c55e;
       if (state.status === "ACTIVE") dotColor = 0x38bdf8;
       else if (state.status === "WAITING_FOR_APPROVAL") dotColor = 0xf59e0b;
       else if (state.status === "ERROR") dotColor = 0xef4444;
-      else if (!state.enabled || state.status === "NOT_ACTIVATED") dotColor = 0x64748b;
+      else if (!state.enabled || state.status === "NOT_ACTIVATED")
+        dotColor = 0x64748b;
 
       spriteData.pillDot.clear();
       spriteData.pillDot.circle(-pillW / 2 + 8, 0, 3);
@@ -648,7 +664,8 @@ export class OfficeScene {
       spriteData.pillText.position.set(-pillW / 2 + 15, 0);
 
       // Bubble Display: avoid overlapping central approval banner
-      const suppressForApproval = this.isApprovalPending && state.status === "WAITING_FOR_APPROVAL";
+      const suppressForApproval =
+        this.isApprovalPending && state.status === "WAITING_FOR_APPROVAL";
       if (state.bubbleText && !suppressForApproval) {
         spriteData.bubbleContainer.visible = true;
         spriteData.bubbleText.text = state.bubbleText;
@@ -657,14 +674,14 @@ export class OfficeScene {
         const bH = spriteData.bubbleText.height + 8;
 
         spriteData.bubbleBg.clear();
-        let bgCol = 0x141822;
-        let borderCol = 0x2a3245;
+        let bgCol = 0xf5f1df;
+        let borderCol = 0x272722;
 
         if (state.bubbleType === "working") {
-          bgCol = 0x052e25;
+          bgCol = 0xd0eddf;
           borderCol = 0x10b981;
         } else if (state.bubbleType === "waiting") {
-          bgCol = 0x451a03;
+          bgCol = 0xede16a;
           borderCol = 0xf59e0b;
         }
 
@@ -680,15 +697,15 @@ export class OfficeScene {
       }
     }
 
-    const anyWalking = Array.from(this.agentRenderStates.values()).some((s) => s.isWalking);
+    const anyWalking = Array.from(this.agentRenderStates.values()).some(
+      (s) => s.isWalking,
+    );
     if (
       this.onAgentPositionsChange &&
       Object.keys(reportedPositions).length > 0 &&
-      (
-        (anyWalking && this.animTick - this.lastReportedTick >= 3) ||
+      ((anyWalking && this.animTick - this.lastReportedTick >= 3) ||
         (!anyWalking && this.hadWalkingAgents) ||
-        this.lastReportedTick === 0
-      )
+        this.lastReportedTick === 0)
     ) {
       this.lastReportedTick = this.animTick;
       this.onAgentPositionsChange(reportedPositions);
@@ -702,12 +719,6 @@ export class OfficeScene {
     // Central approval banner pulse
     this.updateTableApprovalBubble();
 
-    // Subtle neon lights shimmering
-    if (!this.reducedMotion) {
-      this.neonDaftarGlow.alpha = 0.12 + 0.04 * Math.sin(this.animTick * 0.06);
-      this.neonMakeIdeasGlow.alpha = 0.12 + 0.04 * Math.cos(this.animTick * 0.05);
-    }
-
     // Step internal movement along waypoints
     this.stepMovement();
 
@@ -718,10 +729,6 @@ export class OfficeScene {
   public resize(width: number, height: number): void {
     this.width = width;
     this.height = height;
-    if (this.canvas) {
-      this.canvas.width = width;
-      this.canvas.height = height;
-    }
     if (this.app?.renderer) {
       this.app.renderer.resize(width, height);
       this.centerCamera();
@@ -734,7 +741,8 @@ export class OfficeScene {
 
   public destroy(): void {
     this.isDestroyed = true;
-    if (this.app) {
+    this.interactionCleanup?.();
+    if (this.app?.renderer) {
       try {
         if (this.app.ticker) {
           this.app.ticker.remove(this.update, this);

@@ -10,7 +10,7 @@ import {
   Plus,
   Home,
   ArrowRight,
-  Command,
+  X,
 } from "lucide-react";
 import { useProjects } from "../context/ProjectContext";
 
@@ -28,7 +28,10 @@ interface CommandAction {
   onSelect: () => void;
 }
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose }) => {
+export const CommandPalette: React.FC<CommandPaletteProps> = ({
+  isOpen,
+  onClose,
+}) => {
   const navigate = useNavigate();
   const { currentProject, projects, previewMode } = useProjects();
   const [query, setQuery] = useState("");
@@ -36,7 +39,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const effectiveProjectId = currentProject?.id || (projects.length > 0 ? projects[0].id : "10000000-0000-4000-8000-000000000001");
+  const effectiveProjectId =
+    currentProject?.id ||
+    (projects.length > 0
+      ? projects[0].id
+      : "10000000-0000-4000-8000-000000000001");
 
   const withPreview = (path: string) => {
     if (!previewMode) return path;
@@ -75,7 +82,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         label: "Open Missions",
         shortcut: "G M",
         icon: CheckSquare,
-        onSelect: () => navigate(withPreview(`/app/projects/${effectiveProjectId}#missions`)),
+        onSelect: () =>
+          navigate(withPreview(`/app/projects/${effectiveProjectId}#missions`)),
       },
       {
         id: "nav-live",
@@ -83,7 +91,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         label: "Open Daftar Live Office",
         shortcut: "G L",
         icon: Radio,
-        onSelect: () => navigate(withPreview(`/app/projects/${effectiveProjectId}/office`)),
+        onSelect: () =>
+          navigate(withPreview(`/app/projects/${effectiveProjectId}/office`)),
       },
       {
         id: "nav-home",
@@ -118,7 +127,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     return actions.filter(
       (action) =>
         action.label.toLowerCase().includes(q) ||
-        action.category.toLowerCase().includes(q)
+        action.category.toLowerCase().includes(q),
     );
   }, [actions, query]);
 
@@ -130,27 +139,59 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   // Focus input and lock scroll on open
   useEffect(() => {
     if (isOpen) {
+      const previousFocus = document.activeElement as HTMLElement | null;
       setQuery("");
       setSelectedIndex(0);
       const timer = setTimeout(() => {
         inputRef.current?.focus();
       }, 50);
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        previousFocus?.focus();
+      };
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    listRef.current?.children[selectedIndex]?.scrollIntoView?.({
+      block: "nearest",
+    });
+  }, [selectedIndex]);
+
   // Keyboard navigation inside palette
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
+    if (e.key === "Tab") {
+      const controls = Array.from(
+        e.currentTarget.querySelectorAll<HTMLElement>(
+          'input, button:not([tabindex="-1"])',
+        ),
+      );
+      const first = controls[0],
+        last = controls[controls.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last?.focus();
+      }
+      if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first?.focus();
+      }
+    } else if (e.key === "Escape") {
       e.preventDefault();
       onClose();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev + 1) % Math.max(1, filteredActions.length));
+      setSelectedIndex(
+        (prev) => (prev + 1) % Math.max(1, filteredActions.length),
+      );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev - 1 + filteredActions.length) % Math.max(1, filteredActions.length));
-    } else if (e.key === "Enter") {
+      setSelectedIndex(
+        (prev) =>
+          (prev - 1 + filteredActions.length) %
+          Math.max(1, filteredActions.length),
+      );
+    } else if (e.key === "Enter" && e.target === inputRef.current) {
       e.preventDefault();
       if (filteredActions[selectedIndex]) {
         filteredActions[selectedIndex].onSelect();
@@ -177,29 +218,49 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
 
       {/* Modal Dialog */}
       <div
-        className="relative w-full max-w-xl bg-[#161814] text-[#EDEBE6] border border-[#282B24] rounded-2xl shadow-2xl overflow-hidden z-10 flex flex-col animate-in zoom-in-95 duration-150 select-none"
+        className="command-sheet relative w-full max-w-xl bg-studio-paper text-studio-ink border border-studio-line rounded-2xl shadow-2xl overflow-hidden z-10 flex flex-col animate-in zoom-in-95 duration-150 select-none"
         onKeyDown={handleKeyDown}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#24261F] bg-[#121410]">
-          <Search className="w-4 h-4 text-[#8C887E] shrink-0" />
+        <div className="command-search flex items-center gap-3 px-4 py-3.5 border-b border-studio-line bg-studio-paper">
+          <Search className="w-4 h-4 text-studio-muted shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command or search..."
-            className="flex-1 bg-transparent text-sm text-white placeholder-[#8C887E] focus:outline-hidden font-sans"
+            placeholder="Search commands"
+            aria-label="Search commands"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-results"
+            aria-activedescendant={
+              filteredActions[selectedIndex]
+                ? `command-${filteredActions[selectedIndex].id}`
+                : undefined
+            }
+            className="flex-1 bg-transparent text-sm text-studio-ink placeholder-studio-muted focus:outline-hidden font-sans"
           />
-          <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-[#20221B] border border-[#2D3025] text-[10px] font-mono text-[#8C887E]">
-            ESC
-          </kbd>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Close command menu"
+            onClick={onClose}
+          >
+            <X size={17} />
+          </button>
         </div>
 
         {/* Results List */}
-        <div ref={listRef} className="max-h-80 overflow-y-auto p-2 space-y-1">
+        <div
+          ref={listRef}
+          id="command-results"
+          role="listbox"
+          aria-label="Commands"
+          className="max-h-80 overflow-y-auto p-2 space-y-1"
+        >
           {filteredActions.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#8C887E] font-mono">
+            <div className="py-8 text-center text-xs text-studio-muted font-mono">
               No matching commands found.
             </div>
           ) : (
@@ -209,55 +270,40 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
               return (
                 <button
                   key={action.id}
+                  id={`command-${action.id}`}
+                  role="option"
+                  aria-selected={isSelected}
+                  tabIndex={-1}
                   type="button"
                   onClick={() => {
                     action.onSelect();
                     onClose();
                   }}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                  className={`command-option w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                     isSelected
-                      ? "bg-[#D2F832] text-[#111310] font-bold shadow-xs"
-                      : "text-[#EDEBE6]/80 hover:bg-[#20221B] hover:text-white"
+                      ? "bg-studio-yellow text-studio-ink font-bold shadow-xs"
+                      : "text-studio-ink/80 hover:bg-studio-paper hover:text-studio-ink"
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <Icon
                       className={`w-4 h-4 ${
-                        isSelected ? "text-[#111310]" : "text-[#8C887E]"
+                        isSelected ? "text-studio-ink" : "text-studio-muted"
                       }`}
                     />
                     <span>{action.label}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[10px] font-mono uppercase px-1.5 py-0.5 rounded ${
-                        isSelected
-                          ? "bg-[#111310]/15 text-[#111310]"
-                          : "text-[#8C887E]"
-                      }`}
-                    >
-                      {action.category}
-                    </span>
-                    {isSelected && <ArrowRight className="w-3.5 h-3.5 text-[#111310]" />}
+                    {isSelected && (
+                      <ArrowRight className="w-3.5 h-3.5 text-studio-ink" />
+                    )}
                   </div>
                 </button>
               );
             })
           )}
-        </div>
-
-        {/* Footer Hint */}
-        <div className="px-4 py-2 border-t border-[#20221B] bg-[#121410] flex items-center justify-between text-[11px] font-mono text-[#8C887E]">
-          <div className="flex items-center gap-3">
-            <span>↑↓ Navigate</span>
-            <span>↵ Select</span>
-          </div>
-          <span className="flex items-center gap-1 text-[#D2F832]">
-            <Command className="w-3 h-3" />
-            <span>K</span>
-          </span>
         </div>
       </div>
     </div>

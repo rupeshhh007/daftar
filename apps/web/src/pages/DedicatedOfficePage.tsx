@@ -9,7 +9,6 @@ import {
   X,
   Volume2,
   VolumeX,
-  Sparkles,
 } from "lucide-react";
 import {
   OfficeCanvas,
@@ -167,7 +166,7 @@ export const DedicatedOfficePage: React.FC = () => {
   const canvasRef = useRef<OfficeCanvasHandle | null>(null);
 
   const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
-  const projectName = currentProject?.name || "personal-os";
+  const projectName = currentProject?.name || "Office";
 
   const enabledRoleCount = Object.values(agentsState).filter(
     (a) => a.status !== "NOT_ACTIVATED"
@@ -293,7 +292,8 @@ export const DedicatedOfficePage: React.FC = () => {
   useEffect(() => {
     const urlRunId = searchParams.get("runId");
     const pId = projectId || currentProject?.id;
-    const storedRunId = pId ? localStorage.getItem(`daftar_active_run_${pId}`) : null;
+    let storedRunId: string | null = null;
+    try { storedRunId = pId ? window.localStorage?.getItem(`daftar_active_run_${pId}`) ?? null : null; } catch { /* Office remains usable when browser storage is unavailable. */ }
     const effectiveRunId = urlRunId || storedRunId;
 
     if (effectiveRunId) {
@@ -316,7 +316,7 @@ export const DedicatedOfficePage: React.FC = () => {
   }, [searchParams, projectId, currentProject, setActiveRunId, enablePreviewMode, handleScenarioActiveEngineer, handleScenarioManagerApproval, handleScenarioWalk, handleScenarioReset]);
 
   const openOfficeInNewWindow = () => {
-    const url = `/app/projects/${effectiveProjectId}/office?window=true`;
+    const url = `/app/projects/${effectiveProjectId}/office?window=true${previewMode ? "&preview=true" : ""}`;
     const popup = window.open(
       url,
       `daftar_office_${effectiveProjectId}`,
@@ -330,21 +330,20 @@ export const DedicatedOfficePage: React.FC = () => {
   const selectedAgent = selectedAgentId ? agentsState[selectedAgentId] : null;
 
   return (
-    <div className="relative w-full h-screen min-h-screen flex flex-col bg-[#08080f] overflow-hidden font-sans select-none text-[#edebe6]">
+    <div className="office-workspace relative w-full h-screen min-h-screen flex flex-col bg-studio-paper overflow-hidden font-sans select-none text-studio-ink">
       {/* Sample Preview Mode Banner with Validated Deterministic Scenarios */}
       {previewMode && (
-        <div className="bg-[#d2f832] text-[#08080f] text-xs font-mono font-bold py-1.5 px-4 text-center border-b-2 border-black flex flex-wrap items-center justify-between gap-2 shrink-0 z-40">
+        <div className="bg-studio-yellow text-studio-muted text-xs font-mono font-bold py-1.5 px-4 text-center border-b-2 border-black flex flex-wrap items-center justify-between gap-2 shrink-0 z-40">
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-1.5 font-black uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              SAMPLE PREVIEW MODE — DETERMINISTIC SCENARIO VERIFICATION
+              Sample preview mode
             </span>
             <button
               type="button"
               onClick={handleReturnToLive}
-              className="underline hover:text-black/80 font-bold text-[11px] ml-2"
+              aria-label="Return to Authoritative Live Backend" className="underline hover:text-black/80 font-bold text-[11px] ml-2"
             >
-              [Return to Authoritative Live Backend]
+              Exit preview
             </button>
           </div>
           <div className="flex items-center gap-1 text-[11px]">
@@ -356,60 +355,60 @@ export const DedicatedOfficePage: React.FC = () => {
               onClick={handleScenarioReset}
               className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
                 activeScenario === "idle"
-                  ? "bg-black text-[#d2f832]"
-                  : "bg-black/80 text-white hover:bg-black"
+                  ? "bg-studio-paper text-studio-blue"
+                  : "bg-studio-surface text-studio-ink hover:bg-studio-paper"
               }`}
               title="Four idle seated agents with clean transparent portraits"
             >
-              4 Seated Idle
+              Idle
             </button>
             <button
               type="button"
               onClick={handleScenarioActiveEngineer}
               className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
                 activeScenario === "engineer"
-                  ? "bg-black text-[#38bdf8]"
-                  : "bg-black/80 text-white hover:bg-black"
+                  ? "bg-studio-paper text-[#38bdf8]"
+                  : "bg-studio-surface text-studio-ink hover:bg-studio-paper"
               }`}
               title="Activate Engineer typing animation with keystroke illumination"
             >
-              Active Engineer
+              Engineer
             </button>
             <button
               type="button"
               onClick={handleScenarioManagerApproval}
               className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
                 activeScenario === "approval"
-                  ? "bg-black text-[#f59e0b]"
-                  : "bg-black/80 text-white hover:bg-black"
+                  ? "bg-studio-paper text-[#f59e0b]"
+                  : "bg-studio-surface text-studio-ink hover:bg-studio-paper"
               }`}
               title="Manager awaits approval in lounge with non-overlapping banner"
             >
-              Manager Approval
+              Approval
             </button>
             <button
               type="button"
               onClick={handleScenarioWalk}
               className={`px-2.5 py-0.5 rounded font-mono font-bold transition-colors ${
                 activeScenario === "walk"
-                  ? "bg-black text-[#d2f832]"
-                  : "bg-black/80 text-white hover:bg-black"
+                  ? "bg-studio-paper text-studio-blue"
+                  : "bg-studio-surface text-studio-ink hover:bg-studio-paper"
               }`}
               title="Demonstrate collision-free walking route between Table and Bench"
             >
-              Walk: Bench ↔ Table
+              Walk
             </button>
           </div>
         </div>
       )}
 
       {/* Top Header matching Reference 03 */}
-      <header className="h-14 border-b border-[#1e2333] bg-[#0c0e14]/95 backdrop-blur-md px-5 flex items-center justify-between z-30 shrink-0">
+      <header className="office-header min-h-16 border-b border-studio-line bg-studio-paper/95 backdrop-blur-md px-5 flex items-center justify-between z-30 shrink-0">
         <div className="flex items-center gap-4">
           {!isPopup && (
             <Link
               to={previewMode ? `/app/projects/${effectiveProjectId}?preview=true` : `/app/projects/${effectiveProjectId}`}
-              className="p-1.5 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] text-[#edebe6] border border-[#222738] text-xs flex items-center gap-1.5 transition-colors"
+              className="p-1.5 rounded-lg bg-studio-paper hover:bg-studio-paper text-studio-ink border border-studio-line text-xs flex items-center gap-1.5 transition-colors"
               title="Return to Dashboard"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -419,19 +418,19 @@ export const DedicatedOfficePage: React.FC = () => {
 
           {/* Logo & status badge matching Reference 03 */}
           <div className="flex items-center gap-3">
-            <span className="font-sans text-xl font-black text-white tracking-tight">
-              daftar<span className="text-[#d2f832]">.live</span>
+            <span className="office-wordmark font-serif text-2xl font-bold text-studio-ink tracking-tight">
+              daftar<span>.</span>
             </span>
 
-            <span className="px-2.5 py-0.5 rounded-full bg-[#141a24] border border-[#223042] text-[11px] font-semibold text-[#edebe6] flex items-center gap-1.5">
+            <span className="px-2.5 py-0.5 rounded-full bg-studio-paper border border-studio-line text-[11px] font-semibold text-studio-ink flex items-center gap-1.5">
               <span className={`w-2 h-2 rounded-full ${dotColor}`} />
               <span>{statusLabel}</span>
             </span>
 
-            <div className="hidden md:flex items-center gap-1.5 text-xs text-[#8d93a5]">
+            <div className="hidden md:flex items-center gap-1.5 text-xs text-studio-muted">
               <span>Office</span>
               <span>&gt;</span>
-              <span className="text-white font-medium">{projectName}</span>
+              <span className="text-studio-ink font-medium">{projectName}</span>
             </div>
           </div>
         </div>
@@ -444,8 +443,8 @@ export const DedicatedOfficePage: React.FC = () => {
             onClick={() => setIsDayLighting((prev) => !prev)}
             className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
               isDayLighting
-                ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                : "bg-[#141722] text-[#8d93a5] hover:text-white border-[#222738]"
+                ? "bg-amber-500/20 text-amber-700 border-amber-500/40"
+                : "bg-studio-paper text-studio-muted hover:text-studio-ink border-studio-line"
             }`}
             title={isDayLighting ? "Day Lighting (Active)" : "Switch to Ambient Lighting"}
           >
@@ -456,7 +455,7 @@ export const DedicatedOfficePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsAudioMuted((prev) => !prev)}
-            className="w-8 h-8 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] flex items-center justify-center text-[#8d93a5] hover:text-white transition-colors"
+            className="w-8 h-8 rounded-lg bg-studio-paper hover:bg-studio-paper border border-studio-line flex items-center justify-center text-studio-muted hover:text-studio-ink transition-colors"
             title={isAudioMuted ? "Unmute Ambient Office FX" : "Mute Sound"}
           >
             {isAudioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -466,7 +465,7 @@ export const DedicatedOfficePage: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowSettingsModal((prev) => !prev)}
-            className="w-8 h-8 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] flex items-center justify-center text-[#8d93a5] hover:text-white transition-colors"
+            className="w-8 h-8 rounded-lg bg-studio-paper hover:bg-studio-paper border border-studio-line flex items-center justify-center text-studio-muted hover:text-studio-ink transition-colors"
             title="Office Scene Settings"
           >
             <Settings className="w-4 h-4" />
@@ -476,35 +475,35 @@ export const DedicatedOfficePage: React.FC = () => {
             <button
               type="button"
               onClick={openOfficeInNewWindow}
-              className="btn-neo bg-[#d2f832] text-[#0c0e14] text-xs px-3.5 py-1.5 uppercase font-bold tracking-wider rounded-lg flex items-center gap-1.5"
-              title="Open separate live pixel simulation window"
+              className="office-popout studio-button button-yellow"
+              title="Open in new window"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>POPOUT</span>
+              <span>Open in new window</span>
             </button>
           )}
         </div>
       </header>
 
       {/* Main Workspace Body: Pixel Canvas on Left, Docked HUD on Right */}
-      <div className="relative flex-1 w-full h-full flex overflow-hidden">
+      <div className="office-body relative flex-1 w-full min-h-0 flex overflow-hidden">
         {/* Living Pixel Art Canvas Surface */}
-        <div className="relative flex-1 h-full overflow-hidden bg-[#08080f]">
+        <div className="office-stage relative flex-1 h-full overflow-hidden bg-studio-paper">
           {/* Offline notice when backend is disconnected and not in preview mode */}
           {!previewMode && !isBackendAvailable && (
-            <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 bg-[#12151e]/95 border border-[#3b2d18] p-4 rounded-xl shadow-2xl max-w-sm text-center backdrop-blur-md">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400 font-bold mb-1">
-                LOCAL BACKEND OFFLINE (:8000)
+            <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 bg-studio-paper/95 border border-studio-line p-4 rounded-xl shadow-2xl max-w-sm text-center backdrop-blur-md">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-amber-700 font-bold mb-1">
+                Backend offline
               </div>
-              <p className="text-xs text-[#8d93a5] mb-3">
-                API server disconnected. Displaying truthful deterministic standby roster.
+              <p className="text-xs text-studio-muted mb-3">
+
               </p>
               <button
                 type="button"
                 onClick={enablePreviewMode}
-                className="btn-neo bg-[#d2f832] text-[#0c0e14] text-xs px-3.5 py-1.5 font-bold uppercase rounded-md mx-auto block"
+                className="btn-neo bg-studio-yellow text-studio-muted text-xs px-3.5 py-1.5 font-bold uppercase rounded-md mx-auto block"
               >
-                Launch Validated Preview Scenarios
+                Explore sample office
               </button>
             </div>
           )}
@@ -521,38 +520,19 @@ export const DedicatedOfficePage: React.FC = () => {
             className="w-full h-full"
           />
 
-          {/* Bottom-left controls tip */}
-          <div className="absolute bottom-3 left-4 z-20 flex items-center gap-3 text-[11px] font-mono text-[#8d93a5] bg-[#0c0e14]/85 px-3 py-1.5 rounded-lg border border-[#1e2333] backdrop-blur-sm shadow-md">
-            <span>Drag to pan</span>
-            <span>•</span>
-            <span>Scroll to zoom</span>
-            <span>•</span>
-            <span>Click agent to inspect</span>
-            {selectedAgent && (
-              <>
-                <span>•</span>
-                <button
-                  type="button"
-                  onClick={() => selectAgent(null)}
-                  className="text-amber-400 hover:underline font-bold"
-                >
-                  Clear Selection
-                </button>
-              </>
-            )}
-          </div>
+          {selectedAgent && <button type="button" onClick={() => selectAgent(null)} className="office-clear studio-button absolute bottom-4 left-4 z-20">Clear selection <X size={14} /></button>}
         </div>
 
         {/* Docked Right HUD Sidebar matching Reference 03 */}
-        <aside className="w-80 h-full bg-[#0c0e14] border-l border-[#1e2333] flex flex-col justify-between shrink-0 overflow-y-auto z-20 p-4 space-y-4">
+        <aside className="office-inspector w-80 h-full bg-studio-paper border-l border-studio-line flex flex-col justify-between shrink-0 overflow-y-auto z-20 p-4 space-y-4">
           <div className="space-y-4">
             {/* Header: Office Project Name */}
-            <div className="flex items-center justify-between pb-2 border-b border-[#1e2333]">
+            <div className="flex items-center justify-between pb-2 border-b border-studio-line">
               <div>
-                <h3 className="font-bold text-sm text-white">Office</h3>
-                <div className="text-[11px] text-[#8d93a5] font-mono">{projectName}</div>
+                <h3 className="font-bold text-sm text-studio-ink">Office</h3>
+                <div className="text-[11px] text-studio-muted font-mono">{projectName}</div>
               </div>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#141722] border border-[#222738] text-[#d2f832]">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-studio-paper border border-studio-line text-studio-blue">
                 {previewMode
                   ? "4 AGENTS"
                   : `${activeAgentCount} ACTIVE • ${
@@ -563,41 +543,41 @@ export const DedicatedOfficePage: React.FC = () => {
 
             {/* Selected Agent Inspector Panel if an agent is selected */}
             {selectedAgent && (
-              <div className="border border-[#d2f832]/60 bg-[#141824] p-3 rounded-lg space-y-2 relative shadow-lg">
+              <div className="border border-studio-blue/60 bg-studio-paper p-3 rounded-lg space-y-2 relative shadow-lg">
                 <button
                   type="button"
                   onClick={() => selectAgent(null)}
-                  className="absolute top-2 right-2 text-[#8d93a5] hover:text-white p-0.5"
+                  className="absolute top-2 right-2 text-studio-muted hover:text-studio-ink p-0.5"
                   title="Deselect Agent"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-[#1a1f2e] border border-[#2b354d] flex items-center justify-center p-0.5 shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-studio-paper border border-studio-line flex items-center justify-center p-0.5 shrink-0">
                     <AgentPixelAvatar role={selectedAgent.role} variant="face" size={32} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-white truncate">
+                    <div className="text-xs font-bold text-studio-ink truncate">
                       {selectedAgent.displayName}
                     </div>
-                    <div className="text-[10px] text-[#d2f832] font-mono">
+                    <div className="text-[10px] text-studio-blue font-mono">
                       {selectedAgent.role}
                     </div>
                   </div>
                 </div>
-                <div className="text-[11px] text-[#a1a1aa] bg-[#0c0e14] p-2 rounded border border-[#1e2333] space-y-1">
+                <div className="text-[11px] text-studio-ink bg-studio-paper p-2 rounded border border-studio-line space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-[#8d93a5]">Status:</span>
-                    <span className="font-bold text-white font-mono">{selectedAgent.status}</span>
+                    <span className="text-studio-muted">Status:</span>
+                    <span className="font-bold text-studio-ink font-mono">{selectedAgent.status}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#8d93a5]">Station:</span>
-                    <span className="text-white truncate max-w-[130px] text-right font-mono">
+                    <span className="text-studio-muted">Station:</span>
+                    <span className="text-studio-ink truncate max-w-[130px] text-right font-mono">
                       {selectedAgent.stationName}
                     </span>
                   </div>
                   {selectedAgent.bubbleText && (
-                    <div className="pt-1 border-t border-[#1e2333] text-[10px] text-amber-300">
+                    <div className="pt-1 border-t border-studio-line text-[10px] text-amber-700">
                       "{selectedAgent.bubbleText}"
                     </div>
                   )}
@@ -611,15 +591,6 @@ export const DedicatedOfficePage: React.FC = () => {
                 const liveState = agentsState[agent.id];
                 const isSelected = selectedAgentId === agent.id;
                 const isWorking = liveState?.status === "ACTIVE";
-
-                const desc =
-                  agent.role === "MANAGER"
-                    ? "Planning and coordination"
-                    : agent.role === "PRODUCT_MANAGER"
-                    ? "Requirements and research"
-                    : agent.role === "ENGINEER"
-                    ? "Implementation"
-                    : "Code review and quality";
 
                 const currentActivity = previewMode
                   ? activeScenario === "engineer" && agent.role === "ENGINEER"
@@ -667,24 +638,22 @@ export const DedicatedOfficePage: React.FC = () => {
                     onClick={() => selectAgent(agent.id)}
                     className={`w-full p-2 rounded-lg text-left transition-colors flex items-center gap-3 border ${
                       isSelected
-                        ? "bg-[#181d2c] border-[#d2f832] text-white shadow-sm"
-                        : "bg-[#0e1017] hover:bg-[#141722] border-[#1e2333] text-[#edebe6]"
+                        ? "bg-studio-paper border-studio-blue text-studio-ink shadow-sm"
+                        : "bg-studio-paper hover:bg-studio-paper border-studio-line text-studio-ink"
                     }`}
                   >
                     <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
 
-                    <div className="w-8 h-8 rounded-lg bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-studio-paper border border-studio-line flex items-center justify-center p-0.5 shrink-0">
                       <AgentPixelAvatar role={agent.role} variant="face" size={24} />
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-white truncate">
+                      <div className="text-xs font-bold text-studio-ink truncate">
                         {agent.display_name}
                       </div>
-                      <div className="text-[10px] text-[#8d93a5] truncate">
-                        {desc}
-                      </div>
-                      <div className="text-[10px] text-[#a1a1aa] truncate font-mono">
+
+                      <div className="text-[10px] text-studio-ink truncate font-mono">
                         {currentActivity}
                       </div>
                     </div>
@@ -694,11 +663,11 @@ export const DedicatedOfficePage: React.FC = () => {
             </div>
 
             {/* Live Activity Feed strictly matching current active scenario */}
-            <div className="pt-2 border-t border-[#1e2333] space-y-2.5">
+            <div className="pt-2 border-t border-studio-line space-y-2.5">
               <div className="flex items-center justify-between">
-                <h4 className="font-bold text-xs text-white">Live Activity</h4>
-                <span className="text-[11px] text-[#d2f832] font-mono">
-                  {previewMode ? "Sample Stream" : "Authoritative Stream"}
+                <h4 className="font-bold text-xs text-studio-ink">Live Activity</h4>
+                <span className="text-[11px] text-studio-blue font-mono">
+                  {previewMode ? "Sample" : ""}
                 </span>
               </div>
 
@@ -706,18 +675,18 @@ export const DedicatedOfficePage: React.FC = () => {
                 <div className="space-y-2">
                   {SCENARIO_EVENTS[activeScenario].map((evt) => (
                     <div key={evt.id} className="flex items-center gap-2.5 text-xs">
-                      <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                      <div className="w-6 h-6 rounded bg-studio-paper border border-studio-line flex items-center justify-center p-0.5 shrink-0">
                         <AgentPixelAvatar role={evt.role} variant="face" size={18} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-[#edebe6] text-[11px] truncate">
+                        <div className="font-bold text-studio-ink text-[11px] truncate">
                           {evt.title}
                         </div>
-                        <div className="text-[10px] text-[#8d93a5] truncate">
+                        <div className="text-[10px] text-studio-muted truncate">
                           {evt.description}
                         </div>
                       </div>
-                      <span className="text-[10px] text-[#5a627a] shrink-0 font-mono">
+                      <span className="text-[10px] text-studio-muted shrink-0 font-mono">
                         {evt.time}
                       </span>
                     </div>
@@ -727,29 +696,29 @@ export const DedicatedOfficePage: React.FC = () => {
                 <div className="space-y-2">
                   {events.slice(-4).reverse().map((evt) => (
                     <div key={`${evt.run_id}:${evt.run_seq}`} className="flex items-center gap-2.5 text-xs">
-                      <div className="w-6 h-6 rounded bg-[#141722] border border-[#222738] flex items-center justify-center p-0.5 shrink-0">
+                      <div className="w-6 h-6 rounded bg-studio-paper border border-studio-line flex items-center justify-center p-0.5 shrink-0">
                         <AgentPixelAvatar role={evt.payload?.role || "MANAGER"} variant="face" size={18} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-[#edebe6] text-[11px] truncate font-mono">
+                        <div className="font-bold text-studio-ink text-[11px] truncate font-mono">
                           {evt.type}
                         </div>
-                        <div className="text-[10px] text-[#8d93a5] truncate">
+                        <div className="text-[10px] text-studio-muted truncate">
                           Seq #{evt.run_seq}
                         </div>
                       </div>
-                      <span className="text-[10px] text-[#5a627a] shrink-0 font-mono">
+                      <span className="text-[10px] text-studio-muted shrink-0 font-mono">
                         {new Date(evt.occurred_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="p-3 text-center text-xs text-[#8d93a5] bg-[#141722]/50 border border-[#1e2333] rounded-lg">
+                <div className="p-3 text-center text-xs text-studio-muted bg-studio-paper/50 border border-studio-line rounded-lg">
                   {isBackendAvailable ? (
-                    <span>Real-time SSE events will stream here when a mission is running.</span>
+                    <span>No activity yet.</span>
                   ) : (
-                    <span>Local backend standby. No active agent events recorded.</span>
+                    <span>No activity while offline.</span>
                   )}
                 </div>
               )}
@@ -777,16 +746,16 @@ export const DedicatedOfficePage: React.FC = () => {
       {/* Settings Modal Dialog */}
       {showSettingsModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#12151e] border border-[#2a2a35] rounded-xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#222738] pb-3">
-              <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <Settings className="w-4 h-4 text-[#d2f832]" />
+          <div className="bg-studio-paper border border-studio-line rounded-xl p-5 max-w-sm w-full space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-studio-line pb-3">
+              <h3 className="font-bold text-sm text-studio-ink flex items-center gap-2">
+                <Settings className="w-4 h-4 text-studio-blue" />
                 Office Preferences
               </h3>
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
-                className="text-[#8d93a5] hover:text-white"
+                className="text-studio-muted hover:text-studio-ink"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -799,7 +768,7 @@ export const DedicatedOfficePage: React.FC = () => {
                   type="button"
                   onClick={toggleReducedMotion}
                   className={`px-2.5 py-1 rounded text-xs font-mono font-bold ${
-                    reducedMotion ? "bg-[#d2f832] text-black" : "bg-[#1e2333] text-[#8d93a5]"
+                    reducedMotion ? "bg-studio-yellow text-black" : "bg-studio-paper text-studio-muted"
                   }`}
                 >
                   {reducedMotion ? "ENABLED" : "DISABLED"}
@@ -812,7 +781,7 @@ export const DedicatedOfficePage: React.FC = () => {
                   type="button"
                   onClick={() => setShowMiniMap((prev) => !prev)}
                   className={`px-2.5 py-1 rounded text-xs font-mono font-bold ${
-                    showMiniMap ? "bg-[#d2f832] text-black" : "bg-[#1e2333] text-[#8d93a5]"
+                    showMiniMap ? "bg-studio-yellow text-black" : "bg-studio-paper text-studio-muted"
                   }`}
                 >
                   {showMiniMap ? "VISIBLE" : "HIDDEN"}
@@ -825,7 +794,7 @@ export const DedicatedOfficePage: React.FC = () => {
                   type="button"
                   onClick={() => setIsDayLighting((prev) => !prev)}
                   className={`px-2.5 py-1 rounded text-xs font-mono font-bold ${
-                    isDayLighting ? "bg-amber-400 text-black" : "bg-[#1e2333] text-[#8d93a5]"
+                    isDayLighting ? "bg-amber-400 text-black" : "bg-studio-paper text-studio-muted"
                   }`}
                 >
                   {isDayLighting ? "DAY" : "NIGHT"}
@@ -833,11 +802,11 @@ export const DedicatedOfficePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#222738] flex justify-end">
+            <div className="pt-2 border-t border-studio-line flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowSettingsModal(false)}
-                className="px-4 py-1.5 rounded-lg bg-[#d2f832] text-black font-bold text-xs uppercase"
+                className="px-4 py-1.5 rounded-lg bg-studio-yellow text-black font-bold text-xs uppercase"
               >
                 Done
               </button>

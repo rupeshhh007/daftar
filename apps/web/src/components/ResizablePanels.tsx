@@ -144,15 +144,15 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
               }
             }}
             className={`group relative w-2 shrink-0 cursor-col-resize flex items-center justify-center transition-colors focus:outline-hidden ${
-              isDraggingLeft ? "bg-[#D2F832]/20" : "hover:bg-[#282B24]"
+              isDraggingLeft ? "bg-studio-yellow/20" : "hover:bg-studio-surface"
             }`}
             title="Drag to resize, double-click to reset"
           >
             <div
               className={`w-[1px] h-full transition-colors ${
                 isDraggingLeft
-                  ? "bg-[#D2F832]"
-                  : "bg-[#282B24] group-hover:bg-[#D2F832]/70"
+                  ? "bg-studio-yellow"
+                  : "bg-studio-surface group-hover:bg-studio-yellow/70"
               }`}
             />
           </div>
@@ -182,15 +182,15 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
               }
             }}
             className={`group relative w-2 shrink-0 cursor-col-resize flex items-center justify-center transition-colors focus:outline-hidden ${
-              isDraggingRight ? "bg-[#D2F832]/20" : "hover:bg-[#282B24]"
+              isDraggingRight ? "bg-studio-yellow/20" : "hover:bg-studio-surface"
             }`}
             title="Drag to resize, double-click to reset"
           >
             <div
               className={`w-[1px] h-full transition-colors ${
                 isDraggingRight
-                  ? "bg-[#D2F832]"
-                  : "bg-[#282B24] group-hover:bg-[#D2F832]/70"
+                  ? "bg-studio-yellow"
+                  : "bg-studio-surface group-hover:bg-studio-yellow/70"
               }`}
             />
           </div>

@@ -17,18 +17,15 @@ export const AccessibleOfficeFallback: React.FC<OfficeCanvasProps> = ({
       <div className="flex items-center justify-between pb-4 border-b border-graphite-700">
         <div>
           <h2 className="text-lg font-semibold text-offwhite flex items-center gap-2">
-            <span>Daftar Interactive Office</span>
-            <span className="text-xs px-2 py-0.5 rounded bg-accent-lime/10 text-accent-lime font-mono">
-              Accessible Mode
+            <span>Office</span>
+            <span className="text-xs px-2 py-0.5 rounded bg-accent-lime/10 text-studio-ink font-mono">
+              List view
             </span>
           </h2>
-          <p className="text-xs text-offwhite-muted mt-0.5">
-            Structured top-down map of agent workstations and real-time operational status.
-          </p>
         </div>
         {isApprovalPending && (
-          <div className="px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-medium rounded-full animate-pulse">
-            Approval Required at Presentation Podium
+          <div className="px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-800 text-xs font-medium rounded-full animate-pulse">
+            Awaiting approval
           </div>
         )}
       </div>
@@ -53,7 +50,7 @@ export const AccessibleOfficeFallback: React.FC<OfficeCanvasProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <span
                     className="text-xs font-mono font-semibold uppercase tracking-wider"
-                    style={{ color: zone.accentColor }}
+                    style={{ color: "var(--ink)" }}
                   >
                     {zone.name}
                   </span>
@@ -61,7 +58,6 @@ export const AccessibleOfficeFallback: React.FC<OfficeCanvasProps> = ({
                     {agentsInZone.length} agent{agentsInZone.length === 1 ? "" : "s"}
                   </span>
                 </div>
-                <p className="text-xs text-offwhite-muted mb-4">{zone.description}</p>
               </div>
 
               <div className="space-y-2 mt-2 pt-2 border-t border-graphite-750">
@@ -98,7 +94,7 @@ export const AccessibleOfficeFallback: React.FC<OfficeCanvasProps> = ({
                             agent.status === "ACTIVE"
                               ? "bg-sky-500/10 text-sky-400 border border-sky-500/20"
                               : agent.status === "WAITING_FOR_APPROVAL"
-                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                              ? "bg-amber-500/10 text-amber-800 border border-amber-500/20"
                               : agent.status === "ERROR"
                               ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
                               : "bg-graphite-700 text-offwhite-subtle"

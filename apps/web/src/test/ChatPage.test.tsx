@@ -44,11 +44,13 @@ describe("ChatPage Component & Workflow", () => {
         <Routes>
           <Route path="/app/chat" element={<ChatPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     expect(screen.getByRole("heading", { name: /^Chat/i })).toBeInTheDocument();
-    expect(screen.getByText("Think. Plan. Explore. Together.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Think. Plan. Explore. Together."),
+    ).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getAllByText("Connected")[0]).toBeInTheDocument();
     });
@@ -60,26 +62,50 @@ describe("ChatPage Component & Workflow", () => {
         <Routes>
           <Route path="/app/chat" element={<ChatPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Daftar Editorial Chat")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "New chat" }),
+      ).toBeInTheDocument();
     });
 
     expect(
-      screen.getByText(/Explain database indexing with PostgreSQL examples/i)
+      screen.getByRole("textbox", { name: "Chat prompt input" }),
     ).toBeInTheDocument();
   });
 
+  it("loads a starter into the composer without sending it", async () => {
+    const send = vi.spyOn(runtimeApi, "sendMessage");
+    render(
+      <MemoryRouter initialEntries={["/app/chat"]}>
+        <Routes>
+          <Route path="/app/chat" element={<ChatPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Debug an issue" }),
+    );
+    const composer = screen.getByRole("textbox", { name: "Chat prompt input" });
+    expect(composer).toHaveValue(
+      "Help me debug an issue. Ask me for the error message and relevant code first.",
+    );
+    expect(composer).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("sends message and creates new conversation when starting from /app/chat", async () => {
-    const createConvMock = vi.spyOn(runtimeApi, "createConversation").mockResolvedValue({
-      id: "new-conv-uuid",
-      title: "How does indexing work?",
-      model: "gpt-4o",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
+    const createConvMock = vi
+      .spyOn(runtimeApi, "createConversation")
+      .mockResolvedValue({
+        id: "new-conv-uuid",
+        title: "How does indexing work?",
+        model: "gpt-4o",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
 
     const sendMsgMock = vi.spyOn(runtimeApi, "sendMessage").mockResolvedValue({
       user_message_id: "user-msg-uuid",
@@ -88,19 +114,22 @@ describe("ChatPage Component & Workflow", () => {
       idempotent_replay: false,
     });
 
-    vi.spyOn(runtimeApi, "subscribeChatMessage").mockImplementation((_url, onEvent) => {
-      setTimeout(() => {
-        onEvent({
-          type: "chat.snapshot",
-          content: "Indexes speed up read queries.",
-        });
-        onEvent({
-          type: "chat.completed",
-          content: "Indexes speed up read queries by creating B-Tree structures.",
-        });
-      }, 10);
-      return () => {};
-    });
+    vi.spyOn(runtimeApi, "subscribeChatMessage").mockImplementation(
+      (_url, onEvent) => {
+        setTimeout(() => {
+          onEvent({
+            type: "chat.snapshot",
+            content: "Indexes speed up read queries.",
+          });
+          onEvent({
+            type: "chat.completed",
+            content:
+              "Indexes speed up read queries by creating B-Tree structures.",
+          });
+        }, 10);
+        return () => {};
+      },
+    );
 
     render(
       <MemoryRouter initialEntries={["/app/chat"]}>
@@ -108,13 +137,13 @@ describe("ChatPage Component & Workflow", () => {
           <Route path="/app/chat" element={<ChatPage />} />
           <Route path="/app/chat/:conversationId" element={<ChatPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
-    const textarea = screen.getByPlaceholderText(
-      /Ask anything about databases, architecture, or your project/i
-    );
-    fireEvent.change(textarea, { target: { value: "How does indexing work?" } });
+    const textarea = screen.getByRole("textbox", { name: "Chat prompt input" });
+    fireEvent.change(textarea, {
+      target: { value: "How does indexing work?" },
+    });
 
     const sendButton = screen.getByTitle("Send message");
     fireEvent.click(sendButton);
@@ -139,11 +168,13 @@ describe("ChatPage Component & Workflow", () => {
         <Routes>
           <Route path="/app/chat" element={<ChatPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Connect ChatGPT/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Connect ChatGPT/i }),
+      ).toBeInTheDocument();
     });
   });
 });

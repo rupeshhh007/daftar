@@ -13,6 +13,7 @@ export interface AiChatInputProps {
   isModelLocked?: boolean;
   onModelClick?: () => void;
   className?: string;
+  inputRef?: React.RefObject<HTMLTextAreaElement>;
 }
 
 export const AiChatInput: React.FC<AiChatInputProps> = ({
@@ -22,13 +23,15 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
   onCancel,
   isStreaming = false,
   disabled = false,
-  placeholder = "Ask anything about databases, architecture, or your project...",
+  placeholder = "Message Daftar…",
   modelName,
   isModelLocked = false,
   onModelClick,
   className = "",
+  inputRef,
 }) => {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const internalRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = inputRef ?? internalRef;
   const [isFocused, setIsFocused] = useState(false);
 
   // Auto-resize textarea to fit content smoothly up to max-h-48 (192px)
@@ -38,7 +41,7 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
     el.style.height = "auto";
     const nextHeight = Math.min(el.scrollHeight, 192);
     el.style.height = `${Math.max(nextHeight, isFocused || value ? 56 : 28)}px`;
-  }, [value, isFocused]);
+  }, [value, isFocused, textareaRef]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -53,13 +56,15 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
 
   return (
     <div
-      className={`relative w-full rounded-2xl bg-white border transition-all duration-200 shadow-md ${
+      className={`studio-composer relative w-full rounded-2xl bg-white border transition-all duration-200 shadow-md ${
         isFocused
-          ? "border-[#111310] ring-1 ring-[#111310]/10 shadow-lg"
-          : "border-[#DDD9CF] hover:border-[#BFB9AB]"
+          ? "border-studio-ink ring-1 ring-studio-ink/10 shadow-lg"
+          : "border-studio-line hover:border-studio-line"
       } ${className}`}
     >
-      <div className={`p-3 transition-all duration-200 ${isExpanded ? "pb-2" : "pb-2.5"}`}>
+      <div
+        className={`p-3 transition-all duration-200 ${isExpanded ? "pb-2" : "pb-2.5"}`}
+      >
         {/* Main Textarea */}
         <textarea
           ref={textareaRef}
@@ -72,19 +77,23 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
           placeholder={placeholder}
           rows={1}
           aria-label="Chat prompt input"
-          className="w-full resize-none bg-transparent text-sm text-[#111310] placeholder-[#8C887E] focus:outline-hidden font-sans leading-relaxed min-h-[28px] max-h-48 overflow-y-auto"
+          className="w-full resize-none bg-transparent text-sm text-studio-ink placeholder-studio-muted focus:outline-hidden font-sans leading-relaxed min-h-[28px] max-h-48 overflow-y-auto"
         />
 
         {/* Bottom Toolbar Row */}
-        <div className="flex items-center justify-between pt-1 mt-1 border-t border-[#F0ECE1]">
+        <div className="flex items-center justify-between pt-1 mt-1 border-t border-studio-line">
           {/* Left: Model Pill or Shortcut Hint */}
           <div className="flex items-center gap-2">
             {modelName && (
               <button
                 type="button"
                 onClick={onModelClick}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono text-[#6E6B63] hover:text-[#111310] hover:bg-[#F5F1E8] transition-colors"
-                title={isModelLocked ? `Locked to ${modelName} for this conversation` : "Change model"}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono text-studio-muted hover:text-studio-ink hover:bg-studio-paper transition-colors"
+                title={
+                  isModelLocked
+                    ? `Locked to ${modelName} for this conversation`
+                    : "Change model"
+                }
               >
                 {isModelLocked ? (
                   <Lock className="w-3 h-3 text-amber-700" />
@@ -94,9 +103,6 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
                 <span>{modelName}</span>
               </button>
             )}
-            <span className="hidden sm:inline text-[11px] font-mono text-[#8C887E]">
-              Shift+Enter for newline
-            </span>
           </div>
 
           {/* Right: Send or Stop Button */}
@@ -106,7 +112,7 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
                 type="button"
                 onClick={onCancel}
                 aria-label="Stop generation"
-                className="w-8 h-8 rounded-xl bg-[#111310] hover:bg-black text-[#D2F832] flex items-center justify-center transition-all shadow-xs active:scale-95"
+                className="w-8 h-8 rounded-xl bg-studio-paper hover:bg-studio-paper text-studio-blue flex items-center justify-center transition-all shadow-xs active:scale-95"
                 title="Stop generation"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
@@ -119,8 +125,8 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
                 aria-label="Send message"
                 className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all shadow-xs ${
                   value.trim() && !disabled
-                    ? "bg-[#D2F832] hover:bg-[#C1E828] text-[#111310] active:scale-95 cursor-pointer shadow-sm"
-                    : "bg-[#EAE5D9] text-[#8C887E] cursor-not-allowed opacity-60"
+                    ? "bg-studio-yellow hover:bg-studio-yellow text-studio-ink active:scale-95 cursor-pointer shadow-sm"
+                    : "bg-studio-surface text-studio-muted cursor-not-allowed opacity-60"
                 }`}
                 title="Send message"
               >

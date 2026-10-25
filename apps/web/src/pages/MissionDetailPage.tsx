@@ -77,7 +77,7 @@ export const MissionDetailPage: React.FC = () => {
   const isAwaitingApproval = activeSnapshot?.run.state === "AWAITING_APPROVAL";
 
   return (
-    <div className="p-6 md:p-8 max-w-6xl mx-auto w-full space-y-6 font-sans">
+    <div className="mission-workspace p-6 md:p-8 max-w-6xl mx-auto w-full h-full overflow-y-auto space-y-6 font-sans">
       {/* Top Header with Breadcrumbs */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-workspace-border">
         <div className="flex items-center gap-3">
@@ -101,7 +101,7 @@ export const MissionDetailPage: React.FC = () => {
                 <StatusBadge status={activeSnapshot.run.state} type="run" size="sm" />
               )}
             </div>
-            <h1 className="font-sans text-2xl font-bold text-white tracking-tight mt-0.5">
+            <h1 className="font-sans text-2xl font-bold text-studio-ink tracking-tight mt-0.5">
               {activeSnapshot?.run.title || (loading ? "Loading mission..." : runId ? `Mission #${runId.slice(0, 8)}` : "Mission Overview")}
             </h1>
           </div>
@@ -165,18 +165,18 @@ export const MissionDetailPage: React.FC = () => {
 
       {/* Truthful Backend Notice / Error State Banner */}
       {errorType && !previewMode && (
-        <div className="p-5 border border-amber-800/60 bg-amber-950/20 text-xs text-amber-200 space-y-3">
+        <div className="p-5 border border-amber-800/60 bg-amber-50/20 text-xs text-amber-700 space-y-3">
           <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-bold text-amber-300">
+              <p className="font-bold text-amber-700">
                 {errorType === "501"
                   ? "Milestone 1 Contract Boundary (501 Not Implemented)"
                   : errorType === "offline"
                   ? "Backend Server Offline (:8000)"
                   : "Mission State Notice"}
               </p>
-              <p className="text-[11px] text-amber-200/90 leading-relaxed max-w-2xl">
+              <p className="text-[11px] text-amber-700/90 leading-relaxed max-w-2xl">
                 {errorMessage}
               </p>
             </div>
@@ -195,7 +195,7 @@ export const MissionDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={fetchMission}
-              className="px-3 py-1.5 border border-amber-800 text-amber-200 hover:text-white rounded text-xs font-mono flex items-center gap-1.5"
+              className="px-3 py-1.5 border border-amber-800 text-amber-700 hover:text-studio-ink rounded text-xs font-mono flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry Connection</span>
@@ -207,7 +207,7 @@ export const MissionDetailPage: React.FC = () => {
                   ? `/app/projects/${projectId || currentProject?.id || "default"}?preview=true`
                   : `/app/projects/${projectId || currentProject?.id || "default"}`
               }
-              className="px-3 py-1.5 border border-amber-800 text-amber-200 hover:text-white rounded text-xs font-mono flex items-center gap-1.5"
+              className="px-3 py-1.5 border border-amber-800 text-amber-700 hover:text-studio-ink rounded text-xs font-mono flex items-center gap-1.5"
             >
               <FolderGit2 className="w-3.5 h-3.5" />
               <span>Return to Dashboard</span>
@@ -245,10 +245,10 @@ export const MissionDetailPage: React.FC = () => {
             {previewMode ? (
               <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-workspace-border">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-700">
                     Sample Task (Fixture Preview)
                   </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-800">
                     Preview Spec
                   </span>
                 </div>
@@ -260,17 +260,17 @@ export const MissionDetailPage: React.FC = () => {
                 <div className="space-y-2 text-xs font-mono">
                   <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
                     <span className="flex items-center gap-2 text-workspace-text">
-                      <FileCode className="w-3.5 h-3.5 text-blue-400" />
+                      <FileCode className="w-3.5 h-3.5 text-blue-700" />
                       <span>services/api/auth/oauth.py</span>
                     </span>
-                    <span className="text-emerald-400">Sample Diff</span>
+                    <span className="text-emerald-700">Sample Diff</span>
                   </div>
                   <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
                     <span className="flex items-center gap-2 text-workspace-text">
-                      <FileCode className="w-3.5 h-3.5 text-blue-400" />
+                      <FileCode className="w-3.5 h-3.5 text-blue-700" />
                       <span>apps/web/src/api/authClient.ts</span>
                     </span>
-                    <span className="text-emerald-400">Sample Diff</span>
+                    <span className="text-emerald-700">Sample Diff</span>
                   </div>
                 </div>
 
@@ -284,7 +284,7 @@ export const MissionDetailPage: React.FC = () => {
                       <div className="text-[10px] text-workspace-muted">Sample Station</div>
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono text-amber-400 font-bold">
+                  <span className="text-[11px] font-mono text-amber-700 font-bold">
                     Fixture Data
                   </span>
                 </div>

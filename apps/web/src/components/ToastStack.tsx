@@ -43,20 +43,21 @@ export const ToastStack: React.FC = () => {
               key={toast.id}
               role="status"
               style={stackedStyle}
-              className="w-80 max-w-[calc(100vw-2.5rem)] rounded-xl bg-[#161814] text-[#EDEBE6] border border-[#282B24] p-3 shadow-2xl flex items-start gap-3 select-none"
+              data-tone={toast.type}
+              className="studio-toast w-80 max-w-[calc(100vw-2.5rem)] rounded-xl bg-studio-paper text-studio-ink border border-studio-line p-3 shadow-2xl flex items-start gap-3 select-none"
             >
               {/* Type Icon */}
               <div className="shrink-0 mt-0.5">
                 {toast.type === "success" || toast.type === "copied" ? (
-                  <div className="w-5 h-5 rounded-md bg-[#D2F832]/10 border border-[#D2F832]/30 flex items-center justify-center text-[#D2F832]">
+                  <div className="w-5 h-5 rounded-md bg-studio-yellow/10 border border-studio-blue/30 flex items-center justify-center text-studio-blue">
                     <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                   </div>
                 ) : toast.type === "error" ? (
-                  <div className="w-5 h-5 rounded-md bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                  <div className="w-5 h-5 rounded-md bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-700">
                     <AlertTriangle className="w-3.5 h-3.5 stroke-[2.5]" />
                   </div>
                 ) : (
-                  <div className="w-5 h-5 rounded-md bg-white/5 border border-white/10 flex items-center justify-center text-[#8C887E]">
+                  <div className="w-5 h-5 rounded-md bg-white/5 border border-white/10 flex items-center justify-center text-studio-muted">
                     <Info className="w-3.5 h-3.5 stroke-[2.5]" />
                   </div>
                 )}
@@ -64,11 +65,11 @@ export const ToastStack: React.FC = () => {
 
               {/* Text */}
               <div className="flex-1 min-w-0 pr-1">
-                <div className="text-xs font-semibold text-white leading-snug truncate">
+                <div className="text-xs font-semibold text-studio-ink leading-snug truncate">
                   {toast.title}
                 </div>
                 {toast.description && (
-                  <div className="text-[11px] text-[#8C887E] leading-relaxed mt-0.5 font-mono line-clamp-2">
+                  <div className="text-[11px] text-studio-muted leading-relaxed mt-0.5 font-mono line-clamp-2">
                     {toast.description}
                   </div>
                 )}
@@ -78,7 +79,7 @@ export const ToastStack: React.FC = () => {
               <button
                 type="button"
                 onClick={() => removeToast(toast.id)}
-                className="shrink-0 p-1 text-[#6E6B63] hover:text-white rounded-md hover:bg-[#20221B] transition-colors"
+                className="shrink-0 p-1 text-studio-muted hover:text-studio-ink rounded-md hover:bg-studio-paper transition-colors"
                 aria-label="Dismiss notification"
               >
                 <X className="w-3.5 h-3.5" />

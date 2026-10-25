@@ -1,9 +1,18 @@
-import React, { useEffect, useRef, useState, useCallback, useImperativeHandle } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  useImperativeHandle,
+} from "react";
 import { OfficeScene } from "../OfficeScene";
 import { AccessibleOfficeFallback } from "./AccessibleOfficeFallback";
 import type { OfficeCanvasProps, OfficeCanvasHandle } from "../types";
 
-export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasProps>((props, ref) => {
+export const OfficeCanvas = React.forwardRef<
+  OfficeCanvasHandle,
+  OfficeCanvasProps
+>((props, ref) => {
   const {
     agents,
     selectedAgentId,
@@ -16,7 +25,7 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
   } = props;
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasMountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
 
   useImperativeHandle(
@@ -35,7 +44,7 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
         return sceneRef.current?.getCameraState() ?? null;
       },
     }),
-    []
+    [],
   );
 
   const [hasWebGL] = useState<boolean>(() => {
@@ -63,13 +72,27 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
   useEffect(() => {
     if (!hasWebGL || viewMode === "accessible") return;
     const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!container || !canvas) return;
+    const mount = canvasMountRef.current;
+    if (!container || !mount) return;
+
+    // Each effect owns its canvas: an async Pixi init from a StrictMode remount
+    // must never render into the next scene's WebGL context.
+    const canvas = document.createElement("canvas");
+    canvas.className =
+      "w-full h-full block cursor-grab active:cursor-grabbing outline-none";
+    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-label", "Interactive 2D Pixel-Art Office");
+    mount.appendChild(canvas);
+    let cancelled = false;
 
     let scene: OfficeScene | null = null;
 
-    const width = container.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 800);
-    const height = container.clientHeight || (typeof window !== "undefined" ? window.innerHeight - 50 : 600);
+    const width =
+      container.clientWidth ||
+      (typeof window !== "undefined" ? window.innerWidth : 800);
+    const height =
+      container.clientHeight ||
+      (typeof window !== "undefined" ? window.innerHeight - 50 : 600);
 
     scene = new OfficeScene({
       canvas,
@@ -86,19 +109,22 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
     scene
       .init()
       .then(() => {
-        if (scene) {
+        if (!cancelled && scene) {
           const w = container.clientWidth || width;
           const h = container.clientHeight || height;
           if (w > 0 && h > 0) {
             scene.resize(w, h);
           }
-          const { agents, selectedAgentId, isApprovalPending } = latestPropsRef.current;
+          const { agents, selectedAgentId, isApprovalPending } =
+            latestPropsRef.current;
           scene.updateAgents(agents, selectedAgentId, isApprovalPending);
         }
       })
       .catch((err) => {
-        console.error("Failed to initialize PixiJS Office scene:", err);
-        setInitFailed(true);
+        if (!cancelled) {
+          console.error("Failed to initialize PixiJS Office scene:", err);
+          setInitFailed(true);
+        }
       });
 
     let resizeObserver: ResizeObserver | null = null;
@@ -108,8 +134,8 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
           if (entry.contentBoxSize) {
             const w = entry.contentRect.width;
             const h = entry.contentRect.height;
-            if (w > 0 && h > 0 && sceneRef.current) {
-              sceneRef.current.resize(w, h);
+            if (!cancelled && w > 0 && h > 0 && scene) {
+              scene.resize(w, h);
             }
           }
         }
@@ -121,10 +147,10 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
       if (resizeObserver) {
         resizeObserver.disconnect();
       }
-      if (sceneRef.current) {
-        sceneRef.current.destroy();
-        sceneRef.current = null;
-      }
+      cancelled = true;
+      scene?.destroy();
+      canvas.remove();
+      if (sceneRef.current === scene) sceneRef.current = null;
     };
   }, [hasWebGL, viewMode]);
 
@@ -168,14 +194,9 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-[500px] overflow-hidden bg-graphite-950 select-none ${className}`}
+      className={`relative w-full h-full min-h-[300px] overflow-hidden bg-graphite-950 select-none ${className}`}
     >
-      <canvas
-        ref={canvasRef}
-        className="w-full h-full min-h-[500px] block cursor-grab active:cursor-grabbing outline-none"
-        tabIndex={0}
-        aria-label="Interactive 2D Pixel-Art Office"
-      />
+      <div ref={canvasMountRef} className="absolute inset-0" />
 
       {/* Floating HUD Controls */}
       <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
@@ -202,4 +223,3 @@ export const OfficeCanvas = React.forwardRef<OfficeCanvasHandle, OfficeCanvasPro
 });
 
 OfficeCanvas.displayName = "OfficeCanvas";
-

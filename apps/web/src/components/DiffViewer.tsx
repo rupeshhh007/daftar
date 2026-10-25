@@ -244,10 +244,10 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
 
   if (files.length === 0) {
     return (
-      <div className={`p-8 text-center text-[#8C887E] bg-[#161814] rounded-2xl border border-[#282B24] ${className}`}>
-        <FileCode className="w-8 h-8 mx-auto mb-2.5 opacity-40 text-[#EDEBE6]" />
-        <p className="text-sm font-medium text-[#EDEBE6]/80">No modified files to inspect</p>
-        <p className="text-xs text-[#6E6B63] mt-1 font-mono">
+      <div className={`p-8 text-center text-studio-muted bg-studio-paper rounded-2xl border border-studio-line ${className}`}>
+        <FileCode className="w-8 h-8 mx-auto mb-2.5 opacity-40 text-studio-ink" />
+        <p className="text-sm font-medium text-studio-ink/80">No modified files to inspect</p>
+        <p className="text-xs text-studio-muted mt-1 font-mono">
           {diffStat ? diffStat : "Workspace diff evidence will appear here as Codex inspects and edits code."}
         </p>
       </div>
@@ -255,29 +255,29 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
   }
 
   return (
-    <div className={`flex flex-col bg-[#161814] border border-[#282B24] rounded-2xl overflow-hidden font-mono text-xs ${className}`}>
+    <div className={`flex flex-col bg-studio-paper border border-studio-line rounded-2xl overflow-hidden font-mono text-xs ${className}`}>
       {/* File Navigation & Header matching Reference 02 / 03 */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-[#131511] border-b border-[#282B24]">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-studio-paper border-b border-studio-line">
         <div className="flex items-center gap-2.5 min-w-0">
-          <FileCode className="w-4 h-4 text-[#D2F832] shrink-0" />
-          <span className="font-bold text-[#EDEBE6] truncate max-w-[280px] sm:max-w-[400px]">
+          <FileCode className="w-4 h-4 text-studio-blue shrink-0" />
+          <span className="font-bold text-studio-ink truncate max-w-[280px] sm:max-w-[400px]">
             {activeFile?.path}
           </span>
           <span
             className={`px-1.5 py-0.5 rounded text-[10px] font-sans font-bold uppercase ${
               activeFile?.status === "NEW"
-                ? "bg-[#103824] text-[#9fe3cc]"
+                ? "bg-studio-paper text-studio-ink"
                 : activeFile?.status === "DELETED"
-                ? "bg-[#381017] text-[#f49696]"
+                ? "bg-studio-paper text-studio-ink"
                 : activeFile?.status === "RENAMED"
-                ? "bg-amber-950/60 text-amber-300 border border-amber-500/20"
-                : "bg-[#252820] text-[#8C887E]"
+                ? "bg-amber-50/60 text-amber-700 border border-amber-500/20"
+                : "bg-studio-paper text-studio-muted"
             }`}
           >
             {activeFile?.status}
           </span>
           {activeFile?.isBinary && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-sans font-bold bg-[#282C22] text-amber-400">
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-sans font-bold bg-studio-paper text-amber-700">
               BINARY
             </span>
           )}
@@ -286,26 +286,26 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
         <div className="flex items-center gap-3 shrink-0">
           <div className="flex items-center gap-1.5 text-[11px]">
             {activeFile?.additions > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-[#103824] text-[#9fe3cc] font-bold">
+              <span className="px-1.5 py-0.5 rounded bg-studio-paper text-studio-ink font-bold">
                 +{activeFile.additions}
               </span>
             )}
             {activeFile?.deletions > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-[#381017] text-[#f49696] font-bold">
+              <span className="px-1.5 py-0.5 rounded bg-studio-paper text-studio-ink font-bold">
                 -{activeFile.deletions}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1 bg-[#1A1D16] border border-[#282B24] rounded-lg p-0.5 text-[#8C887E]">
-            <span className="text-[11px] px-2 text-[#EDEBE6]">
+          <div className="flex items-center gap-1 bg-studio-paper border border-studio-line rounded-lg p-0.5 text-studio-muted">
+            <span className="text-[11px] px-2 text-studio-ink">
               {selectedFileIdx + 1} / {files.length}
             </span>
             <button
               type="button"
               disabled={selectedFileIdx === 0}
               onClick={() => setSelectedFileIdx((prev) => Math.max(0, prev - 1))}
-              className="p-1 hover:text-white disabled:opacity-30 transition-colors"
+              className="p-1 hover:text-studio-ink disabled:opacity-30 transition-colors"
               title="Previous file"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -314,7 +314,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
               type="button"
               disabled={selectedFileIdx >= files.length - 1}
               onClick={() => setSelectedFileIdx((prev) => Math.min(files.length - 1, prev + 1))}
-              className="p-1 hover:text-white disabled:opacity-30 transition-colors"
+              className="p-1 hover:text-studio-ink disabled:opacity-30 transition-colors"
               title="Next file"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -325,21 +325,21 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
 
       {/* Body: Binary Banner or Line-oriented Diff */}
       {activeFile?.isBinary ? (
-        <div className="p-8 text-center text-[#8C887E] bg-[#0E100D] border-b border-[#282B24]/40 space-y-2">
-          <FileCode className="w-8 h-8 mx-auto text-[#D2F832]/60" />
-          <p className="text-sm font-semibold text-[#EDEBE6]">Binary file — diff not rendered inline</p>
-          <p className="text-xs text-[#6E6B63] font-sans max-w-md mx-auto">
+        <div className="p-8 text-center text-studio-muted bg-studio-paper border-b border-studio-line/40 space-y-2">
+          <FileCode className="w-8 h-8 mx-auto text-studio-blue/60" />
+          <p className="text-sm font-semibold text-studio-ink">Binary file — diff not rendered inline</p>
+          <p className="text-xs text-studio-muted font-sans max-w-md mx-auto">
             This file is recorded in the retained workspace manifest. Binary patch data is preserved by the runtime.
           </p>
         </div>
       ) : activeFile?.lines && activeFile.lines.length > 0 ? (
-        <div className="overflow-x-auto max-h-[460px] overflow-y-auto leading-relaxed select-text bg-[#0E100D]">
+        <div className="overflow-x-auto max-h-[460px] overflow-y-auto leading-relaxed select-text bg-studio-paper">
           <table className="w-full border-collapse">
             <tbody>
               {activeFile.lines.map((line, idx) => {
                 if (line.type === "hunk-header") {
                   return (
-                    <tr key={idx} className="bg-[#181A16] text-[#8C887E] select-none text-[11px]">
+                    <tr key={idx} className="bg-studio-paper text-studio-muted select-none text-[11px]">
                       <td colSpan={3} className="px-4 py-1 italic font-mono">
                         {line.content}
                       </td>
@@ -353,20 +353,20 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                 return (
                   <tr
                     key={idx}
-                    className={`border-b border-[#20231C]/60 transition-colors ${
+                    className={`border-b border-studio-line/60 transition-colors ${
                       isAdd
-                        ? "bg-[#0d2a1b]/60 text-[#a3f3b8]"
+                        ? "bg-studio-paper/60 text-studio-ink"
                         : isDelete
-                        ? "bg-[#2d0e14]/60 text-[#fca5a5]"
-                        : "text-[#EDEBE6]/90 hover:bg-[#161814]/40"
+                        ? "bg-studio-paper/60 text-studio-ink"
+                        : "text-studio-ink/90 hover:bg-studio-paper/40"
                     }`}
                   >
                     {/* Old line number */}
-                    <td className="w-10 pr-2 pl-3 text-right text-[#5A5C54] select-none text-[11px] align-top">
+                    <td className="w-10 pr-2 pl-3 text-right text-studio-muted select-none text-[11px] align-top">
                       {line.oldLineNumber || ""}
                     </td>
                     {/* New line number */}
-                    <td className="w-10 pr-3 text-right text-[#5A5C54] select-none text-[11px] align-top">
+                    <td className="w-10 pr-3 text-right text-studio-muted select-none text-[11px] align-top">
                       {line.newLineNumber || ""}
                     </td>
                     {/* Sign + content */}
@@ -383,24 +383,24 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
           </table>
         </div>
       ) : (
-        <div className="p-8 text-center text-[#8C887E] bg-[#0E100D] border-b border-[#282B24]/40">
-          <p className="text-xs text-[#6E6B63]">No line modifications to display for this file.</p>
+        <div className="p-8 text-center text-studio-muted bg-studio-paper border-b border-studio-line/40">
+          <p className="text-xs text-studio-muted">No line modifications to display for this file.</p>
         </div>
       )}
 
       {/* Changed Files Summary List matching Reference 02 / 03 & Bencho TreeView */}
       {files.length > 1 && (
-        <div className="p-3 bg-[#131511] border-t border-[#282B24] select-none">
+        <div className="p-3 bg-studio-paper border-t border-studio-line select-none">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C887E]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-studio-muted">
               Changed Files ({files.length})
             </span>
-            <div className="flex items-center gap-1 bg-[#1A1D16] border border-[#282B24] rounded-lg p-0.5 text-[10px] font-mono">
+            <div className="flex items-center gap-1 bg-studio-paper border border-studio-line rounded-lg p-0.5 text-[10px] font-mono">
               <button
                 type="button"
                 onClick={() => setFileListMode("tree")}
                 className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                  fileListMode === "tree" ? "bg-[#282C22] text-[#D2F832] font-bold" : "text-[#8C887E] hover:text-white"
+                  fileListMode === "tree" ? "bg-studio-paper text-studio-blue font-bold" : "text-studio-muted hover:text-studio-ink"
                 }`}
               >
                 Tree
@@ -409,7 +409,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                 type="button"
                 onClick={() => setFileListMode("flat")}
                 className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                  fileListMode === "flat" ? "bg-[#282C22] text-[#D2F832] font-bold" : "text-[#8C887E] hover:text-white"
+                  fileListMode === "flat" ? "bg-studio-paper text-studio-blue font-bold" : "text-studio-muted hover:text-studio-ink"
                 }`}
               >
                 Flat
@@ -422,7 +422,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
               files={treeFiles}
               selectedIndex={selectedFileIdx}
               onSelectFile={setSelectedFileIdx}
-              className="max-h-52 bg-[#0E100D] rounded-xl border border-[#20231C]"
+              className="max-h-52 bg-studio-paper rounded-xl border border-studio-line"
             />
           ) : (
             <div className="space-y-1 max-h-52 overflow-y-auto">
@@ -433,8 +433,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                   onClick={() => setSelectedFileIdx(idx)}
                   className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
                     idx === selectedFileIdx
-                      ? "bg-[#282C22] text-[#D2F832] font-bold"
-                      : "text-[#8C887E] hover:text-[#EDEBE6] hover:bg-[#1D201A]"
+                      ? "bg-studio-paper text-studio-blue font-bold"
+                      : "text-studio-muted hover:text-studio-ink hover:bg-studio-paper"
                   }`}
                 >
                   <div className="flex items-center gap-2 truncate">
@@ -445,19 +445,19 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {file.isBinary && (
-                      <span className="text-[9px] uppercase px-1 rounded bg-[#282C22] text-amber-400 font-sans">
+                      <span className="text-[9px] uppercase px-1 rounded bg-studio-paper text-amber-700 font-sans">
                         bin
                       </span>
                     )}
                     <span
                       className={`text-[10px] uppercase font-sans ${
                         file.status === "RENAMED"
-                          ? "text-amber-400 font-bold"
+                          ? "text-amber-700 font-bold"
                           : file.status === "NEW"
-                          ? "text-[#9fe3cc]"
+                          ? "text-studio-ink"
                           : file.status === "DELETED"
-                          ? "text-[#f49696]"
-                          : "text-[#6E6B63]"
+                          ? "text-studio-ink"
+                          : "text-studio-muted"
                       }`}
                     >
                       {file.status}

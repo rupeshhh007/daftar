@@ -78,7 +78,7 @@ describe("BuildPage Component & Workflow", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText("02 / MAKE IT REAL")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Start a build" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Build/i })).toBeInTheDocument();
     expect(screen.getAllByText(/isolated worktree/i)[0]).toBeInTheDocument();
   });

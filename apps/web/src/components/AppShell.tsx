@@ -33,7 +33,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
   }, []);
 
   return (
-    <div className="h-screen w-full bg-[#111310] text-[#EDEBE6] flex overflow-hidden font-sans select-none selection:bg-[#D2F832] selection:text-[#111310]">
+    <div className="studio-shell h-screen w-full bg-studio-paper text-studio-ink flex overflow-hidden font-sans selection:bg-studio-yellow selection:text-studio-ink">
       {/* Desktop Global Sidebar */}
       {!hideSidebar && (
         <div className="hidden md:flex h-full shrink-0">
@@ -49,12 +49,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-[240px] max-w-[80vw] h-full flex flex-col bg-[#111310] shadow-2xl">
+          <div className="relative z-10 w-[240px] max-w-[80vw] h-full flex flex-col bg-studio-paper shadow-2xl">
             <div className="absolute top-3 right-3 z-20">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg text-[#8C887E] hover:text-white hover:bg-[#1A1D18]"
+                className="p-1.5 rounded-lg text-studio-muted hover:text-studio-ink hover:bg-studio-paper"
                 aria-label="Close menu"
               >
                 <X className="w-5 h-5" />
@@ -71,7 +71,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="p-2 rounded-xl bg-[#111310]/90 border border-[#20221B] text-[#EDEBE6] shadow-md hover:bg-[#1A1D18]"
+            className="p-2 rounded-xl bg-studio-paper/90 border border-studio-line text-studio-ink shadow-md hover:bg-studio-paper"
             aria-label="Open navigation menu"
           >
             <Menu className="w-4 h-4" />
@@ -80,7 +80,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
       )}
 
       {/* Main Canvas Area */}
-      <main className="flex-1 min-w-0 h-full overflow-hidden flex flex-col relative bg-[#F5F1E8]">
+      <main className="studio-main flex-1 min-w-0 h-full overflow-hidden flex flex-col relative bg-studio-paper">
         {children}
       </main>
 

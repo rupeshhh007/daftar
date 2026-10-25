@@ -140,7 +140,7 @@ describe("Integration Regressions: Review Comment Verification", () => {
         expect(screen.getAllByText("GPT-5.2 Codex").length).toBeGreaterThanOrEqual(1);
       });
 
-      const textarea = screen.getByPlaceholderText(/Ask anything/i);
+      const textarea = screen.getByRole("textbox", { name: "Chat prompt input" });
       fireEvent.change(textarea, { target: { value: "Hello World" } });
 
       const sendButton = screen.getByTitle("Send message");
@@ -229,7 +229,7 @@ describe("Integration Regressions: Review Comment Verification", () => {
 
       // Modal prompt appears
       await waitFor(() => {
-        expect(screen.getByText("Conversation Model Locked")).toBeInTheDocument();
+        expect(screen.getByText("Change model?")).toBeInTheDocument();
         expect(screen.getByText(/Existing conversations use their fixed model/i)).toBeInTheDocument();
       });
 
@@ -239,7 +239,7 @@ describe("Integration Regressions: Review Comment Verification", () => {
 
       // Navigates to new chat where gpt-5.2 is selected
       await waitFor(() => {
-        expect(screen.queryByText("Conversation Model Locked")).not.toBeInTheDocument();
+        expect(screen.queryByText("Change model?")).not.toBeInTheDocument();
       });
     });
   });
@@ -286,7 +286,7 @@ describe("Integration Regressions: Review Comment Verification", () => {
         expect(screen.getAllByText("GPT-5.2 Codex").length).toBeGreaterThanOrEqual(1);
       });
 
-      const textarea = screen.getByPlaceholderText(/Ask anything/i);
+      const textarea = screen.getByRole("textbox", { name: "Chat prompt input" });
       fireEvent.change(textarea, { target: { value: "Run stream test" } });
       fireEvent.click(screen.getByTitle("Send message"));
 
@@ -405,7 +405,7 @@ M\tsrc/config.json`;
       });
 
       // Open New Session Modal
-      fireEvent.click(screen.getByText("New session"));
+      fireEvent.click(screen.getByRole("button", { name: "New build" }));
 
       // Prerequisites Required alert is visible
       await waitFor(() => {
@@ -441,7 +441,7 @@ M\tsrc/config.json`;
       });
 
       // Open New Session Modal
-      fireEvent.click(screen.getByText("New session"));
+      fireEvent.click(screen.getByRole("button", { name: "New build" }));
 
       await waitFor(() => {
         expect(screen.getByText("Prerequisites Required")).toBeInTheDocument();

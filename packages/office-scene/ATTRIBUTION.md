@@ -37,3 +37,11 @@ All code, procedural sprite generation algorithms, state reconciliation adapters
 ### 4. Typography
 - **Barlow Condensed**: Designed by Jeremy Dooley, licensed under the SIL Open Font License 1.1.
 - **Inter**: Designed by Rasmus Andersson, licensed under the SIL Open Font License 1.1.
+
+## Studio redesign — 26 October 2026
+
+The live renderer now uses `src/assets/office-studio-daylight.webp`, generated with the built-in Image Gen tool as an edit of the existing `office_room_pixel_art.png`. It preserves the room layout and seating coordinates while replacing the night palette and text-bearing surfaces. The existing source artwork's provenance above continues to apply; no new third-party stock artwork was introduced.
+
+`apps/web/public/assets/studio/office-diorama.webp` are newly generated illustrations created for this redesign. The design brief and production prompts are recorded in `docs/design/README.md`. WebP encoding preserves their original dimensions. Character rendering and event reconciliation remain code-driven; the generated backgrounds contain no agent figures. The daylight scene does not use the former neon glow layer. The current interface uses Fraunces and Inter from Google Fonts, with the existing monospace family for code.
+
+The variety pass adds newly generated `chat-telephone.webp`, `build-toolbox.webp` and `project-archive.webp` under `apps/web/public/assets/studio/`. These replace the repeated desk banner in production. Their prompts and interaction boundaries are recorded in the same design brief.

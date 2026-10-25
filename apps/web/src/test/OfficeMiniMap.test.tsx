@@ -14,7 +14,7 @@ describe("OfficeMiniMap — Live Tracking & Navigation", () => {
       </ProjectProvider>
     );
 
-    expect(screen.getByText(/Office Map \(Real-Time\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Office map/i)).toBeInTheDocument();
     expect(screen.getByText(/Viewport:/i)).toBeInTheDocument();
   });
 

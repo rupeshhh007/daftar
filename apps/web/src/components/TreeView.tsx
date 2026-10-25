@@ -106,17 +106,17 @@ export const TreeView: React.FC<TreeViewProps> = ({
               type="button"
               onClick={() => toggleFolder(node.path)}
               style={{ paddingLeft: `${depth * 14 + 8}px` }}
-              className="w-full flex items-center gap-1.5 py-1 text-left text-xs font-mono text-[#8C887E] hover:text-[#EDEBE6] hover:bg-[#1E201B] rounded-md transition-colors"
+              className="w-full flex items-center gap-1.5 py-1 text-left text-xs font-mono text-studio-muted hover:text-studio-ink hover:bg-studio-paper rounded-md transition-colors"
             >
               {isCollapsed ? (
-                <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#6E6B63]" />
+                <ChevronRight className="w-3.5 h-3.5 shrink-0 text-studio-muted" />
               ) : (
-                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#6E6B63]" />
+                <ChevronDown className="w-3.5 h-3.5 shrink-0 text-studio-muted" />
               )}
               {isCollapsed ? (
-                <Folder className="w-3.5 h-3.5 shrink-0 text-[#D2F832]/70" />
+                <Folder className="w-3.5 h-3.5 shrink-0 text-studio-blue/70" />
               ) : (
-                <FolderOpen className="w-3.5 h-3.5 shrink-0 text-[#D2F832]" />
+                <FolderOpen className="w-3.5 h-3.5 shrink-0 text-studio-blue" />
               )}
               <span className="truncate">{node.name}</span>
             </button>
@@ -135,12 +135,12 @@ export const TreeView: React.FC<TreeViewProps> = ({
 
     const statusBadge =
       file.status === "NEW"
-        ? { text: "+", color: "text-emerald-400 border-emerald-500/40 bg-emerald-500/10" }
+        ? { text: "+", color: "text-emerald-700 border-emerald-500/40 bg-emerald-500/10" }
         : file.status === "DELETED"
-        ? { text: "-", color: "text-rose-400 border-rose-500/40 bg-rose-500/10" }
+        ? { text: "-", color: "text-rose-700 border-rose-500/40 bg-rose-500/10" }
         : file.status === "RENAMED"
-        ? { text: "R", color: "text-blue-400 border-blue-500/40 bg-blue-500/10" }
-        : { text: "M", color: "text-[#D2F832] border-[#D2F832]/40 bg-[#D2F832]/10" };
+        ? { text: "R", color: "text-blue-700 border-blue-500/40 bg-blue-500/10" }
+        : { text: "M", color: "text-studio-blue border-studio-blue/40 bg-studio-yellow/10" };
 
     return (
       <button
@@ -150,8 +150,8 @@ export const TreeView: React.FC<TreeViewProps> = ({
         style={{ paddingLeft: `${depth * 14 + 10}px` }}
         className={`w-full flex items-center justify-between py-1.5 pr-2.5 text-left text-xs font-mono transition-colors rounded-md group select-none ${
           isSelected
-            ? "bg-[#252820] text-white font-semibold border-l-2 border-[#D2F832]"
-            : "text-[#EDEBE6]/80 hover:bg-[#1E201B] hover:text-white"
+            ? "bg-studio-paper text-studio-ink font-semibold border-l-2 border-studio-blue"
+            : "text-studio-ink/80 hover:bg-studio-paper hover:text-studio-ink"
         }`}
         title={file.path}
       >
@@ -167,11 +167,11 @@ export const TreeView: React.FC<TreeViewProps> = ({
 
         <div className="flex items-center gap-1.5 shrink-0 text-[10px]">
           {file.isBinary ? (
-            <span className="text-[#8C887E]">bin</span>
+            <span className="text-studio-muted">bin</span>
           ) : (
             <>
-              {file.additions > 0 && <span className="text-emerald-400 font-mono">+{file.additions}L</span>}
-              {file.deletions > 0 && <span className="text-rose-400 font-mono">-{file.deletions}L</span>}
+              {file.additions > 0 && <span className="text-emerald-700 font-mono">+{file.additions}L</span>}
+              {file.deletions > 0 && <span className="text-rose-700 font-mono">-{file.deletions}L</span>}
             </>
           )}
         </div>
@@ -180,7 +180,7 @@ export const TreeView: React.FC<TreeViewProps> = ({
   };
 
   return (
-    <div className={`overflow-y-auto select-none p-1.5 ${className}`}>
+    <div className={`studio-file-tree overflow-y-auto select-none p-1.5 ${className}`}>
       {renderNode(treeRoot, 0)}
     </div>
   );
