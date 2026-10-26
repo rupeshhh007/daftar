@@ -21,7 +21,8 @@ provider capacity the product cannot verify.
   One real account completed sign-in; the two-account workspace rehearsal is pending.
 - GitHub App connection, repository sharing, branches, and commit-pinned file browsing are
   implemented and tested. The App is registered and its server credentials are configured;
-  live GitHub authorization succeeded. Installation and a live repository rehearsal are pending. Sign-in's OAuth App grants no repository access.
+  live GitHub authorization succeeded. Selected-repository installation, project linking with explicit sharing consent, and root/text
+  browsing were verified live for the owner account. Sign-in's OAuth App grants no repository access.
 - Hosted execution, publication/PR approval, task ownership/comments, shared deployment, and the
   end-to-end release rehearsal remain incomplete. This is not a public production release.
 
@@ -91,7 +92,7 @@ A live browser attempt reached GitHub’s consent screen with read-only email ac
 scopes. The owner authorized the app and corrected the upstream secret; live GitHub sign-in completed
 successfully. No client secret or repository grant is stored in Daftar.
 
-### 3. GitHub connection and project onboarding — read-only slice implemented; live installation pending
+### 3. GitHub connection and project onboarding — read-only slice implemented; owner flow verified; member rehearsal pending
 
 Owners authorize a separate GitHub App and explicitly select/share a repository with their
 workspace. Members browse only linked projects. Tokens are encrypted server-side, callbacks are
@@ -103,8 +104,9 @@ clears credentials, attempts, and project links. No repository writes occur.
 The registered App requests Contents read-only plus mandatory Metadata read-only. The owner
 entered its credentials via the hidden local setup helper; the restarted API and live Team page
 now detect the configuration. A real GitHub authorization completed and returned to Daftar, which
-displays the connected account. Installation on selected repositories
-and a real project rehearsal remain pending. See [github-repositories.md](github-repositories.md). Automated provider
+displays the connected account. The owner installed it for the portfolio repository and approved sharing it with Testing-2.
+The persisted Portfolio project now lists real main-branch files and previews README.md.
+The member-account rehearsal remains pending. See [github-repositories.md](github-repositories.md). Automated provider
 fixtures do not count as live verification. The callback migration passed drift and isolated
 rollback/re-upgrade checks and was applied to the local team database. Tests cover owner/member/
 outsider access, ciphertext, replay/logout, removed selection, suspension, path validation, concurrent

@@ -12,6 +12,15 @@ function open(path: string) {
 }
 
 describe("Project subsections", () => {
+  it("renders the real timeline on overview instead of invented agent activity", async () => {
+    open(`${project}?preview=true`);
+    expect(await screen.findByRole("region", { name: "Activity events" })).toBeVisible();
+    expect(screen.queryByText("Engineer pushed new changes")).not.toBeInTheDocument();
+    expect(screen.queryByText("Product Manager updated requirements")).not.toBeInTheDocument();
+    expect(screen.queryByText("Reviewer added review comments")).not.toBeInTheDocument();
+    expect(screen.queryByText("Manager updated mission plan")).not.toBeInTheDocument();
+  });
+
   it("opens file references without repeating a section heading or claiming live validation", async () => {
     open(`${project}?preview=true#files`);
     const architecture = await screen.findByText("Architecture", {});

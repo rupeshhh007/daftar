@@ -16,7 +16,6 @@ import { ProjectReferenceIndex } from "../components/ProjectReferenceIndex";
 import { ProjectSettingsSheet } from "../components/ProjectSettingsSheet";
 import { SubsectionArt } from "../components/SubsectionArt";
 import { AgentDetailsPanel } from "../components/AgentDetailsPanel";
-import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { AgentRoster } from "../components/AgentRoster";
 import { ApprovalPanel } from "../components/ApprovalPanel";
 import { DashboardOfficeCompanion } from "../components/DashboardOfficeCompanion";
@@ -587,51 +586,7 @@ export const ProjectDashboardPage: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="space-y-3">
-                  {[
-                    {
-                      role: "ENGINEER" as const,
-                      text: "Engineer pushed new changes",
-                      time: "2m ago",
-                    },
-                    {
-                      role: "PRODUCT_MANAGER" as const,
-                      text: "Product Manager updated requirements",
-                      time: "8m ago",
-                    },
-                    {
-                      role: "REVIEWER" as const,
-                      text: "Reviewer added review comments",
-                      time: "12m ago",
-                    },
-                    {
-                      role: "MANAGER" as const,
-                      text: "Manager updated mission plan",
-                      time: "1h ago",
-                    },
-                  ].map((act, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-7 h-7 rounded-lg border border-studio-line bg-studio-paper flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                          <AgentPixelAvatar
-                            role={act.role}
-                            variant="face"
-                            size={18}
-                          />
-                        </div>
-                        <span className="font-medium text-studio-ink truncate">
-                          {act.text}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-mono text-studio-muted shrink-0">
-                        {act.time}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <LiveActivityTimeline showTitle={false} />
               </div>
             </div>
 

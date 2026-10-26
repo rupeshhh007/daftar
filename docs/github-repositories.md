@@ -108,4 +108,7 @@ Provider contracts: [GitHub App user tokens](https://docs.github.com/en/apps/cre
 Local setup on 26 October 2026: the owner registered the separate App and entered credentials
 through the hidden helper. The team API restarted successfully and the real signed-in Team page
 shows Connect GitHub and Select repositories. The owner completed authorization and GitHub returned to Daftar with the connected account shown.
-Selected-repository installation and live file browsing remain unverified.
+The owner installed the App on their selected portfolio repository, approved creating Portfolio,
+and explicitly approved sharing the private repository with Testing-2. The real Files page listed
+its main-branch root at commit 32c2c3c and rendered README.md as escaped text. This verifies one
+owner account end to end; the separate member-account rehearsal remains pending.
