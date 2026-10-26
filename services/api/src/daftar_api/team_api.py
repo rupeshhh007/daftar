@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -56,6 +57,7 @@ from daftar_api.team_schemas import (
 router = APIRouter(prefix="/api/v1", tags=["team"])
 DbSession = Annotated[Session, Depends(get_db)]
 CurrentUser = Annotated[Identity, Depends(require_user)]
+logger = logging.getLogger(__name__)
 
 
 def rate_limit(request: Request, email: str, action: str) -> None:
@@ -336,6 +338,13 @@ async def auth_callback(
         samesite="lax",
     )
     if error or not code or not nonce or len(nonce) > 100:
+        logger.info(
+            "Sign-in callback rejected: provider_error=%s code_present=%s "
+            "browser_cookie_present=%s",
+            bool(error),
+            bool(code),
+            bool(nonce),
+        )
         return response
     with db.begin():
         attempt = db.scalar(

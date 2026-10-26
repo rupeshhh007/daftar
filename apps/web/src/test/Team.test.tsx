@@ -64,6 +64,26 @@ describe("Team accounts", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("does not trap an authenticated user behind a stale failed callback URL", async () => {
+    open(undefined, "/app?signin=failed");
+    expect(await screen.findByText("Private project data")).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "Sign in" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers another sign-in attempt after a provider failure without blaming an email link", async () => {
+    vi.mocked(teamApi.session).mockResolvedValue({
+      mode: "hosted",
+      user: null,
+      workspaces: [],
+    });
+    open(undefined, "/app?signin=failed");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Sign-in couldn’t finish. Please try signing in again.",
+    );
+  });
+
   it("honors email retry limits across remounts while keeping GitHub sign-in available", async () => {
     vi.mocked(teamApi.session).mockResolvedValue({
       mode: "hosted",

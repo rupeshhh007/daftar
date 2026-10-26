@@ -165,3 +165,26 @@ links and test delivery to two unrelated teammates before raising sending limits
 References: [Supabase SMTP requirements](https://supabase.com/docs/guides/auth/auth-smtp),
 [rate limits](https://supabase.com/docs/guides/auth/rate-limits),
 [Resend SMTP setup](https://resend.com/docs/send-with-supabase-smtp).
+
+### Diagnosing a rejected GitHub callback
+
+A real consent attempt left open too long returned `bad_oauth_state` / “OAuth state has expired”
+to the shared project's default Recall Site URL. Start a fresh flow from Daftar; do not change the
+other application's Site URL or reuse an old provider callback.
+
+Subsequent fresh attempts reached Daftar's exact callback with the browser-binding cookie present,
+but Supabase rejected the upstream GitHub token exchange with `incorrect_client_credentials`.
+The registered OAuth App's public Client ID was compared with the Supabase field and matched.
+Replace the Client Secret with the full newly generated value directly in Supabase. A masked
+secret ending, secret label, unrelated app secret, or revoked secret cannot authenticate the app.
+Daftar does not need that secret in its own environment or frontend.
+
+The callback logs only whether a provider error, auth code, and browser cookie were present. It
+never logs their values. The UI offers a fresh sign-in attempt without misclassifying every
+provider failure as an email-link error. A valid account session takes precedence over a stale
+`signin=failed` query parameter.
+
+Live verification: after the owner replaced the rejected client secret in Supabase, GitHub sign-in
+completed the real PKCE exchange, created a Daftar user and revocable session, and opened the
+Create workspace screen in the same browser with no rendering errors. No workspace or project
+was created as a fixture. A real second-account workspace/invitation rehearsal is still required.

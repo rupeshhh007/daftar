@@ -454,3 +454,25 @@ def test_github_sign_in_is_opt_in_origin_checked_and_browser_bound(
     with SessionLocal() as db:
         attempt = db.get(SignInAttempt, digest(nonce))
         assert attempt is not None and attempt.used_at is not None and attempt.code_verifier == ""
+
+
+def test_callback_diagnostics_never_log_credentials(
+    team_clients: tuple[TestClient, TestClient, TestClient], caplog: pytest.LogCaptureFixture
+) -> None:
+    import logging
+
+    from daftar_api.team_api import LOGIN_COOKIE
+
+    owner, _, _ = team_clients
+    owner.cookies.set(LOGIN_COOKIE, "private-browser-cookie")
+    with caplog.at_level(logging.INFO, logger="daftar_api.team_api"):
+        response = owner.get(
+            "/api/v1/auth/callback?error=private-provider-error&code=private-auth-grant",
+            follow_redirects=False,
+        )
+    assert response.status_code == 303 and "signin=failed" in response.headers["location"]
+    diagnostics = "\n".join(
+        record.getMessage() for record in caplog.records if record.name == "daftar_api.team_api"
+    )
+    assert "provider_error=True code_present=True browser_cookie_present=True" in diagnostics
+    assert "private-" not in diagnostics

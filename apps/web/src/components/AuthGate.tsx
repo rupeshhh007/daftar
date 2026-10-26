@@ -27,11 +27,16 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         </section>
       </main>
     );
-  if (new URLSearchParams(search).get("signin") === "failed")
+  if (!auth.session?.user)
     return (
-      <SignInPage initialError="This link couldn’t be used. Request a fresh link and open it in the same browser." />
+      <SignInPage
+        initialError={
+          new URLSearchParams(search).get("signin") === "failed"
+            ? "Sign-in couldn’t finish. Please try signing in again."
+            : undefined
+        }
+      />
     );
-  if (!auth.session?.user) return <SignInPage />;
   if (pathname === "/join") return <JoinWorkspacePage />;
   if (!auth.workspace || pathname === "/app/new-workspace")
     return <CreateWorkspacePage />;
