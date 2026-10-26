@@ -40,6 +40,15 @@ describe("Team Build", () => {
     expect(screen.getByRole("button", { name: "Download patch" })).toBeVisible();
   });
 
+  it("returns to the existing approved-plan attempt without launching another generation", async () => {
+    vi.mocked(teamBuildApi.list).mockResolvedValue({ items: [attempt] });
+    const create = vi.spyOn(teamBuildApi, "create");
+    open();
+    expect(await screen.findByText("Proposed responsive chart fix")).toBeVisible();
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Generate changes" })).not.toBeInTheDocument();
+  });
+
   it("shows the current result in the attempt picker when history is older", async () => {
     vi.mocked(teamBuildApi.list).mockResolvedValue({ items: [{ ...attempt, state: "GENERATING" }] });
     open(attempt.id);

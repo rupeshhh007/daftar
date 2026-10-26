@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowUpRight, RefreshCw } from "lucide-react";
 import { api, ApiClientError } from "../api/client";
 import { ApprovalPanel } from "../components/ApprovalPanel";
 import { LiveActivityTimeline } from "../components/LiveActivityTimeline";
+import { MissionTaskProgress } from "../components/MissionTaskProgress";
+import { useAuth } from "../context/AuthContext";
 import { PlannedTaskList } from "../components/PlannedTaskList";
 import { PlanSummary } from "../components/PlanSummary";
 import { StatusBadge } from "../components/StatusBadge";
@@ -20,6 +22,7 @@ const tabs: { id: MissionTab; label: string }[] = [
 ];
 
 export const MissionDetailPage: React.FC = () => {
+  const auth = useAuth();
   const { projectId, runId } = useParams<{
     projectId: string;
     runId: string;
@@ -199,7 +202,7 @@ export const MissionDetailPage: React.FC = () => {
                 !error && <p className="subsection-empty">No plan yet</p>
               ))}
             {activeTab === "tasks" && (
-              <PlannedTaskList tasks={plan?.tasks || []} />
+              plan && auth?.enabled && !previewMode ? <MissionTaskProgress key={plan.id} plan={plan} missionId={snapshot!.run.id} /> : <PlannedTaskList tasks={plan?.tasks || []} />
             )}
             {activeTab === "activity" && (
               <LiveActivityTimeline showTitle={false} searchable />

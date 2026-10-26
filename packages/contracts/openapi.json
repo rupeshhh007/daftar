@@ -1041,6 +1041,116 @@
         "title": "ConversationResponse",
         "type": "object"
       },
+      "CriterionProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "UNASSESSED",
+              "PROPOSED",
+              "NOT_ADDRESSED",
+              "VERIFIED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "status"
+        ],
+        "title": "CriterionProgress",
+        "type": "object"
+      },
+      "CriterionReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Evidence",
+            "type": "string"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verified",
+          "evidence",
+          "expected_revision"
+        ],
+        "title": "CriterionReviewRequest",
+        "type": "object"
+      },
       "EmailSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -1180,6 +1290,30 @@
             ],
             "title": "Approval Id"
           },
+          "build_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Id"
+          },
+          "criterion_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Index"
+          },
           "decision": {
             "anyOf": [
               {
@@ -1285,6 +1419,29 @@
                 "type": "null"
               }
             ]
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified"
           }
         },
         "title": "EventPayload",
@@ -1307,7 +1464,8 @@
           "build.started",
           "build.ready",
           "build.failed",
-          "build.cancelled"
+          "build.cancelled",
+          "task.updated"
         ],
         "title": "EventType",
         "type": "string"
@@ -2395,6 +2553,54 @@
         "title": "PlanResponse",
         "type": "object"
       },
+      "PlanTaskProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "build_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Id"
+          },
+          "build_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build State"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskProgress"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan_id",
+          "build_id",
+          "build_state",
+          "tasks"
+        ],
+        "title": "PlanTaskProgress",
+        "type": "object"
+      },
       "PlanTaskResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3233,6 +3439,29 @@
           "email"
         ],
         "title": "SignInRequest",
+        "type": "object"
+      },
+      "TaskProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionProgress"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "criteria"
+        ],
+        "title": "TaskProgress",
         "type": "object"
       },
       "TeamBuildCapability": {
@@ -4404,6 +4633,49 @@
         "summary": "Accept Invitation",
         "tags": [
           "team"
+        ]
+      }
+    },
+    "/api/v1/plans/{plan_id}/task-progress": {
+      "get": {
+        "operationId": "get_task_progress_api_v1_plans__plan_id__task_progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanTaskProgress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Task Progress",
+        "tags": [
+          "team-builds"
         ]
       }
     },
@@ -6981,6 +7253,78 @@
           }
         },
         "summary": "Download Patch",
+        "tags": [
+          "team-builds"
+        ]
+      }
+    },
+    "/api/v1/team-builds/{build_id}/tasks/{task_id}/criteria/{criterion_index}": {
+      "post": {
+        "operationId": "review_criterion_api_v1_team_builds__build_id__tasks__task_id__criteria__criterion_index__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "criterion_index",
+            "required": true,
+            "schema": {
+              "title": "Criterion Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriterionReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanTaskProgress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Review Criterion",
         "tags": [
           "team-builds"
         ]

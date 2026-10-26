@@ -42,13 +42,18 @@ export function TeamBuildPage() {
         if (!project) return;
         const [status, attempts] = await Promise.all([teamBuildApi.capability(project), teamBuildApi.list(project)]);
         if (!mounted) return;
+        const existing = !current && snapshot && attempts.items.find(item => item.plan_id === planId);
+        if (existing) {
+          navigate(`/app/build/${existing.id}?${new URLSearchParams({ mission: snapshot.run.id, plan: planId! })}`, { replace: true });
+          return;
+        }
         setMission(snapshot); setBuild(current); setCapability(status); setHistory(attempts.items);
       } catch (cause) { if (mounted) setError(cause instanceof Error ? cause.message : "Couldn’t load this build."); }
       finally { if (mounted) setLoading(false); }
     }
     void load();
     return () => { mounted = false; };
-  }, [missionId, planId, sessionId, reload, auth?.workspace?.id]);
+  }, [missionId, planId, sessionId, reload, auth?.workspace?.id, navigate]);
   useEffect(() => {
     if (!build || !active(build)) return;
     let mounted = true;

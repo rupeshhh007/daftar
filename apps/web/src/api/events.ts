@@ -28,6 +28,7 @@ const KNOWN_EVENT_TYPES = [
   "build.ready",
   "build.failed",
   "build.cancelled",
+  "task.updated",
 ] as const;
 
 export class RunEventSubscriber {

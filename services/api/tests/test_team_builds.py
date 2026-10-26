@@ -12,12 +12,19 @@ from daftar_api import github_provider as github
 from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal
 from daftar_api.errors import ApiError
-from daftar_api.models import BuildWorkerPresence, Plan, Run, TeamBuild
+from daftar_api.models import BuildWorkerPresence, Plan, PlanTask, Run, RunEvent, TeamBuild
 from daftar_api.planning import ProviderUsage
-from daftar_api.team_build_schemas import BuildFileSelection, GeneratedChanges, safe_build_path
+from daftar_api.task_progress import validate_task_results
+from daftar_api.team_build_schemas import (
+    BuildFileSelection,
+    GeneratedChanges,
+    TaskProposal,
+    safe_build_path,
+)
 from daftar_worker.chatgpt_provider import ChatGPTPlanningProvider
 from daftar_worker.provider import GeneratedArtifact
 from daftar_worker.team_build_worker import TeamBuildWorker, check_source_credentials, patch_for
+from sqlalchemy import select
 from test_github import SHA, authorize, bind
 from test_github import github_team as github_team
 from test_team import team_clients as team_clients
@@ -272,3 +279,259 @@ def test_patch_round_trips_updates_additions_and_deletions(tmp_path: Path) -> No
     assert (tmp_path / "source.ts").read_text() == "new value\n"
     assert (tmp_path / "new file.ts").read_text() == "new file\n"
     assert not (tmp_path / "remove.ts").exists()
+
+
+def task_fixture(team: tuple[Any, ...]) -> uuid.UUID:
+    with SessionLocal() as db, db.begin():
+        task = PlanTask(
+            plan_id=uuid.UUID(team[6]),
+            ordinal=1,
+            title="Fix layout",
+            description="Keep history readable",
+            assignee_role="ENGINEER",
+            acceptance_criteria=["History stays readable", "Browser regression is checked"],
+        )
+        db.add(task)
+        db.flush()
+        return task.id
+
+
+def ready_task_build(team: tuple[Any, ...], task_id: uuid.UUID) -> dict[str, Any]:
+    created = start(team)
+    with SessionLocal() as db, db.begin():
+        build = db.get(TeamBuild, uuid.UUID(created["id"]))
+        assert build is not None
+        build.state = "REVIEW"
+        build.base_commit = SHA
+        build.patch = "Explicit patch fixture"
+        build.changes = [{"path": "src/index.ts", "before": "old", "after": "new"}]
+        build.task_results = [
+            {
+                "task_id": str(task_id),
+                "criteria": [
+                    {
+                        "index": 0,
+                        "status": "PROPOSED",
+                        "files": ["src/index.ts"],
+                        "note": "Layout source changed",
+                    },
+                    {
+                        "index": 1,
+                        "status": "NOT_ADDRESSED",
+                        "files": [],
+                        "note": "Browser checks have not run",
+                    },
+                ],
+            }
+        ]
+    return created
+
+
+def test_task_ticks_require_recorded_owner_review_and_survive_refresh(
+    build_team: tuple[Any, ...],
+) -> None:
+    owner, member, outsider, _, _, _, plan = build_team
+    task_id = task_fixture(build_team)
+    build = ready_task_build(build_team, task_id)
+    url = f"/api/v1/plans/{plan}/task-progress"
+    criterion_url = f"/api/v1/team-builds/{build['id']}/tasks/{task_id}/criteria/0"
+    progress = member.get(url).json()
+    assert [row["status"] for row in progress["tasks"][0]["criteria"]] == [
+        "PROPOSED",
+        "NOT_ADDRESSED",
+    ]
+    assert outsider.get(url).status_code == 404
+    payload = {
+        "verified": True,
+        "evidence": "Reviewed the changed layout against the criterion",
+        "expected_revision": 0,
+    }
+    assert member.post(criterion_url, json=payload).status_code == 403
+    assert outsider.post(criterion_url, json=payload).status_code == 404
+    saved = owner.post(criterion_url, json=payload)
+    assert saved.status_code == 200, saved.text
+    criterion = saved.json()["tasks"][0]["criteria"][0]
+    assert criterion["status"] == "VERIFIED" and criterion["revision"] == 1
+    assert criterion["evidence"] == payload["evidence"]
+    assert owner.post(criterion_url, json=payload).json() == saved.json()
+    assert member.get(url).json() == saved.json()
+    assert owner.get(f"/api/v1/team-builds/{build['id']}").json()["tests"] == "not_run"
+    assert owner.post(criterion_url, json={**payload, "verified": False}).status_code == 409
+    reopened = owner.post(
+        criterion_url,
+        json={
+            **payload,
+            "verified": False,
+            "expected_revision": 1,
+            "evidence": "Reopened after a remaining layout issue",
+        },
+    )
+    assert reopened.json()["tasks"][0]["criteria"][0]["status"] == "PROPOSED"
+    with SessionLocal() as db:
+        stored_plan = db.get(Plan, uuid.UUID(plan))
+        assert stored_plan is not None
+        events = list(
+            db.scalars(
+                select(RunEvent).where(
+                    RunEvent.event_type == "task.updated", RunEvent.run_id == stored_plan.run_id
+                )
+            )
+        )
+        assert len(events) == 2
+        assert events[0].payload["task_id"] == str(task_id)
+
+
+def test_new_attempt_cannot_inherit_old_ticks_or_accept_stale_review(
+    build_team: tuple[Any, ...],
+) -> None:
+    owner, _, _, _, _pid, _, plan = build_team
+    task = task_fixture(build_team)
+    build = ready_task_build(build_team, task)
+    url = f"/api/v1/team-builds/{build['id']}/tasks/{task}/criteria/0"
+    payload = {
+        "verified": True,
+        "evidence": "Reviewed this exact original patch",
+        "expected_revision": 0,
+    }
+    assert owner.post(url, json=payload).status_code == 200
+    newer = start(build_team, "second-task-attempt")
+    progress = owner.get(f"/api/v1/plans/{plan}/task-progress").json()
+    assert progress["build_id"] == newer["id"]
+    assert all(row["status"] == "UNASSESSED" for row in progress["tasks"][0]["criteria"])
+    assert owner.post(url, json=payload).status_code == 409
+    assert (
+        owner.post(
+            f"/api/v1/team-builds/{newer['id']}/tasks/{task}/criteria/0", json=payload
+        ).status_code
+        == 409
+    )
+
+
+def test_reviews_reject_missing_evidence_unknown_tasks_and_criteria(
+    build_team: tuple[Any, ...],
+) -> None:
+    owner = build_team[0]
+    task = task_fixture(build_team)
+    build = ready_task_build(build_team, task)
+    prefix = f"/api/v1/team-builds/{build['id']}/tasks"
+    payload = {
+        "verified": True,
+        "evidence": "Inspected the expected code changes",
+        "expected_revision": 0,
+    }
+    assert (
+        owner.post(f"{prefix}/{task}/criteria/0", json={**payload, "evidence": "   "}).status_code
+        == 422
+    )
+    assert owner.post(f"{prefix}/{uuid.uuid4()}/criteria/0", json=payload).status_code == 404
+    assert owner.post(f"{prefix}/{task}/criteria/5", json=payload).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "missing_task",
+        "missing_criterion",
+        "duplicate_criterion",
+        "invented_file",
+        "no_file",
+        "unaddressed_with_file",
+    ],
+)
+def test_generated_task_coverage_rejects_omissions_and_invented_evidence(
+    kind: str, build_team: tuple[Any, ...]
+) -> None:
+    task = task_fixture(build_team)
+    rows = [
+        {"index": 0, "status": "PROPOSED", "files": ["src/index.ts"], "note": "Changed layout"},
+        {"index": 1, "status": "NOT_ADDRESSED", "files": [], "note": "Not executed"},
+    ]
+    if kind == "missing_criterion":
+        rows.pop()
+    if kind == "duplicate_criterion":
+        rows[1]["index"] = 0
+    if kind == "invented_file":
+        rows[0]["files"] = ["not-changed.ts"]
+    if kind == "no_file":
+        rows[0]["files"] = []
+    if kind == "unaddressed_with_file":
+        rows[1]["files"] = ["src/index.ts"]
+    results = (
+        []
+        if kind == "missing_task"
+        else [TaskProposal.model_validate({"task_id": task, "criteria": rows})]
+    )
+    with SessionLocal() as db:
+        plan = db.get(Plan, uuid.UUID(build_team[6]))
+        assert plan is not None
+        with pytest.raises(ApiError):
+            validate_task_results(plan, results, {"src/index.ts"})
+
+
+def test_worker_retains_explicit_task_coverage_without_automatic_ticks(
+    build_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task_id = task_fixture(build_team)
+    original = ChatGPTPlanningProvider._generate
+
+    def generate(self: ChatGPTPlanningProvider, prompt: str, schema: Any) -> Any:
+        artifact = original(self, prompt, schema)
+        if schema is GeneratedChanges:
+            assert str(task_id) in prompt and "NOT_ADDRESSED" in prompt
+            artifact.value.task_results = [
+                TaskProposal.model_validate(
+                    {
+                        "task_id": task_id,
+                        "criteria": [
+                            {
+                                "index": 0,
+                                "status": "PROPOSED",
+                                "files": ["src/index.ts"],
+                                "note": "Proposed source correction",
+                            },
+                            {
+                                "index": 1,
+                                "status": "NOT_ADDRESSED",
+                                "files": [],
+                                "note": "No browser was available",
+                            },
+                        ],
+                    }
+                )
+            ]
+        return artifact
+
+    monkeypatch.setattr(ChatGPTPlanningProvider, "_generate", generate)
+    created = start(build_team)
+    assert TeamBuildWorker().run_once()
+    owner = build_team[0]
+    assert owner.get(f"/api/v1/team-builds/{created['id']}").json()["state"] == "REVIEW"
+    result = owner.get(f"/api/v1/plans/{build_team[6]}/task-progress").json()
+    assert [row["status"] for row in result["tasks"][0]["criteria"]] == [
+        "PROPOSED",
+        "NOT_ADDRESSED",
+    ]
+
+
+def test_conflicting_concurrent_reviews_cannot_overwrite_each_other(
+    build_team: tuple[Any, ...],
+) -> None:
+    owner = build_team[0]
+    task = task_fixture(build_team)
+    build = ready_task_build(build_team, task)
+    url = f"/api/v1/team-builds/{build['id']}/tasks/{task}/criteria/0"
+
+    def decide(index: int) -> int:
+        return int(
+            owner.post(
+                url,
+                json={
+                    "verified": True,
+                    "evidence": f"Review evidence from reviewer session {index}",
+                    "expected_revision": 0,
+                },
+            ).status_code
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(decide, [1, 2])) == [200, 409]

@@ -208,6 +208,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans/{plan_id}/task-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Progress */
+        get: operations["get_task_progress_api_v1_plans__plan_id__task_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -999,6 +1016,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-builds/{build_id}/tasks/{task_id}/criteria/{criterion_index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Criterion */
+        post: operations["review_criterion_api_v1_team_builds__build_id__tasks__task_id__criteria__criterion_index__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -1549,6 +1583,40 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CriterionProgress */
+        CriterionProgress: {
+            /** Evidence */
+            evidence?: string | null;
+            /** Files */
+            files?: string[];
+            /** Index */
+            index: number;
+            /** Note */
+            note?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "UNASSESSED" | "PROPOSED" | "NOT_ADDRESSED" | "VERIFIED";
+        };
+        /** CriterionReviewRequest */
+        CriterionReviewRequest: {
+            /** Evidence */
+            evidence: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Verified */
+            verified: boolean;
+        };
         /** EmailSignIn */
         EmailSignIn: {
             /** Email */
@@ -1603,6 +1671,10 @@ export interface components {
             activity?: string | null;
             /** Approval Id */
             approval_id?: string | null;
+            /** Build Id */
+            build_id?: string | null;
+            /** Criterion Index */
+            criterion_index?: number | null;
             decision?: components["schemas"]["ApprovalDecision"] | null;
             /** Error Code */
             error_code?: string | null;
@@ -1617,12 +1689,16 @@ export interface components {
             role?: components["schemas"]["AgentRole"] | null;
             state?: components["schemas"]["RunState"] | null;
             status?: components["schemas"]["AgentStatus"] | null;
+            /** Task Id */
+            task_id?: string | null;
+            /** Verified */
+            verified?: boolean | null;
         };
         /**
          * EventType
          * @enum {string}
          */
-        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled";
+        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled" | "task.updated";
         /** ExecutionConfirmation */
         ExecutionConfirmation: {
             /**
@@ -2008,6 +2084,20 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PlanTaskProgress */
+        PlanTaskProgress: {
+            /** Build Id */
+            build_id: string | null;
+            /** Build State */
+            build_state: string | null;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /** Tasks */
+            tasks: components["schemas"]["TaskProgress"][];
+        };
         /** PlanTaskResponse */
         PlanTaskResponse: {
             /** Acceptance Criteria */
@@ -2337,6 +2427,16 @@ export interface components {
              * @default /app
              */
             return_to: string;
+        };
+        /** TaskProgress */
+        TaskProgress: {
+            /** Criteria */
+            criteria: components["schemas"]["CriterionProgress"][];
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** TeamBuildCapability */
         TeamBuildCapability: {
@@ -2991,6 +3091,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_task_progress_api_v1_plans__plan_id__task_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanTaskProgress"];
                 };
             };
             /** @description Unprocessable Content */
@@ -4836,6 +4967,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    review_criterion_api_v1_team_builds__build_id__tasks__task_id__criteria__criterion_index__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+                task_id: string;
+                criterion_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriterionReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanTaskProgress"];
                 };
             };
             /** @description Unprocessable Content */

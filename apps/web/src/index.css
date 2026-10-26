@@ -3385,3 +3385,12 @@ body {
 @media(prefers-reduced-motion:reduce){.team-build-page .animate-spin{animation:none}}
 
 @media(max-width:767px){.team-build-page{padding-top:4rem}.team-build-heading h1{flex-basis:100%}.team-build-toolbar .studio-select{flex-basis:100%}.team-build-progress{flex-wrap:wrap}}
+
+.task-progress-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:1rem;margin-bottom:1rem;flex-wrap:wrap}
+.task-completion{font:600 11px/1.4 Inter,sans-serif;white-space:nowrap}
+.task-body .task-criterion{align-items:flex-start;gap:.75rem}.task-criterion>div{flex:1;min-width:0}
+.criterion-check{display:flex;align-items:center;justify-content:center;width:23px;height:23px;flex:0 0 23px;border:1.5px solid var(--ink);border-radius:5px;background:var(--paper);margin-top:2px}
+.criterion-check[aria-checked=true]{background:var(--yellow)}.criterion-check:disabled{cursor:default}.criterion-check:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.criterion-status{display:block;font:600 11px/1.5 Inter,sans-serif;margin-top:5px}.criterion-verified{color:#256245}.criterion-not_addressed{color:#9d253c}
+.task-criterion p{font-size:13px;margin:8px 0}.task-criterion code{font-size:12px;overflow-wrap:anywhere}.criterion-evidence{border-left:3px solid #256245;padding-left:10px}
+.task-review-form{display:grid;gap:16px;max-width:600px;padding:28px}.task-review-form h2{font:600 26px Georgia,serif}.task-review-form textarea{min-height:130px;border:1.5px solid var(--ink);padding:12px;border-radius:8px;background:var(--paper);resize:vertical}.task-review-form>div{display:flex;justify-content:flex-end;gap:12px}

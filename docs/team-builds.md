@@ -77,3 +77,32 @@ drift checks passed against the isolated test database before retaining real bui
 
 Shared cloud API/database/worker hosting, per-user provider onboarding, isolated application execution,
 verified test evidence, previews, publication approval and deployment remain separate release work.
+
+## Task coverage and review
+
+New generations must return every approved task ID and every acceptance criterion by zero-based
+index. Each criterion is either PROPOSED with actual changed-file paths, or NOT_ADDRESSED with a
+reason. The server rejects missing/duplicate criteria, unknown tasks, and references to unchanged
+files. A model cannot mark its own output VERIFIED. Older proposals without coverage remain
+UNASSESSED; their history is not backfilled with invented results.
+
+The mission Tasks tab displays per-criterion status, changed files, and verified counts, with a link
+to the exact patch. Owners can verify or reopen a criterion after recording evidence. Those are
+explicit human review decisions, not automated test results: the build's tests field stays not_run.
+Reviews retain the reviewer, timestamp and revision and emit task.updated in the same transaction.
+Other surfaces refresh from that persisted event. Members can read; only owners can review.
+Concurrent conflicting decisions return 409, retries are idempotent, and a new attempt cannot
+inherit ticks from an older diff. Reviews against an outdated attempt are rejected.
+
+The task-aware worker remains a proposal generator, not a sequential autonomous executor. Automated
+completion requires isolated execution plus evidence mapped to each criterion. Browser acceptance
+checks and product decisions may still need a human even after command execution is available.
+
+
+Live task-coverage rehearsal on 26 October 2026: attempt
+`ddfc9a39-352e-45f3-ae34-bebce2e9afb9` reached REVIEW with six tasks and 32 criteria:
+19 PROPOSED, 13 NOT_ADDRESSED, zero automatically verified. Its three-file, 40,086-byte patch
+passed check/application round-trip against the retained before/after text. This is proposal
+coverage, not proof that those 19 criteria work. Full verification for this slice: 218 backend tests,
+116 frontend tests, strict types, lint, production build, OpenAPI consistency and isolated migration
+rollback/re-upgrade/drift checks passed; subsequent build-entry navigation passed 14 focused UI tests.

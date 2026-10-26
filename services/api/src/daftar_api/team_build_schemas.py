@@ -77,9 +77,22 @@ class GeneratedFile(ApiModel):
     _valid_path = field_validator("path")(safe_build_path)
 
 
+class CriterionProposal(ApiModel):
+    index: int = Field(ge=0)
+    status: Literal["PROPOSED", "NOT_ADDRESSED"]
+    files: list[str] = Field(max_length=10)
+    note: str = Field(min_length=1, max_length=1000)
+
+
+class TaskProposal(ApiModel):
+    task_id: uuid.UUID
+    criteria: list[CriterionProposal] = Field(max_length=100)
+
+
 class GeneratedChanges(ApiModel):
     summary: str = Field(min_length=1, max_length=3000)
     files: list[GeneratedFile] = Field(min_length=1, max_length=10)
+    task_results: list[TaskProposal] = Field(default_factory=list, max_length=100)
 
 
 class BuildChange(ApiModel):
@@ -123,3 +136,40 @@ class TeamBuildCapability(ApiModel):
     worker_online: bool
     model: str | None
     execution_available: Literal[False] = False
+
+
+class CriterionReviewRequest(ApiModel):
+    verified: bool
+    evidence: str = Field(min_length=10, max_length=2000)
+    expected_revision: int = Field(ge=0)
+
+    @field_validator("evidence")
+    @classmethod
+    def trim_evidence(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 10:
+            raise ValueError("Describe what you verified or why you reopened this criterion")
+        return value
+
+
+class CriterionProgress(ApiModel):
+    index: int
+    status: Literal["UNASSESSED", "PROPOSED", "NOT_ADDRESSED", "VERIFIED"]
+    files: list[str] = Field(default_factory=list)
+    note: str | None = None
+    evidence: str | None = None
+    reviewed_by: uuid.UUID | None = None
+    reviewed_at: datetime | None = None
+    revision: int = 0
+
+
+class TaskProgress(ApiModel):
+    task_id: uuid.UUID
+    criteria: list[CriterionProgress]
+
+
+class PlanTaskProgress(ApiModel):
+    plan_id: uuid.UUID
+    build_id: uuid.UUID | None
+    build_state: str | None
+    tasks: list[TaskProgress]

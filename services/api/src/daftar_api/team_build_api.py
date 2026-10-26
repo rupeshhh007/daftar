@@ -10,18 +10,25 @@ from daftar_api.build_context import approved_build_context
 from daftar_api.config import get_settings
 from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
+from daftar_api.events import append_run_event
 from daftar_api.github_api import project_access
 from daftar_api.models import (
     BuildWorkerPresence,
     GitHubConnection,
     Plan,
+    PlanTask,
     Project,
     ProjectRepository,
+    TaskCriterionReview,
     TeamBuild,
 )
+from daftar_api.schemas import EventPayload
+from daftar_api.task_progress import latest_build, task_progress
 from daftar_api.team_access import require_member
 from daftar_api.team_api import CurrentUser, DbSession
 from daftar_api.team_build_schemas import (
+    CriterionReviewRequest,
+    PlanTaskProgress,
     TeamBuildCapability,
     TeamBuildCreate,
     TeamBuildList,
@@ -119,6 +126,7 @@ def create_build(
         requested_by=identity.user_id,
         idempotency_key=payload.idempotency_key,
         state="QUEUED",
+        created_at=datetime.now(UTC),
         repository_id=link.repository_id,
         repository_name=link.full_name,
     )
@@ -175,3 +183,72 @@ def download_patch(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) ->
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.get("/plans/{plan_id}/task-progress", response_model=PlanTaskProgress)
+def get_task_progress(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> PlanTaskProgress:
+    plan = db.get(Plan, plan_id)
+    if plan is None:
+        raise ApiError(404, "PLAN_NOT_FOUND", "Plan was not found")
+    project_access(db, plan.run.project_id, identity.user_id)
+    return task_progress(db, plan)
+
+
+@router.post(
+    "/team-builds/{build_id}/tasks/{task_id}/criteria/{criterion_index}",
+    response_model=PlanTaskProgress,
+)
+def review_criterion(
+    build_id: uuid.UUID,
+    task_id: uuid.UUID,
+    criterion_index: int,
+    payload: CriterionReviewRequest,
+    identity: CurrentUser,
+    db: DbSession,
+) -> PlanTaskProgress:
+    build = accessible_build(db, build_id, identity.user_id)
+    project_access(db, build.project_id, identity.user_id, owner=True)
+    # Serialize both review changes and newer build launches on this project.
+    db.scalar(select(Project).where(Project.id == build.project_id).with_for_update())
+    latest = latest_build(db, build.plan_id)
+    if latest is None or latest.id != build.id or build.state != "REVIEW":
+        raise ApiError(409, "BUILD_NOT_REVIEWABLE", "Review the latest ready attempt")
+    task = db.get(PlanTask, task_id)
+    if task is None or task.plan_id != build.plan_id:
+        raise ApiError(404, "TASK_NOT_FOUND", "Task was not found in this approved plan")
+    if not 0 <= criterion_index < len(task.acceptance_criteria):
+        raise ApiError(422, "CRITERION_NOT_FOUND", "Acceptance criterion was not found")
+    review = db.get(TaskCriterionReview, (build.id, task.id, criterion_index))
+    if review and review.verified == payload.verified and review.evidence == payload.evidence:
+        return task_progress(db, task.plan)
+    if payload.expected_revision != (review.revision if review else 0):
+        raise ApiError(
+            409, "TASK_REVIEW_CHANGED", "This review changed. Refresh before deciding again"
+        )
+    if review is None:
+        review = TaskCriterionReview(
+            build_id=build.id, task_id=task.id, criterion_index=criterion_index, revision=1
+        )
+        db.add(review)
+    else:
+        review.revision += 1
+    review.verified = payload.verified
+    review.evidence = payload.evidence
+    review.reviewed_by = identity.user_id
+    db.flush()
+    append_run_event(
+        db,
+        task.plan.run_id,
+        EventType.TASK_UPDATED,
+        EventPayload(
+            plan_id=task.plan_id,
+            build_id=build.id,
+            task_id=task.id,
+            criterion_index=criterion_index,
+            verified=payload.verified,
+            message=f"Task {task.ordinal}, criterion {criterion_index + 1}: "
+            + ("verified by owner review." if payload.verified else "reopened by owner review."),
+        ),
+    )
+    db.commit()
+    return task_progress(db, task.plan)

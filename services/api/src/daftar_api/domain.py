@@ -69,6 +69,7 @@ class EventType(StrEnum):
     BUILD_READY = "build.ready"
     BUILD_FAILED = "build.failed"
     BUILD_CANCELLED = "build.cancelled"
+    TASK_UPDATED = "task.updated"
 
 
 class RuntimeAccountState(StrEnum):

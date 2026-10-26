@@ -689,6 +689,7 @@ class TeamBuild(TimestampMixin, Base):
     base_commit: Mapped[str | None] = mapped_column(String(40), nullable=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     changes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    task_results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     patch: Mapped[str] = mapped_column(Text, nullable=False, default="")
     error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -705,3 +706,25 @@ class BuildWorkerPresence(Base):
         ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
     )
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class TaskCriterionReview(Base):
+    __tablename__ = "task_criterion_reviews"
+    __table_args__ = (
+        CheckConstraint("criterion_index >= 0", name="criterion_index_valid"),
+        CheckConstraint("revision >= 1", name="revision_valid"),
+    )
+    build_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="CASCADE"), primary_key=True
+    )
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plan_tasks.id", ondelete="CASCADE"), primary_key=True
+    )
+    criterion_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    evidence: Mapped[str] = mapped_column(Text, nullable=False)
+    reviewed_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

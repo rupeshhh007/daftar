@@ -1,23 +1,31 @@
 import React from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { PlanTaskResponse } from "../types";
+import type { CriterionProgress, PlanTaskProgress } from "../api/teamBuildClient";
 import { StatusBadge } from "./StatusBadge";
 
 export interface PlannedTaskListProps {
   tasks: PlanTaskResponse[];
+  progress?: PlanTaskProgress["tasks"];
+  canReview?: boolean;
+  onReview?: (task: PlanTaskResponse, criterion: CriterionProgress) => void;
 }
 
-export const PlannedTaskList: React.FC<PlannedTaskListProps> = ({ tasks }) => {
+export const PlannedTaskList: React.FC<PlannedTaskListProps> = ({ tasks, progress, canReview, onReview }) => {
   if (!tasks.length) return <p className="subsection-empty">No tasks yet</p>;
   return (
     <section className="task-index" aria-label="Planned tasks">
-      {tasks.map((task) => (
+      {tasks.map((task) => {
+        const criteria = progress?.find(item => item.task_id === task.id)?.criteria;
+        const verified = criteria?.filter(item => item.status === "VERIFIED").length ?? 0;
+        return (
         <details key={task.id} className="task-entry" open>
           <summary>
             <span className="task-ordinal">
               {String(task.ordinal).padStart(2, "0")}
             </span>
             <span>{task.title}</span>
+            {progress && <span className="task-completion">{verified}/{task.acceptance_criteria.length} verified</span>}
             <StatusBadge status={task.assignee_role} type="role" size="sm" />
             <ChevronDown size={17} />
           </summary>
@@ -25,17 +33,23 @@ export const PlannedTaskList: React.FC<PlannedTaskListProps> = ({ tasks }) => {
             <p>{task.description}</p>
             {!!task.acceptance_criteria?.length && (
               <ul aria-label="Acceptance criteria">
-                {task.acceptance_criteria.map((criterion, index) => (
-                  <li key={index}>
-                    <span className="criterion-square" aria-hidden="true" />
-                    {criterion}
-                  </li>
-                ))}
+                {task.acceptance_criteria.map((criterion, index) => {
+                  const result = criteria?.find(item => item.index === index);
+                  return <li key={index} className="task-criterion">
+                    {result ? <button type="button" role="checkbox" aria-checked={result.status === "VERIFIED"} aria-label={`${result.status === "VERIFIED" ? "Reopen" : "Verify"}: ${criterion}`} disabled={!canReview} onClick={() => onReview?.(task, result)} className="criterion-check">{result.status === "VERIFIED" && <Check size={15} />}</button> : <span className="criterion-square" aria-hidden="true" />}
+                    <div><span>{criterion}</span>{result && <>
+                      <span className={`criterion-status criterion-${result.status.toLowerCase()}`}>{({ UNASSESSED: "Not assessed", PROPOSED: "Proposed", NOT_ADDRESSED: "Not addressed", VERIFIED: "Verified by owner" })[result.status]}</span>
+                      {result.note && <p>{result.note}</p>}
+                      {!!result.files?.length && <ul aria-label="Changed files">{result.files?.map(path => <li key={path}><code>{path}</code></li>)}</ul>}
+                      {result.evidence && <p className="criterion-evidence">{result.evidence}</p>}
+                    </>}</div>
+                  </li>;
+                })}
               </ul>
             )}
           </div>
         </details>
-      ))}
+      ); })}
     </section>
   );
 };

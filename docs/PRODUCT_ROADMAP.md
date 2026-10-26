@@ -5,7 +5,7 @@ Updated 26 October 2026. This is an implementation plan, not a claim that the re
 ## Who it serves
 
 Hackathon teams working in a shared online workspace with individual accounts. The first connected
-GitHub repository will be chosen later. The core job is to turn a brief into reviewed, tested changes
+GitHub repository is the owner-selected Portfolio repository. The core job is to turn a brief into reviewed, tested changes
 without losing decisions, context, or ownership between teammates. The office is a second view of
 the same real work, not a simulated team.
 
@@ -153,6 +153,25 @@ and idempotent launch. Link missions, tasks, coding attempts, test evidence, and
 
 Acceptance: concurrent team jobs cannot read each other's workspace or credentials. Restart and
 retry do not duplicate launch/publication. A successful process exit alone never marks work verified.
+
+Task/criterion tracking now connects the approved plan to proposal evidence. The worker must report
+all criteria as proposed or not addressed, linked to actual changed files. The mission Tasks tab
+supports persisted owner verification/reopening with evidence, reviewer identity, concurrency checks
+and real task.updated events. Model self-reports never create verified ticks. New attempts invalidate
+the previous attempt's progress. Existing patch history remains unassessed until reviewed.
+
+The intended division remains ChatGPT for planning and Codex for implementation. The official local
+Codex app-server adapter already exists with approvals and restricted worktrees; it remains disabled
+for hosted accounts. Do not expose that local process to team browsers. A team execution worker needs
+an isolated remote environment, server-side credential brokering, bounded commands, durable logs,
+cancellation/recovery and task-specific evidence before automatic completion can be enabled.
+The owner authorized the Vercel connector for the existing team. Hobby billing was verified against
+the authenticated account and matching default team. A dedicated `daftar` project was created
+(`prj_iw43QJh1fIfgSZsq4K6rc1GMf6Dx`). A real one-vCPU, 2 GB, non-persistent sandbox with a two-minute
+limit and no outbound domains passed a Node/filesystem/network-block smoke check, then was stopped.
+No private repository source was sent in that infrastructure check. This proves infrastructure access
+through the connector; it does not provision Daftar's own persistent execution credential or integrate
+a project build/test pipeline. The latter remains a separate gate.
 
 ### 5. Finish the Git review loop
 
