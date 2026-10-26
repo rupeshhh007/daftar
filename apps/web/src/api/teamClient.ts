@@ -29,7 +29,18 @@ export function sessionExpired() {
   window.dispatchEvent(new Event("daftar:session-expired"));
 }
 
-async function request<T>(
+export class TeamRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly code: string,
+    public readonly retryAfter: number | null,
+  ) {
+    super(message);
+    this.name = "TeamRequestError";
+  }
+}
+
+export async function teamRequest<T>(
   path: string,
   method = "GET",
   body?: unknown,
@@ -46,15 +57,30 @@ async function request<T>(
   if (!response.ok) {
     if (response.status === 401) sessionExpired();
     const payload = await response.json().catch(() => null);
-    throw new Error(
+    const retry = Number(response.headers.get("Retry-After"));
+    throw new TeamRequestError(
       payload?.error?.message || "The request failed. Try again.",
+      payload?.error?.code || "REQUEST_FAILED",
+      response.status === 429
+        ? Number.isFinite(retry) && retry > 0
+          ? Math.min(retry, 3600)
+          : 60
+        : null,
     );
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
+const request = teamRequest;
+
 export const teamApi = {
+  signInOptions: () =>
+    request<components["schemas"]["SignInOptions"]>("/auth/options"),
+  githubSignIn: (returnTo = "/app") =>
+    request<components["schemas"]["OAuthStart"]>("/auth/github", "POST", {
+      return_to: returnTo,
+    }),
   session: () => request<AuthSession>("/auth/session"),
   sendCode: (email: string, returnTo = "/app") =>
     request("/auth/code", "POST", { email, return_to: returnTo }),

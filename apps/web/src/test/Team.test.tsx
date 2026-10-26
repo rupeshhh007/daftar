@@ -7,6 +7,7 @@ import {
   setTeamCredentials,
   type AuthSession,
   type WorkspaceDetail,
+  TeamRequestError,
 } from "../api/teamClient";
 import { AuthProvider } from "../context/AuthContext";
 import { AuthGate } from "../components/AuthGate";
@@ -52,10 +53,71 @@ describe("Team accounts", () => {
       toJSON: () => Object.fromEntries(values),
     });
     setTeamCredentials(null, null);
+    const retryValues = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => retryValues.get(key) ?? null,
+      setItem: (key: string, value: string) => retryValues.set(key, value),
+    });
+    vi.spyOn(teamApi, "signInOptions").mockResolvedValue({ github: false });
     vi.spyOn(teamApi, "session").mockResolvedValue(signed);
     vi.spyOn(teamApi, "workspace").mockResolvedValue(detail);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("honors email retry limits across remounts while keeping GitHub sign-in available", async () => {
+    vi.mocked(teamApi.session).mockResolvedValue({
+      mode: "hosted",
+      user: null,
+      workspaces: [],
+    });
+    vi.mocked(teamApi.signInOptions).mockResolvedValue({ github: true });
+    const send = vi
+      .spyOn(teamApi, "sendCode")
+      .mockRejectedValue(
+        new TeamRequestError("Email service limit", "AUTH_EMAIL_LIMIT", 120),
+      );
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    const first = open();
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "owner@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email sign-in link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Email service limit",
+    );
+    expect(
+      screen.getByRole("button", { name: "Email sign-in link" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Continue with GitHub" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Retry in 2:00");
+    first.unmount();
+    const second = open();
+    expect(
+      await screen.findByRole("button", { name: "Email sign-in link" }),
+    ).toBeDisabled();
+    expect(send).toHaveBeenCalledTimes(1);
+    second.unmount();
+    clock.mockReturnValue(1_800_000_121_000);
+    open();
+    expect(
+      await screen.findByRole("button", { name: "Email sign-in link" }),
+    ).toBeEnabled();
+  });
+
+  it("does not offer GitHub before the server enables it", async () => {
+    vi.mocked(teamApi.session).mockResolvedValue({
+      mode: "hosted",
+      user: null,
+      workspaces: [],
+    });
+    open();
+    await screen.findByLabelText("Email");
+    expect(
+      screen.queryByRole("button", { name: "Continue with GitHub" }),
+    ).not.toBeInTheDocument();
+  });
 
   it("waits for the email link to complete before rendering projects and retains no login credential in storage", async () => {
     vi.mocked(teamApi.session).mockResolvedValue({

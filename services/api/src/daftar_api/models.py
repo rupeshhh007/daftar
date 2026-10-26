@@ -111,8 +111,10 @@ class AuthRateBucket(Base):
 
 class SignInAttempt(TimestampMixin, Base):
     __tablename__ = "sign_in_attempts"
+    __table_args__ = (CheckConstraint("provider IN ('email', 'github')", name="provider_valid"),)
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), server_default="email", nullable=False)
     code_verifier: Mapped[str] = mapped_column(String(100), nullable=False)
     return_to: Mapped[str] = mapped_column(String(200), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

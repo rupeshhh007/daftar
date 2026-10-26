@@ -18,6 +18,7 @@ from daftar_api.models import (
     Plan,
     Project,
     Run,
+    SignInAttempt,
     User,
     UserSession,
     Workspace,
@@ -57,6 +58,7 @@ def team_clients(
     monkeypatch.setattr(team_identity, "request_link", send)
     with SessionLocal() as db, db.begin():
         db.execute(delete(AuthRateBucket))
+        db.execute(delete(SignInAttempt))
     try:
         with ExitStack() as stack:
             first, second, third = [
@@ -85,6 +87,7 @@ def team_clients(
             db.execute(delete(Workspace).where(Workspace.id.in_(workspace_ids)))
             db.execute(delete(User).where(User.id.in_(users)))
             db.execute(delete(AuthRateBucket))
+            db.execute(delete(SignInAttempt))
         get_settings.cache_clear()
 
 
@@ -349,3 +352,105 @@ def test_auth_callback_log_redacts_grants() -> None:
     )
     RedactAuthCallbackQuery().filter(record)
     assert "private-grant" not in record.getMessage()
+
+
+def test_failed_resend_preserves_previous_link_and_exposes_retry_delay(
+    team_clients: tuple[TestClient, TestClient, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from daftar_api.models import SignInAttempt
+    from daftar_api.team_api import LOGIN_COOKIE
+
+    owner, _, _ = team_clients
+    assert owner.post("/api/v1/auth/code", json={"email": "owner@example.com"}).status_code == 202
+    original_cookie = owner.cookies.get(LOGIN_COOKIE)
+    assert original_cookie
+
+    async def limited(_email: str, _challenge: str) -> None:
+        raise ApiError(429, "AUTH_EMAIL_LIMIT", "Email service limit", retry_after=123)
+
+    monkeypatch.setattr(team_identity, "request_link", limited)
+    response = owner.post("/api/v1/auth/code", json={"email": "owner@example.com"})
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "123"
+    assert "retry-after" in response.headers["access-control-expose-headers"].lower()
+    assert owner.cookies.get(LOGIN_COOKIE) == original_cookie
+    with SessionLocal() as db:
+        original = db.get(SignInAttempt, digest(original_cookie))
+        assert original is not None and original.used_at is None and original.code_verifier
+        rows = db.scalars(
+            select(SignInAttempt).where(
+                SignInAttempt.email == "owner@example.com", SignInAttempt.used_at.is_(None)
+            )
+        ).all()
+        assert len(rows) == 1
+
+
+def test_github_sign_in_is_opt_in_origin_checked_and_browser_bound(
+    team_clients: tuple[TestClient, TestClient, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import base64
+    import hashlib
+    from urllib.parse import parse_qs, urlparse
+
+    from daftar_api.models import SignInAttempt
+    from daftar_api.team_api import LOGIN_COOKIE
+
+    owner, member, _ = team_clients
+    assert owner.get("/api/v1/auth/options").json() == {"github": False}
+    assert owner.post("/api/v1/auth/github", json={}).status_code == 503
+    monkeypatch.setenv("DAFTAR_AUTH_GITHUB_ENABLED", "true")
+    get_settings.cache_clear()
+    assert owner.get("/api/v1/auth/options").json() == {"github": True}
+    owner.headers["Origin"] = "https://evil.test"
+    assert owner.post("/api/v1/auth/github", json={}).status_code == 403
+    owner.headers["Origin"] = "https://app.test"
+    assert (
+        owner.post("/api/v1/auth/github", json={"return_to": "https://evil.test"}).status_code
+        == 422
+    )
+    return_to = "/join#" + "z" * 43
+    started = owner.post("/api/v1/auth/github", json={"return_to": return_to})
+    assert started.status_code == 200, started.text
+    url = urlparse(started.json()["authorization_url"])
+    assert url.scheme == "https" and url.netloc == "test.supabase.co"
+    params = parse_qs(url.query)
+    assert params["provider"] == ["github"] and "scopes" not in params
+    nonce = owner.cookies.get(LOGIN_COOKIE)
+    assert nonce
+    with SessionLocal() as db:
+        attempt = db.get(SignInAttempt, digest(nonce))
+        assert attempt is not None and attempt.provider == "github" and attempt.email == ""
+        verifier = attempt.code_verifier
+    assert params["code_challenge"] == [
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    ]
+    user_id = uuid.UUID(owner.get("/api/v1/auth/session").json()["user"]["id"])
+    exchanges: list[str] = []
+
+    async def exchange(code: str, received_verifier: str) -> VerifiedUser:
+        assert code == "oauth-code" and received_verifier == verifier
+        exchanges.append(code)
+        return VerifiedUser(user_id, "owner@example.com")
+
+    monkeypatch.setattr(team_identity, "exchange_github", exchange)
+    assert (
+        "signin=failed"
+        in member.get("/api/v1/auth/callback?code=oauth-code", follow_redirects=False).headers[
+            "location"
+        ]
+    )
+    assert exchanges == []
+    finished = owner.get("/api/v1/auth/callback?code=oauth-code", follow_redirects=False)
+    assert finished.headers["location"] == "http://localhost:5175" + return_to
+    assert len(exchanges) == 1
+    owner.cookies.set(LOGIN_COOKIE, nonce)
+    assert (
+        "signin=failed"
+        in owner.get("/api/v1/auth/callback?code=oauth-code", follow_redirects=False).headers[
+            "location"
+        ]
+    )
+    assert len(exchanges) == 1
+    with SessionLocal() as db:
+        attempt = db.get(SignInAttempt, digest(nonce))
+        assert attempt is not None and attempt.used_at is not None and attempt.code_verifier == ""

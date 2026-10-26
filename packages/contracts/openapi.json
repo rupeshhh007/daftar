@@ -2019,6 +2019,20 @@
         "title": "ModelListResponse",
         "type": "object"
       },
+      "OAuthStart": {
+        "additionalProperties": false,
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "OAuthStart",
+        "type": "object"
+      },
       "PlanHistoryResponse": {
         "additionalProperties": false,
         "properties": {
@@ -2722,6 +2736,34 @@
         "title": "RuntimeCapabilitiesResponse",
         "type": "object"
       },
+      "SignInDestination": {
+        "additionalProperties": false,
+        "properties": {
+          "return_to": {
+            "default": "/app",
+            "maxLength": 200,
+            "pattern": "^/(?:app|join#[A-Za-z0-9_-]{32,100})$",
+            "title": "Return To",
+            "type": "string"
+          }
+        },
+        "title": "SignInDestination",
+        "type": "object"
+      },
+      "SignInOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "github": {
+            "title": "Github",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "github"
+        ],
+        "title": "SignInOptions",
+        "type": "object"
+      },
       "SignInRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3313,6 +3355,47 @@
         ]
       }
     },
+    "/api/v1/auth/github": {
+      "post": {
+        "operationId": "start_github_api_v1_auth_github_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInDestination"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Start Github",
+        "tags": [
+          "team"
+        ]
+      }
+    },
     "/api/v1/auth/logout": {
       "post": {
         "operationId": "logout_api_v1_auth_logout_post",
@@ -3356,6 +3439,37 @@
           }
         },
         "summary": "Logout All",
+        "tags": [
+          "team"
+        ]
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "operationId": "sign_in_options_api_v1_auth_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Sign In Options",
         "tags": [
           "team"
         ]

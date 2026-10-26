@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     auth_cookie_secure: bool = True
     auth_session_seconds: int = Field(default=43_200, ge=300, le=86_400)
     auth_callback_url: str = "http://localhost:8002/api/v1/auth/callback"
+    auth_github_enabled: bool = False
     web_app_url: str = "http://localhost:5175"
 
     @model_validator(mode="after")

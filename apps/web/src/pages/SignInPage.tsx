@@ -1,9 +1,21 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowRight, ArrowLeft, RefreshCw } from "lucide-react";
-import { teamApi } from "../api/teamClient";
+import { ArrowRight, ArrowLeft, RefreshCw, Github } from "lucide-react";
+import { teamApi, TeamRequestError } from "../api/teamClient";
 import { useAuth } from "../context/AuthContext";
 import { SubsectionArt } from "../components/SubsectionArt";
+
+const retryKey = "daftar_signin_retry_at";
+function storedRetry() {
+  try {
+    const value = Number(sessionStorage.getItem(retryKey));
+    return Number.isFinite(value) && value <= Date.now() + 3_600_000
+      ? value
+      : 0;
+  } catch {
+    return 0;
+  }
+}
 
 export function SignInPage({ initialError }: { initialError?: string }) {
   const auth = useAuth();
@@ -12,17 +24,75 @@ export function SignInPage({ initialError }: { initialError?: string }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError || null);
-  async function send(event?: React.FormEvent) {
-    event?.preventDefault();
+  const [github, setGithub] = useState(false);
+  const returnTo =
+    location.pathname === "/join" ? `/join${location.hash}` : "/app";
+  useEffect(() => {
+    let active = true;
+    void teamApi
+      .signInOptions()
+      .then((options) => {
+        if (active) setGithub(options.github);
+      })
+      .catch(() => {
+        /* Email sign-in remains available. */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function signInWithGithub() {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const returnTo =
-        location.pathname === "/join" ? `/join${location.hash}` : "/app";
+      const started = await teamApi.githubSignIn(returnTo);
+      const target = new URL(started.authorization_url);
+      if (
+        target.protocol !== "https:" ||
+        !target.pathname.endsWith("/auth/v1/authorize")
+      )
+        throw new Error("Couldn’t start GitHub sign-in.");
+      window.location.assign(target.href);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Couldn’t start GitHub sign-in.",
+      );
+      setBusy(false);
+    }
+  }
+  const [retryAt, setRetryAt] = useState(storedRetry);
+  const [now, setNow] = useState(Date.now);
+  const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
+  useEffect(() => {
+    if (retryAt <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
+  function cooldown(seconds: number) {
+    const until = Date.now() + seconds * 1000;
+    setNow(Date.now());
+    setRetryAt(until);
+    try {
+      sessionStorage.setItem(retryKey, String(until));
+    } catch {
+      /* Optional retry preference. */
+    }
+  }
+  async function send(event?: React.FormEvent) {
+    event?.preventDefault();
+    if (busy || remaining > 0) return;
+    setBusy(true);
+    setError(null);
+    try {
       await teamApi.sendCode(email.trim().toLowerCase(), returnTo);
       setSent(true);
+      cooldown(60);
     } catch (cause) {
+      if (cause instanceof TeamRequestError && cause.retryAfter)
+        cooldown(cause.retryAfter);
       setError(
         cause instanceof Error
           ? cause.message
@@ -39,6 +109,17 @@ export function SignInPage({ initialError }: { initialError?: string }) {
           daftar.
         </a>
         <h1>{sent ? "Check your email" : "Sign in"}</h1>
+        {github && (
+          <button
+            type="button"
+            className="studio-button"
+            disabled={busy}
+            onClick={() => void signInWithGithub()}
+          >
+            <Github size={18} />
+            Continue with GitHub
+          </button>
+        )}
         <form onSubmit={(event) => void send(event)} className="team-form">
           <label htmlFor="signin-email">Email</label>
           <input
@@ -55,10 +136,16 @@ export function SignInPage({ initialError }: { initialError?: string }) {
             <p role="status">Open the new sign-in link in this browser.</p>
           )}
           {error && <p role="alert">{error}</p>}
+          {remaining > 0 && !sent && (
+            <p role="status">
+              Retry in {Math.floor(remaining / 60)}:
+              {String(remaining % 60).padStart(2, "0")}
+            </p>
+          )}
           {!sent && (
             <button
               className="studio-button studio-button-primary"
-              disabled={busy}
+              disabled={busy || remaining > 0}
               type="submit"
             >
               {busy ? "Sending…" : "Email sign-in link"}
@@ -81,14 +168,16 @@ export function SignInPage({ initialError }: { initialError?: string }) {
               <button
                 className="subsection-link"
                 type="button"
-                disabled={busy}
+                disabled={busy || remaining > 0}
                 onClick={() => {
                   setSent(false);
                   setError(null);
                 }}
               >
                 <ArrowLeft size={16} />
-                Use another email or resend
+                {remaining > 0
+                  ? `Resend in ${remaining}s`
+                  : "Use another email or resend"}
               </button>
             </>
           )}

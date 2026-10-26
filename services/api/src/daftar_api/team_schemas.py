@@ -20,10 +20,22 @@ class EmailSignIn(ApiModel):
     email: Email
 
 
-class SignInRequest(EmailSignIn):
+class SignInDestination(ApiModel):
     return_to: Annotated[
         str, StringConstraints(max_length=200, pattern=r"^/(?:app|join#[A-Za-z0-9_-]{32,100})$")
     ] = "/app"
+
+
+class SignInRequest(EmailSignIn, SignInDestination):
+    pass
+
+
+class SignInOptions(ApiModel):
+    github: bool
+
+
+class OAuthStart(ApiModel):
+    authorization_url: str
 
 
 class VerifySignIn(EmailSignIn):

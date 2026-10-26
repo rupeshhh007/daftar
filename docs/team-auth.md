@@ -45,8 +45,8 @@ Old emails still target their original redirect and must not be reused.
 
 No email template edit or custom SMTP is required for this default magic-link flow. The current
 Supabase dashboard restricts template editing without custom SMTP; do not require SMTP merely to
-switch from links to numeric codes. Production SMTP is still useful for real team delivery volume:
-the provider's built-in test mail service can restrict recipients. A legacy numeric-code API remains
+switch from links to numeric codes. Custom SMTP is required for normal team email delivery: the built-in test mail service restricts
+recipients and volume. See the delivery section below. A legacy numeric-code API remains
 available for explicitly configured OTP templates, but the UI uses email links by default.
 
 Server configuration, stored outside Git:
@@ -115,3 +115,53 @@ execution, and the complete review/PR flow described in `PRODUCT_ROADMAP.md`.
 
 Provider references: [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless)
 and [Auth REST contract](https://github.com/supabase/auth/blob/master/openapi.yaml).
+
+## GitHub sign-in without an email sender
+
+GitHub sign-in is a separate identity integration from the future repository GitHub App. It requests
+no repository scopes, stores no GitHub access/refresh token, and does not connect a repository.
+The same server-held PKCE verifier and browser nonce protect the callback. The exchanged Supabase
+user must have a confirmed email and a GitHub identity; user metadata never grants permissions.
+The saved invitation destination survives the redirect. Callback attempts are single use and their
+verifiers are scrubbed before exchange, including when the provider rejects the exchange.
+
+1. Register a **GitHub OAuth App** for sign-in (not a GitHub App with repository permissions).
+   Use the Supabase project callback as its Authorization callback URL:
+   `https://hmdwgqoidvsgzaujhojr.supabase.co/auth/v1/callback` for the selected project.
+2. In Supabase **Authentication → Sign In / Providers → GitHub**, enable the provider and enter
+   that OAuth App's client ID and secret. Enter secrets directly in the dashboard, not chat or Git.
+   Keep existing email confirmation and other applications' settings intact.
+3. Set `DAFTAR_AUTH_GITHUB_ENABLED=true` in the ignored server configuration and restart the API.
+   `/api/v1/auth/options` controls whether the frontend offers the button. The flag is false by
+   default; no unconfigured GitHub button is shown. The hosted API and exact Daftar callback from
+   the existing redirect allowlist are still required.
+4. Test **Continue with GitHub** in the same browser through to a real Daftar session, then create
+   a workspace and invite a second account. Authorizing login is distinct from giving repository
+   access. Recheck the existing Recall sign-in after changing its shared identity project.
+
+Official setup: [Supabase GitHub sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-github).
+
+## Email delivery and retry behavior
+
+The selected project returned `over_email_send_rate_limit` during real sign-in testing. Its default
+sender is limited to **two emails per hour per project** and only allows project-team recipients.
+That service cannot support normal hackathon-team sign-in. This is a provider delivery restriction,
+not a missing redirect: the exact localhost Daftar callback has been inspected in the allowlist.
+
+Daftar distinguishes the email-service limit from other throttles, exposes a bounded `Retry-After`,
+and disables email resend during the displayed countdown. The countdown survives a page reload
+in sessionStorage, containing only a timestamp. GitHub sign-in and checking an already-delivered
+link remain available during an email cooldown. Server-side rate limits remain authoritative.
+A failed resend removes only its new attempt and leaves the previously delivered link/verifier
+usable; a successful resend replaces the earlier browser attempt.
+
+Chosen production sender: **Resend SMTP**. It requires a verified domain, which the owner does not
+yet have. No Resend account, domain purchase, sending key, SMTP credential, or paid service was
+created. When a domain is available, verify a sending subdomain with Resend, then configure SMTP
+in Supabase with host `smtp.resend.com`, port `465`, username `resend`, and a sending API key as the
+password. Choose a From address on that verified domain. Keep click tracking disabled for auth
+links and test delivery to two unrelated teammates before raising sending limits.
+
+References: [Supabase SMTP requirements](https://supabase.com/docs/guides/auth/auth-smtp),
+[rate limits](https://supabase.com/docs/guides/auth/rate-limits),
+[Resend SMTP setup](https://resend.com/docs/send-with-supabase-smtp).

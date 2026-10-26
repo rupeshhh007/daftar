@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -110,3 +111,66 @@ def test_identity_requires_the_matching_verified_email(
     monkeypatch.setattr(team_identity, "auth_request", fake)
     with pytest.raises(ApiError):
         asyncio.run(team_identity.verify_code("person@example.com", "123456"))
+
+
+@pytest.mark.parametrize("shape", ["legacy", "versioned", "header"])
+def test_email_sending_limit_is_distinct_and_has_bounded_retry(
+    identity_settings: None, monkeypatch: pytest.MonkeyPatch, shape: str
+) -> None:
+    original = httpx.AsyncClient
+    body = {"error_code" if shape == "legacy" else "code": "over_email_send_rate_limit"}
+    headers = {"Retry-After": "private-not-a-number"}
+    if shape == "header":
+        headers["x-sb-error-code"] = "over_email_send_rate_limit"
+        body = {"code": "429"}
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original(
+            **kwargs,
+            transport=httpx.MockTransport(
+                lambda _: httpx.Response(429, json=body, headers=headers)
+            ),
+        ),
+    )
+    with pytest.raises(ApiError) as error:
+        asyncio.run(team_identity.request_link("person@example.com", "challenge"))
+    assert error.value.code == "AUTH_EMAIL_LIMIT"
+    assert error.value.retry_after == 3600
+    assert "private-not-a-number" not in error.value.message
+
+
+def test_github_exchange_requires_verified_email_and_github_identity(
+    identity_settings: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user_id = uuid.uuid4()
+    body: dict[str, Any] = {
+        "access_token": "discard-supabase-token",
+        "provider_token": "discard-github-token",
+        "user": {
+            "id": str(user_id),
+            "email": "person@example.com",
+            "email_confirmed_at": "2026-10-26T00:00:00Z",
+            "identities": [{"provider": "github"}],
+        },
+    }
+    original = httpx.AsyncClient
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["grant_type"] == "pkce"
+        assert json.loads(request.content) == {
+            "auth_code": "one-time-code",
+            "code_verifier": "server-only-verifier",
+        }
+        return httpx.Response(200, json=body)
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original(**kwargs, transport=httpx.MockTransport(handle)),
+    )
+    verified = asyncio.run(team_identity.exchange_github("one-time-code", "server-only-verifier"))
+    assert verified == team_identity.VerifiedUser(user_id, "person@example.com")
+    body["user"]["identities"] = [{"provider": "email"}]
+    with pytest.raises(ApiError):
+        asyncio.run(team_identity.exchange_github("one-time-code", "server-only-verifier"))

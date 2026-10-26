@@ -6,6 +6,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
@@ -41,6 +42,9 @@ from daftar_api.team_schemas import (
     InvitationCreated,
     InvitationResponse,
     MemberResponse,
+    OAuthStart,
+    SignInDestination,
+    SignInOptions,
     SignInRequest,
     UserResponse,
     VerifySignIn,
@@ -58,10 +62,12 @@ def rate_limit(request: Request, email: str, action: str) -> None:
     """Persist bounded counters across API processes; never retain raw addresses in rate keys."""
     now = datetime.now(UTC)
     limits = [
-        (f"{action}:email:{email}", 5 if action == "send" else 10),
         (f"{action}:ip:{request.client.host if request.client else 'unknown'}", 30),
     ]
+    if action != "oauth":
+        limits.append((f"{action}:email:{email}", 5 if action == "send" else 10))
     exceeded = False
+    retry_after = 1
     with SessionLocal() as db, db.begin():
         db.execute(
             delete(AuthRateBucket).where(AuthRateBucket.expires_at < now - timedelta(days=1))
@@ -71,7 +77,7 @@ def rate_limit(request: Request, email: str, action: str) -> None:
                 key=digest(key), attempts=1, expires_at=now + timedelta(minutes=15)
             )
             expired = AuthRateBucket.expires_at <= now
-            attempts = db.scalar(
+            counter = db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[AuthRateBucket.key],
                     set_={
@@ -80,11 +86,18 @@ def rate_limit(request: Request, email: str, action: str) -> None:
                             (expired, now + timedelta(minutes=15)), else_=AuthRateBucket.expires_at
                         ),
                     },
-                ).returning(AuthRateBucket.attempts)
-            )
-            exceeded = exceeded or (attempts is not None and attempts > limit)
+                ).returning(AuthRateBucket.attempts, AuthRateBucket.expires_at)
+            ).one()
+            if counter.attempts > limit:
+                exceeded = True
+                retry_after = max(retry_after, int((counter.expires_at - now).total_seconds()) + 1)
     if exceeded:
-        raise ApiError(429, "AUTH_RATE_LIMITED", "Too many attempts. Try again later")
+        raise ApiError(
+            429,
+            "AUTH_RATE_LIMITED",
+            "Too many sign-in attempts. Wait before trying again.",
+            retry_after=retry_after,
+        )
 
 
 def workspace_rows(db: Session, user_id: uuid.UUID) -> list[WorkspaceResponse]:
@@ -124,6 +137,67 @@ def session_status(request: Request, response: Response, db: DbSession) -> AuthS
 LOGIN_COOKIE = "daftar_login_attempt"
 
 
+@router.get("/auth/options", response_model=SignInOptions)
+def sign_in_options() -> SignInOptions:
+    settings = get_settings()
+    return SignInOptions(
+        github=settings.deployment_mode == "hosted" and settings.auth_github_enabled
+    )
+
+
+@router.post("/auth/github", response_model=OAuthStart)
+def start_github(
+    payload: SignInDestination, request: Request, response: Response, db: DbSession
+) -> OAuthStart:
+    require_origin(request)
+    settings = get_settings()
+    if settings.deployment_mode != "hosted" or not settings.auth_github_enabled:
+        raise ApiError(503, "GITHUB_SIGN_IN_UNAVAILABLE", "GitHub sign-in is not configured")
+    rate_limit(request, "github", "oauth")
+    nonce, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(64)
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
+    with db.begin():
+        db.execute(delete(SignInAttempt).where(SignInAttempt.expires_at < datetime.now(UTC)))
+        previous = request.cookies.get(LOGIN_COOKIE)
+        if previous:
+            old = db.get(SignInAttempt, digest(previous))
+            if old is not None:
+                old.used_at, old.code_verifier = datetime.now(UTC), ""
+        db.add(
+            SignInAttempt(
+                token_hash=digest(nonce),
+                provider="github",
+                email="",
+                code_verifier=verifier,
+                return_to=payload.return_to,
+                expires_at=datetime.now(UTC) + timedelta(minutes=15),
+            )
+        )
+    response.set_cookie(
+        LOGIN_COOKIE,
+        nonce,
+        httponly=True,
+        secure=settings.auth_cookie_secure,
+        samesite="lax",
+        path="/api/v1/auth",
+        max_age=900,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return OAuthStart(
+        authorization_url=f"{str(settings.supabase_url).rstrip('/')}/auth/v1/authorize?"
+        + urlencode(
+            {
+                "provider": "github",
+                "redirect_to": settings.auth_callback_url,
+                "code_challenge": challenge,
+                "code_challenge_method": "s256",
+            }
+        )
+    )
+
+
 @router.post("/auth/code", status_code=202)
 async def send_code(
     payload: SignInRequest, request: Request, response: Response, db: DbSession
@@ -139,12 +213,6 @@ async def send_code(
     )
     with db.begin():
         db.execute(delete(SignInAttempt).where(SignInAttempt.expires_at < datetime.now(UTC)))
-        previous = request.cookies.get(LOGIN_COOKIE)
-        if previous:
-            old = db.get(SignInAttempt, digest(previous))
-            if old is not None:
-                old.used_at = datetime.now(UTC)
-                old.code_verifier = ""
         db.add(
             SignInAttempt(
                 token_hash=digest(nonce),
@@ -160,6 +228,14 @@ async def send_code(
         with db.begin():
             db.execute(delete(SignInAttempt).where(SignInAttempt.token_hash == digest(nonce)))
         raise
+    # A failed resend must leave the previously delivered link usable.
+    previous = request.cookies.get(LOGIN_COOKIE)
+    if previous:
+        with db.begin():
+            old = db.get(SignInAttempt, digest(previous))
+            if old is not None:
+                old.used_at = datetime.now(UTC)
+                old.code_verifier = ""
     response.set_cookie(
         LOGIN_COOKIE,
         nonce,
@@ -272,10 +348,16 @@ async def auth_callback(
         ):
             return response
         email, verifier, return_to = attempt.email, attempt.code_verifier, attempt.return_to
+        provider = attempt.provider
         attempt.used_at = datetime.now(UTC)
         attempt.code_verifier = ""
     try:
-        verified = await team_identity.exchange_link(email, code, verifier)
+        if provider == "github":
+            if not settings.auth_github_enabled:
+                return response
+            verified = await team_identity.exchange_github(code, verifier)
+        else:
+            verified = await team_identity.exchange_link(email, code, verifier)
     except ApiError:
         return response
     issue_session(verified, request, response, db)
