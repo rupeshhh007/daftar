@@ -17,6 +17,7 @@ import type {
 } from "../types";
 import { useProjects } from "./ProjectContext";
 import { RunEventSubscriber } from "../api/events";
+import { api } from "../api/client";
 
 interface OfficeContextValue {
   agentsState: AgentVisualStateMap;
@@ -39,6 +40,12 @@ interface OfficeContextValue {
 }
 
 const OfficeContext = createContext<OfficeContextValue | null>(null);
+
+function acceptSnapshot(current: RunSnapshotResponse | null, next: RunSnapshotResponse | null) {
+  return current && next && current.run.id === next.run.id && current.run.next_seq > next.run.next_seq
+    ? current
+    : next;
+}
 
 export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { agents, currentProject, previewMode, isBackendAvailable } = useProjects();
@@ -113,13 +120,33 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
+    let active = true;
+    let version = 0;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshSnapshot = () => {
+      const requested = ++version;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        void api.getRun(activeRunId).then((snapshot) => {
+          if (active && requested === version) setRunSnapshot((current) => acceptSnapshot(current, snapshot));
+        }).catch((error) => {
+          if (active) console.warn("Mission snapshot refresh failed:", error);
+        });
+      }, 100);
+    };
     const subscriber = new RunEventSubscriber({
       runId: activeRunId,
       onEvent: (event) => {
         applyEvent(event);
+        if (event.run_id === activeRunId && (
+          event.type.startsWith("run.") ||
+          event.type === "plan.proposed" ||
+          event.type.startsWith("approval.")
+        )) refreshSnapshot();
       },
       onStatusChange: (status) => {
         setConnectionStatus(status);
+        if (status === "connected") refreshSnapshot();
       },
       onError: (err) => {
         console.warn("Event subscriber encountered error:", err);
@@ -130,6 +157,9 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     subscriber.connect();
 
     return () => {
+      active = false;
+      version++;
+      clearTimeout(refreshTimer);
       subscriber.disconnect();
       subscriberRef.current = null;
     };
@@ -157,12 +187,9 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const setSnapshot = useCallback(
     (snapshot: RunSnapshotResponse | null) => {
-      setRunSnapshot(snapshot);
-      if (agents.length > 0) {
-        setAgentsState(OfficeEventAdapter.reconcileFromSnapshot(agents, snapshot));
-      }
+      setRunSnapshot((current) => acceptSnapshot(current, snapshot));
     },
-    [agents]
+    []
   );
 
   const toggleReducedMotion = useCallback(() => {

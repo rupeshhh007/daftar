@@ -188,3 +188,9 @@ Live verification: after the owner replaced the rejected client secret in Supaba
 completed the real PKCE exchange, created a Daftar user and revocable session, and opened the
 Create workspace screen in the same browser with no rendering errors. No workspace or project
 was created as a fixture. A real second-account workspace/invitation rehearsal is still required.
+
+## Planning worker
+
+Direct ChatGPT plan inference is available for an explicitly selected self-hosted workspace.
+See [chatgpt-planning.md](chatgpt-planning.md). It is separate from Supabase/GitHub identity sign-in
+and from the local Codex Build executor. The API does not run planning in request handlers.

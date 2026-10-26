@@ -26,6 +26,26 @@ provider capacity the product cannot verify.
 - Hosted execution, publication/PR approval, task ownership/comments, shared deployment, and the
   end-to-end release rehearsal remain incomplete. This is not a public production release.
 
+## Release infrastructure constraint
+
+The owner selected **free tiers only** on 26 October 2026. Do not provision paid services or enable
+usage billing. The connected Vercel account can be evaluated for a separate Daftar project and
+quota-limited Sandbox execution; current Hobby Sandbox quotas pause creation rather than billing
+overage. Verify account eligibility and quota before provisioning. A free deployment is a bounded
+team pilot, not a promise of always-on service or unlimited builds. Keep the existing portfolio and
+Recall deployments independent. Cloud database, API/worker hosting, isolated execution credentials,
+and publication permissions are still unprovisioned.
+
+## Direct ChatGPT planning — implemented and live verified
+
+The owner chose their normal ChatGPT plan connection for planning. The worker now uses direct SIWC
+Responses inference, without Codex or Gemini/API-key fallback, with explicit account/model and a
+single authorized workspace. Its OS-protected credentials are not shared with unrelated workspaces.
+The real Portfolio mission generated a valid plan and reached PLAN_APPROVED after the human decision.
+See [chatgpt-planning.md](chatgpt-planning.md) for setup, verified boundaries, and deployment limits.
+The dashboard, mission, and office now refresh snapshots on real state/approval events and reconnect;
+stale responses cannot overwrite newer state. Hosted per-user/provider onboarding remains required.
+
 ## Dependency order
 
 ### 1. Integrate the actual working foundation — implemented; live-provider rehearsal pending

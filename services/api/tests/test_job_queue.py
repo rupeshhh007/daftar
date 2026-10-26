@@ -17,7 +17,7 @@ from daftar_api.job_queue import (
     renew_job_lease,
 )
 from daftar_api.missions import cancel_mission, create_mission, transition_run
-from daftar_api.models import Job, Run, RunEvent
+from daftar_api.models import LOCAL_WORKSPACE_ID, Job, Run, RunEvent
 from daftar_api.schemas import RunCreate
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -64,6 +64,40 @@ def test_concurrent_workers_cannot_claim_the_same_lease(
         assert job is not None
         assert job.state == JobState.RUNNING.value
         assert job.attempts == 1
+
+
+def test_scoped_worker_cannot_claim_or_terminalize_other_workspace_jobs(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_queued_job(committed_project_id, max_attempts=1)
+    unrelated_workspace = uuid.uuid4()
+    now = datetime.now(UTC)
+    with Session(app_engine) as session, session.begin():
+        assert claim_next_job(session, "wrong", workspace_id=unrelated_workspace) is None
+        job = session.get(Job, job_id)
+        assert job is not None and job.attempts == 0
+        claimed = claim_next_job(
+            session,
+            "owner",
+            workspace_id=LOCAL_WORKSPACE_ID,
+            now=now,
+            lease_duration=timedelta(seconds=1),
+        )
+        assert claimed is not None and claimed.id == job_id
+    with Session(app_engine) as session, session.begin():
+        assert (
+            claim_next_job(
+                session,
+                "wrong",
+                workspace_id=unrelated_workspace,
+                now=now + timedelta(seconds=2),
+            )
+            is None
+        )
+        run = session.get(Run, run_id)
+        job = session.get(Job, job_id)
+        assert run is not None and run.state == RunState.QUEUED.value
+        assert job is not None and job.state == JobState.RUNNING.value
 
 
 def test_expired_lease_is_reclaimed_and_stale_owner_is_fenced(

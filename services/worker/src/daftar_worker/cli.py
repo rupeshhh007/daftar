@@ -7,7 +7,8 @@ from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal
 from langgraph.checkpoint.postgres import PostgresSaver
 
-from daftar_worker.provider import GeminiPlanningProvider
+from daftar_worker.chatgpt_provider import ChatGPTPlanningProvider
+from daftar_worker.provider import GeminiPlanningProvider, PlanningProvider
 from daftar_worker.worker import (
     PlanningWorker,
     checkpoint_database_url,
@@ -41,7 +42,11 @@ def main() -> None:
             checkpointer.setup()
             logging.getLogger(__name__).info("LangGraph checkpoint schema is ready")
             return
-        provider = GeminiPlanningProvider(settings)
+        provider: PlanningProvider = (
+            ChatGPTPlanningProvider(settings)
+            if settings.planning_provider == "chatgpt"
+            else GeminiPlanningProvider(settings)
+        )
         worker = PlanningWorker(
             typed_session_factory(SessionLocal),
             provider,

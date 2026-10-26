@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import random
 import signal
@@ -20,6 +21,7 @@ from daftar_api.job_queue import (
     release_job_for_retry,
     renew_job_lease,
 )
+from daftar_api.models import Project, ProjectRepository
 from daftar_api.planning import PlanningArtifact
 from daftar_api.planning_service import (
     begin_planning,
@@ -152,6 +154,7 @@ class PlanningWorker:
                 db,
                 self.worker_id,
                 lease_duration=timedelta(seconds=self._settings.worker_lease_seconds),
+                workspace_id=self._settings.planning_workspace_id,
             )
             if job is None:
                 return None
@@ -188,6 +191,16 @@ class PlanningWorker:
             version, prior_plan, revision_feedback = latest_plan_context(db, run.id)
             run_id = run.id
             mission = run.request_text
+            project = db.get(Project, run.project_id)
+            repository = db.get(ProjectRepository, run.project_id)
+            project_context = json.dumps(
+                {
+                    "project_name": project.name if project else None,
+                    "repository": repository.full_name if repository else None,
+                    "default_branch": repository.default_branch if repository else None,
+                    "source_inspected": False,
+                }
+            )
 
         observer = DatabaseActivityObserver(
             self._session_factory, job_id, self.worker_id, lease_token
@@ -227,6 +240,7 @@ class PlanningWorker:
                     initial: PlanningState = {
                         "run_id": str(run_id),
                         "mission": mission,
+                        "project_context": project_context,
                         "plan_version": version,
                         "prior_plan": (
                             prior_plan.model_dump(mode="json") if prior_plan is not None else None

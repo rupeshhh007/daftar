@@ -3,6 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -120,6 +121,19 @@ class Settings(BaseSettings):
 
     gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
     gemini_model: str = "gemini-3.8-flash"
+    planning_provider: Literal["gemini", "chatgpt"] = "gemini"
+    planning_account_id: UUID | None = None
+    planning_workspace_id: UUID | None = None
+    planning_model: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def validate_planning_provider(self) -> Settings:
+        if self.planning_provider == "chatgpt" and not all(
+            (self.planning_account_id, self.planning_workspace_id, self.planning_model)
+        ):
+            raise ValueError("ChatGPT planning requires an explicit account, workspace, and model")
+        return self
+
     llm_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     max_planning_tokens: int = Field(default=8_192, ge=512, le=65_536)

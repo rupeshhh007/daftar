@@ -150,7 +150,10 @@ def test_worker_persists_plan_approval_and_truthful_events(
             EventType.APPROVAL_REQUESTED.value,
         ]
         assert [event.run_seq for event in events] == list(range(1, len(events) + 1))
-    assert provider.manager_inputs[0][0] == "Build a student habit tracker"
+    assert provider.manager_inputs[0][0].startswith("Build a student habit tracker\n")
+    assert '"source_inspected": false' in provider.manager_inputs[0][0]
+    assert '"project_name": "Worker Test ' in provider.manager_inputs[0][0]
+    assert provider.product_inputs[0][0] == provider.manager_inputs[0][0]
     assert provider.product_inputs[0][1] == manager_fixture()
 
 

@@ -38,7 +38,7 @@ export const ProjectDashboardPage: React.FC = () => {
     previewMode,
     disablePreviewMode,
   } = useProjects();
-  const { runSnapshot, isApprovalPending, selectedAgentId } = useOffice();
+  const { runSnapshot, isApprovalPending, selectedAgentId, setActiveRunId } = useOffice();
 
   const [activeTab, setActiveTab] = useState<
     "overview" | "missions" | "agents" | "activity" | "files" | "settings"
@@ -80,7 +80,13 @@ export const ProjectDashboardPage: React.FC = () => {
     projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
 
   // Real missions from backend
-  const [runs, setRuns] = useState<RunResponse[]>([]);
+  const [storedRuns, setRuns] = useState<RunResponse[]>([]);
+  const liveRun = runSnapshot?.run.project_id === effectiveProjectId ? runSnapshot.run : null;
+  const runs = storedRuns.map((run) => liveRun?.id === run.id ? liveRun : run);
+  const latestRunId = storedRuns[0]?.id;
+  useEffect(() => {
+    if (!previewMode && latestRunId) setActiveRunId(latestRunId);
+  }, [latestRunId, previewMode, setActiveRunId]);
   const [isLoadingRuns, setIsLoadingRuns] = useState(false);
 
   const loadRuns = useCallback(async () => {
@@ -171,7 +177,7 @@ export const ProjectDashboardPage: React.FC = () => {
     (previewMode ? FIXTURE_RUN_SNAPSHOT.current_plan : null);
   const activeRun = previewMode
     ? FIXTURE_RUN_SNAPSHOT.run
-    : runSnapshot?.run || runs[0] || null;
+    : liveRun || runs[0] || null;
 
   // Preview missions matching Reference 04 / Reference 02 exact rows
   const previewMissions = [
