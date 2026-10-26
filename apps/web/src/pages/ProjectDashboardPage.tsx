@@ -24,7 +24,7 @@ import { MissionComposer } from "../components/MissionComposer";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
-import type { AgentRole, RunResponse } from "../types";
+import type { AgentRole, EventEnvelope, RunResponse } from "../types";
 
 export const ProjectDashboardPage: React.FC = () => {
   const auth = useAuth();
@@ -38,7 +38,7 @@ export const ProjectDashboardPage: React.FC = () => {
     previewMode,
     disablePreviewMode,
   } = useProjects();
-  const { runSnapshot, isApprovalPending, selectedAgentId, setActiveRunId } = useOffice();
+  const { runSnapshot, events, isApprovalPending, selectedAgentId, setActiveRunId } = useOffice();
 
   const [activeTab, setActiveTab] = useState<
     "overview" | "missions" | "agents" | "activity" | "files" | "settings"
@@ -84,6 +84,17 @@ export const ProjectDashboardPage: React.FC = () => {
   const liveRun = runSnapshot?.run.project_id === effectiveProjectId ? runSnapshot.run : null;
   const runs = storedRuns.map((run) => liveRun?.id === run.id ? liveRun : run);
   const latestRunId = storedRuns[0]?.id;
+  const latestBuildEvent = [...events].reverse().find(
+    (event) => event.run_id === latestRunId && event.type.startsWith("build."),
+  );
+  const buildStatuses: Partial<Record<EventEnvelope["type"], string>> = {
+    "build.queued": "Queued",
+    "build.started": "Generating changes",
+    "build.ready": "Changes ready",
+    "build.failed": "Generation failed",
+    "build.cancelled": "Cancelled",
+  };
+  const buildStatus = latestBuildEvent ? buildStatuses[latestBuildEvent.type] ?? "Not started" : "Not started";
   useEffect(() => {
     if (!previewMode && latestRunId) setActiveRunId(latestRunId);
   }, [latestRunId, previewMode, setActiveRunId]);
@@ -763,7 +774,7 @@ export const ProjectDashboardPage: React.FC = () => {
                           <span className="text-studio-muted">3. Build</span>
                         </div>
                         <span className="text-[11px] text-studio-muted">
-                          Not started
+                          {buildStatus}
                         </span>
                       </div>
 

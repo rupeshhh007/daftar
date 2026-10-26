@@ -250,9 +250,9 @@ describe("Team accounts", () => {
   });
 
   it("does not expose the local runner through a hosted account", async () => {
-    open(undefined, "/app/build");
+    open(undefined, "/app/chat");
     expect(
-      await screen.findByText("Hosted builds are not available yet."),
+      await screen.findByText("Team chat is not available yet."),
     ).toBeVisible();
     expect(screen.queryByText("Private project data")).not.toBeInTheDocument();
   });

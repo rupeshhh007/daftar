@@ -3367,3 +3367,21 @@ body {
 .repo-error button { margin-top:12px; }
 @media(max-width:680px) { .repo-onboarding { grid-template-columns:1fr; padding:20px 0; } .repo-onboarding .subsection-art { display:none; } .repo-toolbar h2 { font-size:20px; flex:1; } .repo-toolbar .studio-select { max-width:100%; } .repo-code { padding:16px; font-size:12px; } .github-connection { padding:18px; } }
 @media(prefers-reduced-motion:reduce) { .repo-picker button, .repo-files button { transition:none; } }
+
+/* Team builds: source proposals and review artifacts, independent of the local runner. */
+.team-build-page{width:100%;min-width:0;height:100%;overflow-y:auto;padding:clamp(1rem,3vw,2.5rem);max-width:1500px;margin:0 auto;color:var(--studio-ink,#292722)}
+.team-build-heading{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;border-bottom:2px solid currentColor;padding-bottom:1.25rem;margin-bottom:1.5rem}
+.team-build-heading h1{font-family:var(--font-serif,Georgia,serif);font-size:clamp(1.4rem,3vw,2.2rem);flex:1 1 20rem;min-width:0;overflow-wrap:anywhere;line-height:1.15}
+.team-build-state{border:1.5px solid currentColor;background:#f0dc65;padding:.4rem .8rem;border-radius:999px;font-weight:700;flex-shrink:0}
+.team-build-toolbar{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.team-build-toolbar>span{display:flex;align-items:center;gap:.5rem;flex:1 1 16rem;overflow-wrap:anywhere;min-width:0}
+.team-build-toolbar .studio-select{flex:0 1 20rem;max-width:100%}
+.team-build-start{padding:clamp(1.2rem,4vw,3rem);border:1.5px solid currentColor;border-radius:1rem;background:#f5f1df;box-shadow:5px 5px 0 #292722;max-width:750px}
+.team-build-start h2{font:700 1.8rem Georgia,serif;margin-bottom:1rem}.team-build-start p{margin-bottom:1rem;line-height:1.6}
+.team-build-progress{display:flex;align-items:center;gap:1rem;padding:1.5rem;border:1px solid currentColor;border-radius:1rem;background:#f5f1df;margin-bottom:1.5rem}
+.team-build-progress>span{flex:1}.team-build-error{padding:1rem;border:1px solid #a43e35;background:#fff0e9;border-radius:.6rem;margin-bottom:1rem}
+.team-build-verification{display:flex;gap:.8rem;flex-wrap:wrap;margin:1rem 0}.team-build-verification span{font-size:.85rem;border-bottom:2px solid #d3bf69;padding:.3rem 0}
+.team-build-summary{max-width:85ch;line-height:1.65;margin:1rem 0}.team-build-diff{height:65vh;min-height:350px;margin:1.5rem 0;border:1.5px solid currentColor;border-radius:.75rem;overflow:hidden}
+@media(prefers-reduced-motion:reduce){.team-build-page .animate-spin{animation:none}}
+
+@media(max-width:767px){.team-build-page{padding-top:4rem}.team-build-heading h1{flex-basis:100%}.team-build-toolbar .studio-select{flex-basis:100%}.team-build-progress{flex-wrap:wrap}}

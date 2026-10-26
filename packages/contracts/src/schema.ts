@@ -260,6 +260,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/build-capability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capability */
+        get: operations["capability_api_v1_projects__project_id__build_capability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Builds */
+        get: operations["list_builds_api_v1_projects__project_id__builds_get"];
+        put?: never;
+        /** Create Build */
+        post: operations["create_build_api_v1_projects__project_id__builds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/repository": {
         parameters: {
             query?: never;
@@ -913,6 +948,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-builds/{build_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Build */
+        get: operations["get_build_api_v1_team_builds__build_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-builds/{build_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Build */
+        post: operations["cancel_build_api_v1_team_builds__build_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-builds/{build_id}/patch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Patch */
+        get: operations["download_patch_api_v1_team_builds__build_id__patch_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -1222,6 +1308,15 @@ export interface components {
              */
             expires_at: string;
         };
+        /** BuildChange */
+        BuildChange: {
+            /** After */
+            after: string | null;
+            /** Before */
+            before: string | null;
+            /** Path */
+            path: string;
+        };
         /** CapabilityItem */
         CapabilityItem: {
             /** Available */
@@ -1527,7 +1622,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled";
+        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled";
         /** ExecutionConfirmation */
         ExecutionConfirmation: {
             /**
@@ -2243,6 +2338,123 @@ export interface components {
              */
             return_to: string;
         };
+        /** TeamBuildCapability */
+        TeamBuildCapability: {
+            /** Configured */
+            configured: boolean;
+            /**
+             * Execution Available
+             * @default false
+             * @constant
+             */
+            execution_available: false;
+            /** Model */
+            model: string | null;
+            /** Worker Online */
+            worker_online: boolean;
+        };
+        /** TeamBuildCreate */
+        TeamBuildCreate: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+        };
+        /** TeamBuildList */
+        TeamBuildList: {
+            /** Items */
+            items: components["schemas"]["TeamBuildSummary"][];
+        };
+        /** TeamBuildResponse */
+        TeamBuildResponse: {
+            /** Base Commit */
+            base_commit: string | null;
+            /** Changes */
+            changes: components["schemas"]["BuildChange"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Patch */
+            patch: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Published
+             * @default false
+             * @constant
+             */
+            published: false;
+            /** Repository Name */
+            repository_name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "QUEUED" | "GENERATING" | "REVIEW" | "FAILED" | "CANCELLED" | "INTERRUPTED";
+            /** Summary */
+            summary: string | null;
+            /**
+             * Tests
+             * @default not_run
+             * @constant
+             */
+            tests: "not_run";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TeamBuildSummary */
+        TeamBuildSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "QUEUED" | "GENERATING" | "REVIEW" | "FAILED" | "CANCELLED" | "INTERRUPTED";
+        };
         /** ToolApprovalDecision */
         ToolApprovalDecision: {
             /**
@@ -2921,6 +3133,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    capability_api_v1_projects__project_id__build_capability_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBuildCapability"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_builds_api_v1_projects__project_id__builds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBuildList"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_build_api_v1_projects__project_id__builds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamBuildCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBuildResponse"];
                 };
             };
             /** @description Unprocessable Content */
@@ -4434,6 +4743,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageListResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_build_api_v1_team_builds__build_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBuildResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_build_api_v1_team_builds__build_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamBuildResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    download_patch_api_v1_team_builds__build_id__patch_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Unprocessable Content */

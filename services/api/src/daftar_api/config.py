@@ -125,9 +125,14 @@ class Settings(BaseSettings):
     planning_account_id: UUID | None = None
     planning_workspace_id: UUID | None = None
     planning_model: str | None = Field(default=None, min_length=1, max_length=200)
+    team_builds_enabled: bool = False
 
     @model_validator(mode="after")
     def validate_planning_provider(self) -> Settings:
+        if self.team_builds_enabled and self.planning_provider != "chatgpt":
+            raise ValueError(
+                "Team change generation requires the explicitly scoped ChatGPT provider"
+            )
         if self.planning_provider == "chatgpt" and not all(
             (self.planning_account_id, self.planning_workspace_id, self.planning_model)
         ):

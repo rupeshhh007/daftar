@@ -136,3 +136,52 @@ def test_http_failures_are_sanitized(status: int) -> None:
         provider._generate("test", ManagerOutline)
     assert "private-response" not in str(error.value)
     assert error.value.transient == (status in {429, 503})
+
+
+@pytest.mark.parametrize(("budget", "succeeds"), [(1_048_576, False), (16_777_216, True)])
+def test_code_proposals_can_use_a_larger_bounded_stream_budget(budget: int, succeeds: bool) -> None:
+    # SSE metadata/reasoning may be large even when the validated final object is small.
+    events: list[dict[str, object]] = [
+        {"type": "response.reasoning_text.delta", "delta": "x" * 1_048_576},
+        {"type": "response.output_text.delta", "delta": json.dumps(OUTLINE)},
+        {"type": "response.completed"},
+    ]
+    provider = ChatGPTPlanningProvider(
+        settings(),
+        token_loader=lambda: "token",
+        max_response_bytes=budget,
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, content=stream(events))),
+    )
+    if succeeds:
+        assert (
+            provider._generate("test", ManagerOutline).value.problem_statement
+            == OUTLINE["problem_statement"]
+        )
+    else:
+        with pytest.raises(ProviderError) as error:
+            provider._generate("test", ManagerOutline)
+        assert error.value.code == "CHATGPT_RESPONSE_LIMIT"
+
+
+def test_code_timeout_override_keeps_planning_timeout_independent() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.extensions["timeout"]["read"] == 600
+        return httpx.Response(
+            200,
+            content=stream(
+                [
+                    {"type": "response.output_text.delta", "delta": json.dumps(OUTLINE)},
+                    {"type": "response.completed"},
+                ]
+            ),
+        )
+
+    configured = settings()
+    provider = ChatGPTPlanningProvider(
+        configured,
+        token_loader=lambda: "token",
+        timeout_seconds=600,
+        transport=httpx.MockTransport(handler),
+    )
+    assert provider._generate("test", ManagerOutline).value.problem_statement
+    assert configured.llm_timeout_seconds == 60

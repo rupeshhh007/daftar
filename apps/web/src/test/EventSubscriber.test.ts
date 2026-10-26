@@ -83,4 +83,23 @@ describe("RunEventSubscriber", () => {
 
     subscriber.disconnect();
   });
+  it("delivers every named build event and advances the reconnect cursor", () => {
+    const received: EventEnvelope[] = [];
+    const subscriber = new RunEventSubscriber({
+      runId: "run-build",
+      onEvent: (event) => received.push(event),
+      onStatusChange: () => {},
+    });
+    subscriber.connect();
+    const source = (subscriber as any).eventSource as MockEventSource;
+    const types = ["build.queued", "build.started", "build.ready", "build.failed", "build.cancelled"] as const;
+    types.forEach((type, index) => source.emitNamedEvent(type, {
+      schema_version: "1", event_id: `build-${index}`, run_id: "run-build",
+      run_seq: index + 1, type, occurred_at: new Date().toISOString(), payload: {},
+    }));
+    expect(received.map((event) => event.type)).toEqual(types);
+    expect(subscriber.getCursor()).toBe(5);
+    subscriber.disconnect();
+  });
+
 });

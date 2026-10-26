@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field, field_validator
+
+from daftar_api.schemas import ApiModel
+
+
+def safe_build_path(path: str) -> str:
+    parts = path.split("/")
+    if (
+        not path
+        or len(path) > 500
+        or path.startswith("/")
+        or "\\" in path
+        or any(p in {"", ".", ".."} for p in parts)
+        or any(ord(c) < 32 or ord(c) == 127 for c in path)
+        or any(
+            p.lower()
+            in {
+                ".git",
+                ".ssh",
+                ".aws",
+                ".azure",
+                ".gcloud",
+                "node_modules",
+                ".next",
+                "dist",
+                "build",
+                ".vercel",
+            }
+            for p in parts
+        )
+        or any(p.lower().startswith(".env") for p in parts)
+        or parts[-1].lower()
+        in {
+            ".npmrc",
+            ".netrc",
+            "credentials",
+            "credentials.json",
+            "auth.json",
+            "service-account.json",
+            "service_account.json",
+            "id_rsa",
+            "id_ed25519",
+        }
+        or parts[-1].lower().endswith((".pem", ".key", ".p12", ".pfx"))
+        or path.startswith(".github/workflows/")
+    ):
+        raise ValueError("Choose a source file inside the repository")
+    return path
+
+
+class TeamBuildCreate(ApiModel):
+    plan_id: uuid.UUID
+    idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+
+
+class BuildFileSelection(ApiModel):
+    paths: list[str] = Field(min_length=1, max_length=10)
+
+    @field_validator("paths")
+    @classmethod
+    def valid_paths(cls, paths: list[str]) -> list[str]:
+        if len(set(paths)) != len(paths):
+            raise ValueError("Choose each file only once")
+        return [safe_build_path(path) for path in paths]
+
+
+class GeneratedFile(ApiModel):
+    path: str
+    content: str | None = Field(max_length=150_000)
+
+    _valid_path = field_validator("path")(safe_build_path)
+
+
+class GeneratedChanges(ApiModel):
+    summary: str = Field(min_length=1, max_length=3000)
+    files: list[GeneratedFile] = Field(min_length=1, max_length=10)
+
+
+class BuildChange(ApiModel):
+    path: str
+    before: str | None
+    after: str | None
+
+
+class TeamBuildResponse(ApiModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    plan_id: uuid.UUID
+    state: Literal["QUEUED", "GENERATING", "REVIEW", "FAILED", "CANCELLED", "INTERRUPTED"]
+    repository_name: str
+    base_commit: str | None
+    summary: str | None
+    changes: list[BuildChange]
+    patch: str
+    error_code: str | None
+    error_message: str | None
+    created_at: datetime
+    updated_at: datetime
+    tests: Literal["not_run"] = "not_run"
+    published: Literal[False] = False
+
+
+class TeamBuildSummary(ApiModel):
+    id: uuid.UUID
+    project_id: uuid.UUID
+    plan_id: uuid.UUID
+    state: Literal["QUEUED", "GENERATING", "REVIEW", "FAILED", "CANCELLED", "INTERRUPTED"]
+    created_at: datetime
+
+
+class TeamBuildList(ApiModel):
+    items: list[TeamBuildSummary]
+
+
+class TeamBuildCapability(ApiModel):
+    configured: bool
+    worker_online: bool
+    model: str | None
+    execution_available: Literal[False] = False

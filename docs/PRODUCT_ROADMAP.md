@@ -138,6 +138,14 @@ Hosted execution and publication remain separate release gates.
 
 ### 4. Hosted execution and review
 
+Implemented first slice: workspace-scoped source proposals from a pinned GitHub commit using direct
+ChatGPT inference, a durable queue/leases, explicit owner launch, cancellation, diff review and patch
+download. Live Portfolio generation and patch-application integrity were verified on 26 October;
+no generated application code was executed. Real build events reach the shared mission journal.
+The UI reports tests as not run and
+repository unchanged. See [team-builds.md](team-builds.md). This is not execution or a completed
+hosted build pipeline; the isolated runner and test evidence below remain outstanding.
+
 Introduce an isolated runner boundary with per-job workspaces, scoped credentials, bounded
 network/tool policies, resource/time limits, cancellation, recovery, and artifact retention. Keep
 model/provider authorization per user or explicit workspace policy. Add a durable execution queue

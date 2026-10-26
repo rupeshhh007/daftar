@@ -662,3 +662,46 @@ class UsageRecord(TimestampMixin, Base):
     separately_billed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TeamBuild(TimestampMixin, Base):
+    __tablename__ = "team_builds"
+    __table_args__ = (
+        UniqueConstraint("project_id", "idempotency_key", name="uq_team_build_request"),
+        CheckConstraint(
+            "state IN ('QUEUED','GENERATING','REVIEW','FAILED','CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+        Index("ix_team_builds_queue", "state", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    repository_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repository_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    base_commit: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    patch: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class BuildWorkerPresence(Base):
+    __tablename__ = "build_worker_presence"
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

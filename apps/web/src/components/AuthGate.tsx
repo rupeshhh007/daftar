@@ -40,11 +40,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (pathname === "/join") return <JoinWorkspacePage />;
   if (!auth.workspace || pathname === "/app/new-workspace")
     return <CreateWorkspacePage />;
-  if (pathname.startsWith("/app/chat") || pathname.startsWith("/app/build"))
+  if (pathname.startsWith("/app/chat"))
     return (
       <main className="team-entry">
         <section className="team-entry-paper">
-          <h1>Hosted builds are not available yet.</h1>
+          <h1>Team chat is not available yet.</h1>
           <a className="studio-button" href="/app">
             Back to projects
           </a>

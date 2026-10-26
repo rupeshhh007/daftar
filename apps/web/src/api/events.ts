@@ -23,6 +23,11 @@ const KNOWN_EVENT_TYPES = [
   "approval.resolved",
   "run.failed",
   "run.cancelled",
+  "build.queued",
+  "build.started",
+  "build.ready",
+  "build.failed",
+  "build.cancelled",
 ] as const;
 
 export class RunEventSubscriber {

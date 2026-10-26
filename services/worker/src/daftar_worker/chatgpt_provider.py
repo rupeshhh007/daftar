@@ -35,6 +35,9 @@ class ChatGPTPlanningProvider(StructuredPlanningPrompts):
         *,
         token_loader: Callable[[], str] | None = None,
         transport: httpx.BaseTransport | None = None,
+        cancelled: Callable[[], bool] | None = None,
+        max_response_bytes: int = MAX_RESPONSE_BYTES,
+        timeout_seconds: float | None = None,
     ) -> None:
         if not all(
             (settings.planning_account_id, settings.planning_workspace_id, settings.planning_model)
@@ -48,6 +51,9 @@ class ChatGPTPlanningProvider(StructuredPlanningPrompts):
         self._token_loader = token_loader or self._load_token
         self._transport = transport
         self._calls_used = 0
+        self._cancelled = cancelled or (lambda: False)
+        self._max_response_bytes = max_response_bytes
+        self._timeout_seconds = timeout_seconds or settings.llm_timeout_seconds
 
     def _load_token(self) -> str:
         async def load() -> str:
@@ -79,6 +85,8 @@ class ChatGPTPlanningProvider(StructuredPlanningPrompts):
                 "PLANNING_CALL_LIMIT_REACHED", "Planning reached its request limit", transient=False
             )
         self._calls_used += 1
+        if self._cancelled():
+            raise ProviderError("BUILD_CANCELLED", "Code generation was cancelled", transient=False)
         token = self._token_loader()
         body = {
             "model": self.settings.planning_model,
@@ -103,9 +111,7 @@ class ChatGPTPlanningProvider(StructuredPlanningPrompts):
         usage: dict[str, Any] = {}
         try:
             with (
-                httpx.Client(
-                    timeout=self.settings.llm_timeout_seconds, transport=self._transport
-                ) as client,
+                httpx.Client(timeout=self._timeout_seconds, transport=self._transport) as client,
                 client.stream(
                     "POST", RESPONSES_URL, headers={"Authorization": f"Bearer {token}"}, json=body
                 ) as response,
@@ -113,14 +119,21 @@ class ChatGPTPlanningProvider(StructuredPlanningPrompts):
                 if response.status_code >= 400:
                     raise self._http_error(response.status_code)
                 for line in response.iter_lines():
+                    if self._cancelled():
+                        raise ProviderError(
+                            "BUILD_CANCELLED", "Code generation was cancelled", transient=False
+                        )
                     size += len(line.encode())
-                    if (
-                        size > MAX_RESPONSE_BYTES
-                        or time.monotonic() - started > self.settings.llm_timeout_seconds
-                    ):
+                    if size > self._max_response_bytes:
                         raise ProviderError(
                             "CHATGPT_RESPONSE_LIMIT",
-                            "Planning response exceeded its size or time limit",
+                            "ChatGPT response exceeded its size limit",
+                            transient=True,
+                        )
+                    if time.monotonic() - started > self._timeout_seconds:
+                        raise ProviderError(
+                            "CHATGPT_RESPONSE_TIMEOUT",
+                            "ChatGPT response exceeded its time limit",
                             transient=True,
                         )
                     if not line.startswith("data:"):

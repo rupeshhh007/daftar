@@ -20,6 +20,11 @@ import { ProjectDashboardPage } from "./pages/ProjectDashboardPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { ChatPage } from "./pages/ChatPage";
 import { BuildPage } from "./pages/BuildPage";
+import { TeamBuildPage } from "./pages/TeamBuildPage";
+
+function BuildSurface() {
+  return useAuth()?.enabled ? <TeamBuildPage /> : <BuildPage />;
+}
 
 const AppRoutes: React.FC = () => {
   return (
@@ -61,7 +66,7 @@ const AppRoutes: React.FC = () => {
         path="/app/build"
         element={
           <AppShell>
-            <BuildPage />
+            <BuildSurface />
           </AppShell>
         }
       />
@@ -69,7 +74,7 @@ const AppRoutes: React.FC = () => {
         path="/app/build/:sessionId"
         element={
           <AppShell>
-            <BuildPage />
+            <BuildSurface />
           </AppShell>
         }
       />

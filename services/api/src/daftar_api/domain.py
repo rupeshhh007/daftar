@@ -64,6 +64,11 @@ class EventType(StrEnum):
     APPROVAL_RESOLVED = "approval.resolved"
     RUN_FAILED = "run.failed"
     RUN_CANCELLED = "run.cancelled"
+    BUILD_QUEUED = "build.queued"
+    BUILD_STARTED = "build.started"
+    BUILD_READY = "build.ready"
+    BUILD_FAILED = "build.failed"
+    BUILD_CANCELLED = "build.cancelled"
 
 
 class RuntimeAccountState(StrEnum):

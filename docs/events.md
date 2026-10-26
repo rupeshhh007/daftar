@@ -72,3 +72,10 @@ disconnects.
 Milestone 1B.1 still performs one PostgreSQL query per connected stream every 0.5 seconds while
 caught up. This is an explicit local-scale limitation; a later hosted deployment should replace
 per-connection polling with shared notification/fan-out infrastructure after measuring demand.
+
+## Source proposal events
+
+`build.queued`, `build.started`, `build.ready`, `build.failed` and `build.cancelled` are persisted
+in the source mission's ordered journal with the approved plan ID. They describe code proposals,
+not application execution or verified tests. Dashboard and office activity subscribe to these named
+SSE events. Engineer/Reviewer agents remain inactive until actual execution/review is implemented.

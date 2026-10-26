@@ -15,6 +15,7 @@ from daftar_api.github_api import router as github_router
 from daftar_api.runtime_api import router as runtime_router
 from daftar_api.schemas import ErrorEnvelope
 from daftar_api.team_api import router as team_router
+from daftar_api.team_build_api import router as team_build_router
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     app.include_router(runtime_router)
     app.include_router(team_router)
     app.include_router(github_router)
+    app.include_router(team_build_router)
     if settings.deployment_mode == "local":
         app.router.add_event_handler("startup", _recover_interrupted_runtime_safely)
     return app
