@@ -25,6 +25,13 @@ export function SignInPage({ initialError }: { initialError?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError || null);
   const [github, setGithub] = useState(false);
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
   const returnTo =
     location.pathname === "/join" ? `/join${location.hash}` : "/app";
   useEffect(() => {
@@ -68,7 +75,11 @@ export function SignInPage({ initialError }: { initialError?: string }) {
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
   useEffect(() => {
     if (retryAt <= Date.now()) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= retryAt) window.clearInterval(timer);
+    }, 1000);
     return () => window.clearInterval(timer);
   }, [retryAt]);
   function cooldown(seconds: number) {

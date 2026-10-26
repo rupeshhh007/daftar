@@ -75,15 +75,18 @@ The callback allowlist was inspected in the signed-in dashboard. Real email send
 by Supabase with `over_email_send_rate_limit`; its built-in sender is not suitable for team delivery.
 Resend was selected, but its required verified domain is not yet available. An opt-in GitHub
 sign-in path now uses the same browser-bound PKCE callback, verifies the confirmed identity, and
-discards provider tokens; GitHub provider registration/configuration and a real completed sign-in
-are still pending. It grants no repository permissions. Email retries now honor bounded cooldowns
+discards provider tokens; GitHub provider registration/configuration is now verified through Supabase’s provider settings,
+and the local API advertises the enabled button. A real completed sign-in is still pending the
+owner’s final GitHub authorization click. It grants no repository permissions. Email retries now honor bounded cooldowns
 and a failed resend preserves a prior delivered link.
 The two-account browser rehearsal is still pending; automated tests use explicit provider fixtures.
 The auth update passed 149 backend/worker tests (one billable live-provider test skipped),
 91 frontend tests, type checks, lint, and the production build. Its migration passed upgrade,
 downgrade/re-upgrade on the isolated test database and was applied to the local team database.
-The GitHub sign-in registration form and Supabase provider panel are prepared for owner credential
-entry; no new client secret or repository grant is stored in Daftar.
+The owner completed GitHub OAuth registration and entered the client secret directly in Supabase.
+A live browser attempt reached GitHub’s consent screen with read-only email access and no repository
+scopes. The final authorization click is pending; no client secret or repository grant is stored
+in Daftar.
 
 ### 3. GitHub connection and project onboarding
 
