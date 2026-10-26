@@ -6,6 +6,7 @@ import { useOffice } from "../context/OfficeContext";
 import type { PlanResponse, PlanTaskResponse } from "../types";
 import { PlannedTaskList } from "./PlannedTaskList";
 import { StudioDialog } from "./StudioDialog";
+import { PlanTeamTasks } from "./TaskTeamTools";
 
 export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; missionId: string }) {
   const auth = useAuth();
@@ -63,7 +64,7 @@ export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; m
       {current && !current.build_id && <span>No build attempt</span>}
     </div>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => { setSelection(null); setReload(value => value + 1); }}>Refresh progress</button></p>}
-    <PlannedTaskList tasks={plan.tasks} progress={current?.tasks} canReview={Boolean(canReview)} onReview={(task, criterion) => { setEvidence(""); setSelection({ task, criterion }); }} />
+    <PlanTeamTasks key={plan.id} planId={plan.id} change={lastChange}>{footer => <PlannedTaskList tasks={plan.tasks} progress={current?.tasks} canReview={Boolean(canReview)} onReview={(task, criterion) => { setEvidence(""); setSelection({ task, criterion }); }} renderTaskFooter={footer} />}</PlanTeamTasks>
     {selection && <StudioDialog label={selection.criterion.status === "VERIFIED" ? "Reopen criterion" : "Verify criterion"} busy={busy} onClose={() => setSelection(null)}>
       <form className="task-review-form" onSubmit={event => { event.preventDefault(); void save(); }}>
         <h2>{selection.criterion.status === "VERIFIED" ? "Reopen criterion" : "Verify criterion"}</h2>

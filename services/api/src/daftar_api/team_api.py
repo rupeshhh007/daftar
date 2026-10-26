@@ -18,9 +18,15 @@ from sqlalchemy.orm import Session
 from daftar_api import team_identity
 from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal, get_db
+from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
+from daftar_api.events import append_run_event
 from daftar_api.models import (
     AuthRateBucket,
+    Plan,
+    PlanTask,
+    Project,
+    Run,
     SignInAttempt,
     User,
     UserSession,
@@ -28,6 +34,7 @@ from daftar_api.models import (
     WorkspaceInvitation,
     WorkspaceMember,
 )
+from daftar_api.schemas import EventPayload
 from daftar_api.team_access import (
     AUTH_COOKIE,
     Identity,
@@ -566,4 +573,26 @@ def remove_member(
             raise ApiError(404, "MEMBER_NOT_FOUND", "Member was not found")
         if member.role == "owner":
             raise ApiError(409, "OWNER_CANNOT_LEAVE", "The workspace owner cannot be removed")
+        tasks = db.scalars(
+            select(PlanTask)
+            .join(Plan)
+            .join(Run)
+            .join(Project)
+            .where(Project.workspace_id == workspace_id, PlanTask.assigned_user_id == user_id)
+            .with_for_update(of=PlanTask)
+        ).all()
+        for task in tasks:
+            task.assigned_user_id = None
+            task.assignment_revision += 1
+            plan = db.get(Plan, task.plan_id)
+            assert plan is not None
+            append_run_event(
+                db,
+                plan.run_id,
+                EventType.TASK_UPDATED,
+                EventPayload(
+                    task_id=task.id,
+                    message="Task released after its teammate left the workspace.",
+                ),
+            )
         db.delete(member)

@@ -208,6 +208,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans/{plan_id}/collaboration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collaboration */
+        get: operations["collaboration_api_v1_plans__plan_id__collaboration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans/{plan_id}/task-progress": {
         parameters: {
             query?: never;
@@ -965,6 +982,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Task */
+        post: operations["assign_task_api_v1_tasks__task_id__assignment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comments */
+        get: operations["comments_api_v1_tasks__task_id__comments_get"];
+        put?: never;
+        /** Add Comment */
+        post: operations["add_comment_api_v1_tasks__task_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team-builds/{build_id}": {
         parameters: {
             query?: never;
@@ -1341,6 +1393,13 @@ export interface components {
          * @enum {string}
          */
         ApprovalState: "PENDING" | "RESOLVED";
+        /** AssignmentRequest */
+        AssignmentRequest: {
+            /** Assigned User Id */
+            assigned_user_id: string | null;
+            /** Expected Revision */
+            expected_revision: number;
+        };
         /** AuthCallbackResponse */
         AuthCallbackResponse: {
             /**
@@ -2098,6 +2157,18 @@ export interface components {
             /** Authorization Url */
             authorization_url: string;
         };
+        /** PlanCollaboration */
+        PlanCollaboration: {
+            /** Assignments */
+            assignments: components["schemas"]["TaskAssignment"][];
+            /** Members */
+            members: components["schemas"]["MemberResponse"][];
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+        };
         /** PlanHistoryResponse */
         PlanHistoryResponse: {
             /** Current Version */
@@ -2481,6 +2552,59 @@ export interface components {
              * @default /app
              */
             return_to: string;
+        };
+        /** TaskAssignment */
+        TaskAssignment: {
+            /** Assigned User Id */
+            assigned_user_id: string | null;
+            /** Revision */
+            revision: number;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
+        /** TaskCommentPage */
+        TaskCommentPage: {
+            /** Items */
+            items: components["schemas"]["TaskCommentResponse"][];
+            /** Older Than */
+            older_than: string | null;
+        };
+        /** TaskCommentRequest */
+        TaskCommentRequest: {
+            /** Body */
+            body: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+        };
+        /** TaskCommentResponse */
+        TaskCommentResponse: {
+            /** Author Email */
+            author_email: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
         };
         /** TaskProgress */
         TaskProgress: {
@@ -3234,6 +3358,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    collaboration_api_v1_plans__plan_id__collaboration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanCollaboration"];
                 };
             };
             /** @description Unprocessable Content */
@@ -5017,6 +5172,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageListResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    assign_task_api_v1_tasks__task_id__assignment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAssignment"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    comments_api_v1_tasks__task_id__comments_get: {
+        parameters: {
+            query?: {
+                older_than?: string | null;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCommentPage"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    add_comment_api_v1_tasks__task_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCommentResponse"];
                 };
             };
             /** @description Unprocessable Content */

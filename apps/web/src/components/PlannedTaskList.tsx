@@ -9,9 +9,10 @@ export interface PlannedTaskListProps {
   progress?: PlanTaskProgress["tasks"];
   canReview?: boolean;
   onReview?: (task: PlanTaskResponse, criterion: CriterionProgress) => void;
+  renderTaskFooter?: (task: PlanTaskResponse) => React.ReactNode;
 }
 
-export const PlannedTaskList: React.FC<PlannedTaskListProps> = ({ tasks, progress, canReview, onReview }) => {
+export const PlannedTaskList: React.FC<PlannedTaskListProps> = ({ tasks, progress, canReview, onReview, renderTaskFooter }) => {
   if (!tasks.length) return <p className="subsection-empty">No tasks yet</p>;
   return (
     <section className="task-index" aria-label="Planned tasks">
@@ -47,6 +48,7 @@ export const PlannedTaskList: React.FC<PlannedTaskListProps> = ({ tasks, progres
                 })}
               </ul>
             )}
+            {renderTaskFooter?.(task)}
           </div>
         </details>
       ); })}

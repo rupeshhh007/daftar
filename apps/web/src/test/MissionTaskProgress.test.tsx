@@ -5,6 +5,7 @@ import { MissionTaskProgress } from "../components/MissionTaskProgress";
 import { teamBuildApi, type PlanTaskProgress } from "../api/teamBuildClient";
 import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import type { EventEnvelope } from "../types";
+import { taskCollaborationApi } from "../api/taskCollaborationClient";
 
 const state = vi.hoisted(() => ({ role: "owner", events: [] as EventEnvelope[] }));
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ enabled: true, workspace: { id: "workspace", role: state.role } }) }));
@@ -19,6 +20,7 @@ describe("Mission task evidence", () => {
     vi.restoreAllMocks(); state.role = "owner"; state.events = [];
     vi.spyOn(teamBuildApi, "progress").mockResolvedValue(progress);
     vi.spyOn(teamBuildApi, "review").mockResolvedValue(verified);
+    vi.spyOn(taskCollaborationApi, "plan").mockResolvedValue({ plan_id: plan.id, members: [], assignments: [] });
   });
   it("keeps proposed work unticked and saves an explicit review with evidence", async () => {
     render(view());

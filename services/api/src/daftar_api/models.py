@@ -264,6 +264,7 @@ class PlanTask(Base):
     __table_args__ = (
         UniqueConstraint("plan_id", "ordinal", name="uq_plan_tasks_plan_ordinal"),
         CheckConstraint("ordinal >= 1", name="ordinal_positive"),
+        CheckConstraint("assignment_revision >= 0", name="assignment_revision_nonnegative"),
         CheckConstraint(f"assignee_role IN ({enum_values(AgentRole)})", name="assignee_role_valid"),
     )
 
@@ -276,7 +277,29 @@ class PlanTask(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     assignee_role: Mapped[str] = mapped_column(String(32), nullable=False)
     acceptance_criteria: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    assigned_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    assignment_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
     plan: Mapped[Plan] = relationship(back_populates="tasks")
+
+
+class TaskComment(TimestampMixin, Base):
+    __tablename__ = "task_comments"
+    __table_args__ = (
+        UniqueConstraint("task_id", "author_id", "idempotency_key", name="uq_task_comment_request"),
+        CheckConstraint("length(body) BETWEEN 1 AND 4000", name="body_length"),
+        Index("ix_task_comments_task_created", "task_id", "created_at", "id"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plan_tasks.id", ondelete="CASCADE"), nullable=False
+    )
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    body: Mapped[str] = mapped_column(String(4000), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
 
 
 class Approval(TimestampMixin, Base):

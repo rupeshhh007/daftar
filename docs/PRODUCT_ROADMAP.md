@@ -26,7 +26,7 @@ provider capacity the product cannot verify.
 - A bounded isolated Node-checks worker and UI are implemented and activated for Testing-2.
   The approved Portfolio patch passed real isolated dependency installation, lint and build.
   Full Codex implementation,
-  publication/PR approval, task ownership/comments, shared deployment, and the release rehearsal
+  publication/PR approval, shared deployment, and the release rehearsal
   remain incomplete. This is not a public production release.
 
 ## Release infrastructure constraint
@@ -163,6 +163,11 @@ supports persisted owner verification/reopening with evidence, reviewer identity
 and real task.updated events. Model self-reports never create verified ticks. New attempts invalidate
 the previous attempt's progress. Existing patch history remains unassessed until reviewed.
 
+Human task ownership and discussions are implemented in team mode: owners assign members, members
+claim/release their own tasks, and teammates post persisted, paginated comments. Membership removal
+releases tasks; assignment conflicts and comment retries are handled without fake completion.
+See [team-tasks.md](team-tasks.md). Two-account live rehearsal remains a release gate.
+
 The intended division remains ChatGPT for planning and Codex for implementation. The official local
 Codex app-server adapter already exists with approvals and restricted worktrees; it remains disabled
 for hosted accounts. Do not expose that local process to team browsers. A team execution worker needs
@@ -193,7 +198,7 @@ retry does not create extra branches/PRs; changed diff invalidates the previous 
 
 ### 6. Team hackathon workflow
 
-Add task owners, comments/mentions, decision history, presence based on actual sessions, milestone
+Task owners and comments are implemented. Add mentions, decision history, presence based on actual sessions, milestone
 and deadline views, notifications, searchable activity, and a demo handoff containing setup, known
 issues, PRs, and verified results. Preserve drafts and recover work across browser restarts.
 

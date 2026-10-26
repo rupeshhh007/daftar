@@ -3403,3 +3403,15 @@ body {
 .verification-consent{display:flex;align-items:flex-start;gap:10px}.verification-consent input{width:18px;height:18px;flex-shrink:0;margin-top:3px}
 
 .sidebar-workspace-switcher{gap:8px;margin-inline:4px}.sidebar-workspace-switcher .studio-select{flex:1;min-width:0;width:auto}.sidebar-workspace-switcher>.icon-button{flex:0 0 34px;width:34px;height:34px;color:var(--paper);border-color:#ffffff70;background:transparent}
+
+.task-team-tools { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--studio-ink, #29261f); }
+.task-owner { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; margin-bottom:1rem; }
+.task-owner > * { max-width:100%; }
+.task-team-tools > details > summary { cursor:pointer; font-weight:700; padding:.5rem 0; }
+.task-discussion { padding:.75rem 0; }
+.task-discussion ol { list-style:none; padding:0; margin:0 0 1rem; }
+.task-discussion li { border-bottom:1px solid #29261f30; padding:.85rem 0; }
+.task-discussion li header { display:flex; flex-wrap:wrap; gap:.5rem 1rem; font-size:.85rem; }
+.task-discussion li p { white-space:pre-wrap; overflow-wrap:anywhere; margin:.5rem 0 0; }
+.task-discussion form { display:grid; gap:.65rem; justify-items:start; }
+.task-discussion textarea { width:100%; min-height:5rem; resize:vertical; padding:.75rem; border:1px solid currentColor; border-radius:.6rem; background:transparent; color:inherit; font:inherit; }
