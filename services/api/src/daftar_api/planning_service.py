@@ -303,6 +303,8 @@ def decide_approval(
     payload: ApprovalDecisionRequest,
     idempotency_key: str,
     settings: Settings,
+    *,
+    actor_id: uuid.UUID | None = None,
 ) -> Approval:
     approval = db.scalar(select(Approval).where(Approval.id == approval_id).with_for_update())
     if approval is None:
@@ -316,6 +318,7 @@ def decide_approval(
                 approval.decision == payload.decision.value
                 and approval.feedback == payload.feedback
                 and plan.version == payload.expected_plan_version
+                and approval.decided_by_user_id == actor_id
             ):
                 return approval
             raise ApiError(
@@ -351,6 +354,7 @@ def decide_approval(
     approval.feedback = payload.feedback
     approval.decision_idempotency_key = idempotency_key
     approval.decided_at = datetime.now(UTC)
+    approval.decided_by_user_id = actor_id
     append_run_event(
         db,
         run.id,

@@ -45,10 +45,11 @@ from daftar_api.schemas import (
     RunResponse,
     RunSnapshotResponse,
 )
+from daftar_api.team_access import authorize_project_request
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1")
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(authorize_project_request)])
 DbSession = Annotated[Session, Depends(get_db)]
 
 AGENT_SEED = (
@@ -144,9 +145,9 @@ def health(db: DbSession) -> HealthResponse:
     responses={422: {"model": ErrorEnvelope}},
     tags=["projects"],
 )
-def create_project(payload: ProjectCreate, db: DbSession) -> Project:
+def create_project(payload: ProjectCreate, request: Request, db: DbSession) -> Project:
     project = Project(
-        workspace_id=LOCAL_WORKSPACE_ID,
+        workspace_id=getattr(request.state, "workspace_id", LOCAL_WORKSPACE_ID),
         name=payload.name,
         description=payload.description or None,
     )
@@ -166,8 +167,13 @@ def create_project(payload: ProjectCreate, db: DbSession) -> Project:
 
 
 @router.get("/projects", response_model=ProjectListResponse, tags=["projects"])
-def list_projects(db: DbSession) -> ProjectListResponse:
-    projects = db.scalars(select(Project).order_by(Project.created_at, Project.id)).all()
+def list_projects(request: Request, db: DbSession) -> ProjectListResponse:
+    workspace_id = getattr(request.state, "workspace_id", LOCAL_WORKSPACE_ID)
+    projects = db.scalars(
+        select(Project)
+        .where(Project.workspace_id == workspace_id)
+        .order_by(Project.created_at, Project.id)
+    ).all()
     return ProjectListResponse(items=[ProjectResponse.model_validate(item) for item in projects])
 
 
@@ -315,6 +321,7 @@ async def get_events(
 def decide_approval_route(
     approval_id: uuid.UUID,
     payload: ApprovalDecisionRequest,
+    request: Request,
     db: DbSession,
     idempotency_key: Annotated[
         str,
@@ -322,7 +329,15 @@ def decide_approval_route(
     ],
 ) -> ApprovalResponse:
     with db.begin():
-        approval = decide_approval(db, approval_id, payload, idempotency_key, get_settings())
+        identity = getattr(request.state, "identity", None)
+        approval = decide_approval(
+            db,
+            approval_id,
+            payload,
+            idempotency_key,
+            get_settings(),
+            actor_id=identity.user_id if identity else None,
+        )
         response = ApprovalResponse.model_validate(approval)
     if payload.decision != "request_changes":
         try:

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,48 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://daftar:daftar@localhost:5432/daftar"
     log_level: str = "INFO"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    deployment_mode: Literal["local", "hosted"] = "local"
+    supabase_url: str | None = None
+    supabase_publishable_key: SecretStr | None = None
+    auth_cookie_secure: bool = True
+    auth_session_seconds: int = Field(default=43_200, ge=300, le=86_400)
+    auth_callback_url: str = "http://localhost:8002/api/v1/auth/callback"
+    web_app_url: str = "http://localhost:5175"
+
+    @model_validator(mode="after")
+    def validate_hosted_auth(self) -> Settings:
+        if self.deployment_mode == "hosted":
+            from urllib.parse import urlparse
+
+            url = urlparse(self.supabase_url or "")
+            if (
+                url.scheme != "https"
+                or not url.hostname
+                or url.username
+                or url.query
+                or url.fragment
+            ):
+                raise ValueError("Hosted mode requires an HTTPS Supabase project URL")
+            if not self.supabase_publishable_key:
+                raise ValueError("Hosted mode requires a Supabase publishable key")
+            if not self.auth_cookie_secure:
+                raise ValueError("Hosted authentication requires secure cookies")
+            for address in (self.auth_callback_url, self.web_app_url):
+                target = urlparse(address)
+                if (
+                    target.scheme not in {"https", "http"}
+                    or not target.hostname
+                    or target.username
+                    or target.query
+                    or target.fragment
+                    or (
+                        target.scheme == "http"
+                        and target.hostname not in {"localhost", "127.0.0.1"}
+                    )
+                ):
+                    raise ValueError("Auth URLs require HTTPS except on loopback")
+        return self
+
     runtime_cookie_secure: bool = False
     runtime_session_ttl_seconds: int = Field(default=43_200, ge=300, le=86_400)
     runtime_oauth_callback_url: str = "http://127.0.0.1:8000/api/v1/runtime/auth/callback"

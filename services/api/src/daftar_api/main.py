@@ -10,9 +10,10 @@ from daftar_api import __version__
 from daftar_api.api import router
 from daftar_api.codex_runtime import recover_interrupted_runtime
 from daftar_api.config import get_settings
-from daftar_api.errors import RequestIdMiddleware, register_error_handlers
+from daftar_api.errors import RedactAuthCallbackQuery, RequestIdMiddleware, register_error_handlers
 from daftar_api.runtime_api import router as runtime_router
 from daftar_api.schemas import ErrorEnvelope
+from daftar_api.team_api import router as team_router
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,9 @@ def _recover_interrupted_runtime_safely() -> None:
 def create_app() -> FastAPI:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level.upper())
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(item, RedactAuthCallbackQuery) for item in access_logger.filters):
+        access_logger.addFilter(RedactAuthCallbackQuery())
     app = FastAPI(
         title="Daftar API",
         summary="Backend foundation and versioned contracts for Daftar",
@@ -47,14 +51,23 @@ def create_app() -> FastAPI:
             "Last-Event-ID",
             "X-Daftar-CSRF",
             "X-Request-ID",
+            "X-Daftar-Workspace",
         ],
     )
     app.add_middleware(RequestIdMiddleware)
     register_error_handlers(app)
     app.include_router(router)
     app.include_router(runtime_router)
-    app.router.add_event_handler("startup", _recover_interrupted_runtime_safely)
+    app.include_router(team_router)
+    if settings.deployment_mode == "local":
+        app.router.add_event_handler("startup", _recover_interrupted_runtime_safely)
     return app
+
+
+def create_hosted_app() -> FastAPI:
+    if get_settings().deployment_mode != "hosted":
+        raise RuntimeError("Hosted entry point requires DAFTAR_DEPLOYMENT_MODE=hosted")
+    return create_app()
 
 
 app = create_app()

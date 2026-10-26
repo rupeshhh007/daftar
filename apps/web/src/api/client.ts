@@ -12,6 +12,7 @@ import type {
   RunListResponse,
   RunSnapshotResponse,
 } from "../types";
+import { sessionExpired, teamHeaders } from "./teamClient";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
 
@@ -21,36 +22,51 @@ export class ApiClientError extends Error {
   public requestId?: string;
   public isPhaseBNotImplemented: boolean;
 
-  constructor(status: number, message: string, code?: string, requestId?: string) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    requestId?: string,
+  ) {
     super(message);
     this.name = "ApiClientError";
     this.status = status;
     this.code = code;
     this.requestId = requestId;
-    this.isPhaseBNotImplemented = status === 501 || code === "PHASE_B_NOT_IMPLEMENTED";
+    this.isPhaseBNotImplemented =
+      status === 501 || code === "PHASE_B_NOT_IMPLEMENTED";
   }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE}${path}`;
-  const headers = new Headers(options.headers || {});
+  const headers = new Headers({
+    ...teamHeaders(),
+    ...Object.fromEntries(new Headers(options.headers || {})),
+  });
 
-  if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
+  if (
+    !headers.has("Content-Type") &&
+    options.body &&
+    typeof options.body === "string"
+  ) {
     headers.set("Content-Type", "application/json");
   }
 
   let res: Response;
   try {
-    res = await fetch(url, { ...options, headers });
+    res = await fetch(url, { ...options, credentials: "include", headers });
   } catch (err) {
     throw new ApiClientError(
       0,
-      `Network connection failed: ${(err as Error).message}`
+      `Network connection failed: ${(err as Error).message}`,
     );
   }
 
   if (!res.ok) {
-    let errorDetail: { code?: string; message?: string; request_id?: string } = {};
+    if (res.status === 401) sessionExpired();
+    let errorDetail: { code?: string; message?: string; request_id?: string } =
+      {};
     try {
       const json = await res.json();
       if (json.error) {
@@ -66,7 +82,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       res.status,
       errorDetail.message || `Request failed with HTTP status ${res.status}`,
       errorDetail.code,
-      errorDetail.request_id
+      errorDetail.request_id,
     );
   }
 
@@ -108,7 +124,7 @@ export const api = {
   async createRun(
     projectId: string,
     payload: RunCreate,
-    idempotencyKey: string = crypto.randomUUID()
+    idempotencyKey: string = crypto.randomUUID(),
   ): Promise<RunSnapshotResponse> {
     return request<RunSnapshotResponse>(`/projects/${projectId}/runs`, {
       method: "POST",
@@ -137,7 +153,7 @@ export const api = {
   async decideApproval(
     approvalId: string,
     payload: ApprovalDecisionRequest,
-    idempotencyKey: string = crypto.randomUUID()
+    idempotencyKey: string = crypto.randomUUID(),
   ): Promise<ApprovalResponse> {
     return request<ApprovalResponse>(`/approvals/${approvalId}/decisions`, {
       method: "POST",

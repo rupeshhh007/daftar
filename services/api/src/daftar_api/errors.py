@@ -11,8 +11,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
+from daftar_api.config import get_settings
+
 REQUEST_ID_HEADER = "X-Request-ID"
 logger = logging.getLogger(__name__)
+
+
+class RedactAuthCallbackQuery(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            args = list(record.args)
+            if isinstance(args[2], str) and "/auth/callback" in args[2]:
+                args[2] = args[2].split("?", 1)[0]
+                record.args = tuple(args)
+        return True
 
 
 class ApiError(Exception):
@@ -43,6 +55,8 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         request.state.request_id = supplied_id[:200] if supplied_id else str(uuid.uuid4())
         response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = request_id(request)
+        if get_settings().deployment_mode == "hosted" and request.url.path.startswith("/api/v1"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
 

@@ -60,7 +60,7 @@ export class RunEventSubscriber {
     const url = `${API_BASE}/runs/${this.runId}/events${queryString ? `?${queryString}` : ""}`;
 
     try {
-      this.eventSource = new EventSource(url, { withCredentials: false });
+      this.eventSource = new EventSource(url, { withCredentials: true });
 
       this.eventSource.onopen = () => {
         this.reconnectAttempts = 0;

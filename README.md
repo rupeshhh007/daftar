@@ -10,7 +10,9 @@ The shared-team product plan and implementation status are tracked in
 [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md). Approved missions now offer **Build this plan**:
 choose a registered repository and explicitly launch a session. The server attaches the approved
 plan and acceptance criteria and retains the source mission/plan links. Pending or superseded plans
-cannot use this handoff. GitHub connection and multiuser hosting remain planned work.
+cannot use this handoff. Team accounts, workspace permissions, and invitations are implemented in
+explicit hosted mode; read [`docs/team-auth.md`](docs/team-auth.md) for configuration and verification
+limits. GitHub connection and public multiuser deployment remain planned work.
 
 ## Prerequisites
 

@@ -144,6 +144,7 @@ class ApprovalResponse(ApiModel):
     decision: ApprovalDecision | None
     feedback: str | None
     decided_at: datetime | None
+    decided_by_user_id: uuid.UUID | None = None
     created_at: datetime
 
     @field_validator("decided_at", "created_at")

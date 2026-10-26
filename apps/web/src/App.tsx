@@ -1,5 +1,14 @@
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthGate } from "./components/AuthGate";
+import { TeamPage } from "./pages/TeamPage";
 import { AppShell } from "./components/AppShell";
 import { OfficeProvider } from "./context/OfficeContext";
 import { ProjectProvider } from "./context/ProjectContext";
@@ -16,6 +25,14 @@ const AppRoutes: React.FC = () => {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route
+        path="/app/team"
+        element={
+          <AppShell>
+            <TeamPage />
+          </AppShell>
+        }
+      />
       <Route
         path="/app"
         element={
@@ -83,15 +100,34 @@ const AppRoutes: React.FC = () => {
   );
 };
 
+function AppContent() {
+  const auth = useAuth();
+  const { pathname } = useLocation();
+  if (pathname === "/") return <LandingPage />;
+  return (
+    <AuthGate>
+      <ProjectProvider
+        key={
+          auth?.enabled
+            ? `${auth.session?.user?.id}-${auth.workspace?.id}`
+            : "local"
+        }
+      >
+        <OfficeProvider>
+          <AppRoutes />
+        </OfficeProvider>
+      </ProjectProvider>
+    </AuthGate>
+  );
+}
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <ProjectProvider>
-          <OfficeProvider>
-            <AppRoutes />
-          </OfficeProvider>
-        </ProjectProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
   );

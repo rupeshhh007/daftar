@@ -51,7 +51,7 @@ upgrade/downgrade, and Alembic drift checks. Browser inspection confirms missing
 failure disables launch. No live Gemini generation, live Codex build, GitHub publication, or hosted
 team rehearsal is claimed. The existing Vite bundle-size and React test `act` warnings remain.
 
-### 2. Shared identity and tenancy
+### 2. Shared identity and tenancy — implemented; live sign-in/deployment verification pending
 
 Select a supported identity provider and a hosting project. Implement users, workspaces,
 memberships, owner/member roles, invitations, session revocation, and project-level authorization
@@ -60,6 +60,19 @@ and office windows. Keep hosted and local-runner modes explicit.
 
 Acceptance: two accounts collaborate in one workspace; an unrelated account cannot read, stream,
 mutate, infer IDs, or approve its work. Expired invitations and removed memberships fail safely.
+
+Implemented verified Supabase email-link identity with server-side PKCE, hashed and revocable Daftar sessions, CSRF,
+workspace creation/switching, owner/member permissions, expiring email-bound invitation links,
+member removal, scoped project/mission/approval routes, and access revalidation during SSE replay.
+The frontend has account, first-workspace, and team screens. Hosted mode disables all local-runtime
+routes and recovery; its startup factory fails closed on local configuration. Existing local data
+is not assigned to newly signed-in users. See [team-auth.md](team-auth.md) for setup and boundaries.
+
+The owner selected an existing Supabase project. Its project identity and publishable key were
+retrieved successfully; only ignored local server configuration stores the key. Daftar domain migrations were applied only to local PostgreSQL. Existing Supabase app tables
+and email templates are unchanged; the owner added Daftar’s callback to the redirect allowlist.
+Real completed email-link sign-in and the
+two-account browser rehearsal are still pending; automated tests use explicit provider fixtures.
 
 ### 3. GitHub connection and project onboarding
 

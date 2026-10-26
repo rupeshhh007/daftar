@@ -90,8 +90,13 @@ from daftar_api.runtime_security import (
     require_runtime_session,
     require_trusted_origin,
 )
+from daftar_api.team_access import require_local_runtime
 
-router = APIRouter(prefix="/api/v1/runtime", tags=["subscription-runtime"])
+router = APIRouter(
+    prefix="/api/v1/runtime",
+    tags=["subscription-runtime"],
+    dependencies=[Depends(require_local_runtime)],
+)
 DbSession = Annotated[Session, Depends(get_db)]
 WriteSession = Annotated[LocalSession, Depends(require_runtime_session)]
 ReadSession = Annotated[LocalSession, Depends(require_runtime_read_session)]

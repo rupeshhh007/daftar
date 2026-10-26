@@ -13,6 +13,7 @@ import {
   Command,
 } from "lucide-react";
 import { useProjects } from "../context/ProjectContext";
+import { useAuth } from "../context/AuthContext";
 
 export interface ProjectSidebarProps {
   onCollapseChange?: (collapsed: boolean) => void;
@@ -21,6 +22,7 @@ export interface ProjectSidebarProps {
 export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
   onCollapseChange,
 }) => {
+  const auth = useAuth();
   const { pathname, hash } = useLocation();
   const { currentProject, projects, selectProject, previewMode } =
     useProjects();
@@ -67,6 +69,17 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
       active: pathname === "/app" || inProject,
     },
   ];
+  const navigationItems = auth?.enabled
+    ? [
+        ...items.filter((item) => item.label === "Projects"),
+        {
+          label: "Team",
+          icon: Users,
+          to: "/app/team",
+          active: pathname === "/app/team",
+        },
+      ]
+    : items;
   return (
     <aside
       aria-label="Main Navigation"
@@ -89,8 +102,26 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
           )}
         </button>
       </div>
+      {auth?.enabled && auth.workspace && !collapsed && (
+        <div className="sidebar-switcher">
+          <StudioSelect
+            aria-label="Switch workspace"
+            value={auth.workspace.id}
+            onValueChange={auth.selectWorkspace}
+          >
+              {auth.session?.workspaces?.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                {workspace.name}
+              </option>
+            ))}
+          </StudioSelect>
+          <Link className="subsection-link" to="/app/new-workspace">
+            New workspace
+          </Link>
+        </div>
+      )}
       <nav className="studio-nav" aria-label="Workspace">
-        {items.map(({ label, icon: Icon, to, active }) => (
+        {navigationItems.map(({ label, icon: Icon, to, active }) => (
           <Link
             key={label}
             to={to}
