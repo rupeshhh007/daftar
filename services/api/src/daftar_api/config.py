@@ -126,9 +126,25 @@ class Settings(BaseSettings):
     planning_workspace_id: UUID | None = None
     planning_model: str | None = Field(default=None, min_length=1, max_length=200)
     team_builds_enabled: bool = False
+    team_execution_enabled: bool = False
+    execution_vercel_token: SecretStr | None = None
+    execution_vercel_team_id: str | None = None
+    execution_vercel_project_id: str | None = None
 
     @model_validator(mode="after")
     def validate_planning_provider(self) -> Settings:
+        if self.team_execution_enabled and not all(
+            (
+                self.planning_workspace_id,
+                self.execution_vercel_token,
+                self.execution_vercel_team_id,
+                self.execution_vercel_project_id,
+            )
+        ):
+            raise ValueError(
+                "Team execution requires an authorized workspace and "
+                "server-side Vercel configuration"
+            )
         if self.team_builds_enabled and self.planning_provider != "chatgpt":
             raise ValueError(
                 "Team change generation requires the explicitly scoped ChatGPT provider"

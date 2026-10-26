@@ -4,6 +4,8 @@ import { Download, GitBranch, Loader2, RefreshCw, Square } from "lucide-react";
 import { api } from "../api/client";
 import { teamBuildApi, type TeamBuild, type TeamBuildCapability, type TeamBuildSummary } from "../api/teamBuildClient";
 import { useAuth } from "../context/AuthContext";
+import { VerificationPanel } from "../components/VerificationPanel";
+import type { Verification } from "../api/verificationClient";
 import { DiffViewer } from "../components/DiffViewer";
 import { StudioSelect } from "../components/StudioSelect";
 import type { RunSnapshotResponse } from "../types";
@@ -18,6 +20,7 @@ export function TeamBuildPage() {
   const missionId = params.get("mission");
   const planId = params.get("plan");
   const navigate = useNavigate();
+  const [verification, setVerification] = useState<Verification | null>(null);
   const [mission, setMission] = useState<RunSnapshotResponse | null>(null);
   const [build, setBuild] = useState<TeamBuild | null>(null);
   const [history, setHistory] = useState<TeamBuildSummary[]>([]);
@@ -29,9 +32,11 @@ export function TeamBuildPage() {
   const key = useRef(crypto.randomUUID());
   const projectId = mission?.run.project_id || build?.project_id;
   const owner = auth?.workspace?.role === "owner";
+  const testCheck = verification?.checks.find(check => check.label === "test");
+  const testState = testCheck?.exit_code === 0 ? "passed" : testCheck?.exit_code != null ? "failed" : verification?.state === "PASSED" && !testCheck ? "not configured" : verification ? "not run" : (build?.tests || "not_run").replace("_", " ");
   useEffect(() => {
     let mounted = true;
-    setLoading(true); setError(null); setBuild(null); setMission(null); setHistory([]); setCapability(null);
+    setLoading(true); setError(null); setVerification(null); setBuild(null); setMission(null); setHistory([]); setCapability(null);
     async function load() {
       try {
         const snapshot = missionId ? await api.getRun(missionId) : null;
@@ -116,8 +121,8 @@ export function TeamBuildPage() {
       {build && <>
         {active(build) && <div className="team-build-progress" role="status"><Loader2 className="animate-spin" size={20} /><span>{labels[build.state]}</span>{owner && <button className="studio-button" disabled={busy} onClick={() => void cancel()}><Square size={14} /> Cancel</button>}</div>}
         {build.error_message && <p role="alert" className="team-build-error">{build.error_message}</p>}
-        <div className="team-build-verification"><span>Tests: not run</span><span>Repository: unchanged</span></div>
-        {build.state === "REVIEW" && <><p className="team-build-summary">{build.summary}</p><button className="studio-button" onClick={download}><Download size={16} /> Download patch</button><div className="team-build-diff"><DiffViewer diffText={build.patch} diffStat={null} /></div></>}
+        <div className="team-build-verification"><span>Tests: {testState}</span><span>Repository: unchanged</span></div>
+        {build.state === "REVIEW" && <><VerificationPanel key={build.id} buildId={build.id} owner={owner} onChange={setVerification} /><p className="team-build-summary">{build.summary}</p><button className="studio-button" onClick={download}><Download size={16} /> Download patch</button><div className="team-build-diff"><DiffViewer diffText={build.patch} diffStat={null} /></div></>}
         {!active(build) && owner && missionId && planId && mission?.run.state === "PLAN_APPROVED" && mission.current_plan?.id === planId && <button className="studio-button" disabled={busy || !capability?.worker_online} onClick={() => void generate()}>{busy ? "Starting…" : "New attempt"}</button>}
       </>}
     </>}

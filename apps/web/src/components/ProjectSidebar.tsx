@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Users,
   Command,
+  Plus,
 } from "lucide-react";
 import { useProjects } from "../context/ProjectContext";
 import { useAuth } from "../context/AuthContext";
@@ -103,7 +104,7 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
         </button>
       </div>
       {auth?.enabled && auth.workspace && !collapsed && (
-        <div className="sidebar-switcher">
+        <div className="sidebar-switcher sidebar-workspace-switcher">
           <StudioSelect
             aria-label="Switch workspace"
             value={auth.workspace.id}
@@ -115,8 +116,8 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
               </option>
             ))}
           </StudioSelect>
-          <Link className="subsection-link" to="/app/new-workspace">
-            New workspace
+          <Link className="icon-button" to="/app/new-workspace" aria-label="New workspace" title="New workspace">
+            <Plus size={18} />
           </Link>
         </div>
       )}

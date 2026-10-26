@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { TeamBuildPage } from "../pages/TeamBuildPage";
+import { verificationApi } from "../api/verificationClient";
 import { teamBuildApi, type TeamBuild } from "../api/teamBuildClient";
 import { runtimeApi } from "../api/runtimeClient";
 import { api } from "../api/client";
@@ -21,6 +22,7 @@ function open(id = "") {
 describe("Team Build", () => {
   beforeEach(() => {
     vi.restoreAllMocks(); account.role = "owner";
+    vi.spyOn(verificationApi, "status").mockResolvedValue({ configured: false, worker_online: false, latest: null, history: [] });
     vi.spyOn(api, "getRun").mockResolvedValue(snapshot);
     vi.spyOn(teamBuildApi, "capability").mockResolvedValue({ configured: true, worker_online: true, model: "account-model", execution_available: false });
     vi.spyOn(teamBuildApi, "list").mockResolvedValue({ items: [] });

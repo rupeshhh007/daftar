@@ -115,7 +115,7 @@ class TeamBuildResponse(ApiModel):
     error_message: str | None
     created_at: datetime
     updated_at: datetime
-    tests: Literal["not_run"] = "not_run"
+    tests: Literal["not_run", "not_configured", "passed", "failed"] = "not_run"
     published: Literal[False] = False
 
 

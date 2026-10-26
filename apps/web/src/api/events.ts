@@ -29,6 +29,11 @@ const KNOWN_EVENT_TYPES = [
   "build.failed",
   "build.cancelled",
   "task.updated",
+  "verification.queued",
+  "verification.started",
+  "verification.completed",
+  "verification.failed",
+  "verification.cancelled",
 ] as const;
 
 export class RunEventSubscriber {

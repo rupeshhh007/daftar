@@ -1033,6 +1033,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-builds/{build_id}/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_team_builds__build_id__verification_get"];
+        put?: never;
+        /** Launch */
+        post: operations["launch_api_v1_team_builds__build_id__verification_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-verifications/{verification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Verification */
+        get: operations["get_verification_api_v1_team_verifications__verification_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-verifications/{verification_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_team_verifications__verification_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -1691,6 +1743,8 @@ export interface components {
             status?: components["schemas"]["AgentStatus"] | null;
             /** Task Id */
             task_id?: string | null;
+            /** Verification Id */
+            verification_id?: string | null;
             /** Verified */
             verified?: boolean | null;
         };
@@ -1698,7 +1752,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled" | "task.updated";
+        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled" | "task.updated" | "verification.queued" | "verification.started" | "verification.completed" | "verification.failed" | "verification.cancelled";
         /** ExecutionConfirmation */
         ExecutionConfirmation: {
             /**
@@ -2518,9 +2572,9 @@ export interface components {
             /**
              * Tests
              * @default not_run
-             * @constant
+             * @enum {string}
              */
-            tests: "not_run";
+            tests: "not_run" | "not_configured" | "passed" | "failed";
             /**
              * Updated At
              * Format: date-time
@@ -2659,6 +2713,95 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** VerificationCheck */
+        VerificationCheck: {
+            /** Command */
+            command: string[];
+            /** Command Id */
+            command_id?: string | null;
+            /** Exit Code */
+            exit_code?: number | null;
+            /** Label */
+            label: string;
+            /**
+             * Log
+             * @default
+             */
+            log: string;
+        };
+        /** VerificationCreate */
+        VerificationCreate: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Source Transfer Approved
+             * @constant
+             */
+            source_transfer_approved: true;
+        };
+        /** VerificationResponse */
+        VerificationResponse: {
+            /**
+             * Build Id
+             * Format: uuid
+             */
+            build_id: string;
+            /** Checks */
+            checks: components["schemas"]["VerificationCheck"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Patch Digest */
+            patch_digest: string;
+            /** Phase */
+            phase: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "QUEUED" | "RUNNING" | "PASSED" | "FAILED" | "CANCELLED" | "INTERRUPTED";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** VerificationStatus */
+        VerificationStatus: {
+            /** Configured */
+            configured: boolean;
+            /** History */
+            history?: components["schemas"]["VerificationSummary"][];
+            latest: components["schemas"]["VerificationResponse"] | null;
+            /** Worker Online */
+            worker_online: boolean;
+        };
+        /** VerificationSummary */
+        VerificationSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** State */
+            state: string;
         };
         /** VerifySignIn */
         VerifySignIn: {
@@ -5004,6 +5147,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanTaskProgress"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    status_api_v1_team_builds__build_id__verification_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationStatus"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    launch_api_v1_team_builds__build_id__verification_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_verification_api_v1_team_verifications__verification_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_team_verifications__verification_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResponse"];
                 };
             };
             /** @description Unprocessable Content */

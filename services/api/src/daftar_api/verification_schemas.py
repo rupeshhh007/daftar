@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field
+
+from daftar_api.schemas import ApiModel
+
+
+class VerificationCreate(ApiModel):
+    idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    source_transfer_approved: Literal[True]
+
+
+class VerificationCheck(ApiModel):
+    label: str
+    command: list[str]
+    command_id: str | None = None
+    exit_code: int | None = None
+    log: str = ""
+
+
+class VerificationResponse(ApiModel):
+    id: uuid.UUID
+    build_id: uuid.UUID
+    state: Literal["QUEUED", "RUNNING", "PASSED", "FAILED", "CANCELLED", "INTERRUPTED"]
+    phase: str
+    patch_digest: str
+    checks: list[VerificationCheck]
+    error_code: str | None
+    error_message: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class VerificationSummary(ApiModel):
+    id: uuid.UUID
+    state: str
+    created_at: datetime
+
+
+class VerificationStatus(ApiModel):
+    configured: bool
+    worker_online: bool
+    latest: VerificationResponse | None
+    history: list[VerificationSummary] = Field(default_factory=list)

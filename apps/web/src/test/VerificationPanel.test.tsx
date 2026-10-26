@@ -1,0 +1,60 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { VerificationPanel } from "../components/VerificationPanel";
+import { verificationApi, type Verification, type VerificationStatus } from "../api/verificationClient";
+
+const queued: Verification = { id: "verification-1", build_id: "build-1", state: "QUEUED", phase: "Queued", patch_digest: "a".repeat(64), checks: [], error_code: null, error_message: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+const ready: VerificationStatus = { configured: true, worker_online: true, latest: null, history: [] };
+const onChange = vi.fn();
+
+describe("Isolated checks", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks(); onChange.mockClear();
+    vi.spyOn(verificationApi, "status").mockResolvedValue(ready);
+    vi.spyOn(verificationApi, "launch").mockResolvedValue(queued);
+  });
+  it("requires explicit source-transfer consent before starting actual execution", async () => {
+    render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Run checks" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Run checks" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Vercel Sandbox");
+    const buttons = screen.getAllByRole("button", { name: "Run checks" });
+    expect(buttons[buttons.length - 1]).toBeDisabled();
+    expect(verificationApi.launch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow source transfer and execution" }));
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(verificationApi.launch).toHaveBeenCalledWith("build-1", expect.any(String)));
+  });
+  it("keeps offline workers disabled", async () => {
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, worker_online: false });
+    render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);
+    expect(await screen.findByText("Worker offline")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Run checks" })).toBeDisabled();
+  });
+  it("renders retained command evidence as text and keeps execution owner-only", async () => {
+    const result: Verification = { ...queued, state: "FAILED", phase: "Stopped", checks: [{ label: "build", command: ["npm", "run", "build"], command_id: "cmd-1", exit_code: 1, log: '<img src=x onerror=alert(1)> build failed' }] };
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: result });
+    render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} />);
+    expect(await screen.findByText("Checks failed")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Run checks" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("build"));
+    expect(screen.getByText(/<img src=x onerror=alert\(1\)> build failed/)).toBeVisible();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+    expect(screen.getByText("Exit 1")).toBeVisible();
+  });
+  it("cancels a queued attempt using the protected server endpoint", async () => {
+    const cancelled = { ...queued, state: "CANCELLED" as const, phase: "Cancelled" };
+    vi.mocked(verificationApi.status).mockResolvedValueOnce({ ...ready, latest: queued }).mockResolvedValue({ ...ready, latest: cancelled });
+    const cancel = vi.spyOn(verificationApi, "cancel").mockResolvedValue(cancelled);
+    render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel checks" }));
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith(queued.id));
+    expect(await screen.findByText("Cancelled")).toBeVisible();
+  });
+  it("rejects a historical response belonging to another patch", async () => {
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: { ...queued, build_id: "another-build" } });
+    render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("belongs to another patch");
+    expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ build_id: "another-build" }));
+  });
+});

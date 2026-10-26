@@ -3394,3 +3394,12 @@ body {
 .criterion-status{display:block;font:600 11px/1.5 Inter,sans-serif;margin-top:5px}.criterion-verified{color:#256245}.criterion-not_addressed{color:#9d253c}
 .task-criterion p{font-size:13px;margin:8px 0}.task-criterion code{font-size:12px;overflow-wrap:anywhere}.criterion-evidence{border-left:3px solid #256245;padding-left:10px}
 .task-review-form{display:grid;gap:16px;max-width:600px;padding:28px}.task-review-form h2{font:600 26px Georgia,serif}.task-review-form textarea{min-height:130px;border:1.5px solid var(--ink);padding:12px;border-radius:8px;background:var(--paper);resize:vertical}.task-review-form>div{display:flex;justify-content:flex-end;gap:12px}
+
+.verification-panel{margin:1.5rem 0;padding:1.25rem;border:1.5px solid var(--ink);border-radius:12px;background:#f4eed9}
+.verification-panel>header{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.verification-panel h2{font:600 24px Georgia,serif;margin-right:auto}.verification-panel>header>span{font-size:12px;font-weight:600}
+.verification-panel>p{display:flex;align-items:center;gap:.5rem;margin-top:1rem}.verification-panel ol{padding:0;list-style:none;margin-top:1rem}.verification-panel li{border-top:1px solid var(--line)}
+.verification-panel summary{display:flex;align-items:center;gap:.75rem;cursor:pointer;padding:12px 0}.verification-panel summary>span:last-child{margin-left:auto;font:12px monospace}
+.verification-panel code{display:block;font-size:12px;overflow-wrap:anywhere;padding:8px 0}.verification-panel pre{font:12px/1.7 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:380px;overflow:auto;background:#242723;color:#f5f1df;border-radius:8px;padding:16px}
+.verification-consent{display:flex;align-items:flex-start;gap:10px}.verification-consent input{width:18px;height:18px;flex-shrink:0;margin-top:3px}
+
+.sidebar-workspace-switcher{gap:8px;margin-inline:4px}.sidebar-workspace-switcher .studio-select{flex:1;min-width:0;width:auto}.sidebar-workspace-switcher>.icon-button{flex:0 0 34px;width:34px;height:34px;color:var(--paper);border-color:#ffffff70;background:transparent}

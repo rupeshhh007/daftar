@@ -23,4 +23,6 @@ def configured(workspace_id: uuid.UUID) -> bool:
 def build_event(db: Session, build: TeamBuild, kind: EventType, message: str) -> None:
     plan = db.get(Plan, build.plan_id)
     if plan:
-        append_run_event(db, plan.run_id, kind, EventPayload(plan_id=plan.id, message=message))
+        append_run_event(
+            db, plan.run_id, kind, EventPayload(plan_id=plan.id, build_id=build.id, message=message)
+        )

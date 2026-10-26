@@ -70,6 +70,11 @@ class EventType(StrEnum):
     BUILD_FAILED = "build.failed"
     BUILD_CANCELLED = "build.cancelled"
     TASK_UPDATED = "task.updated"
+    VERIFICATION_QUEUED = "verification.queued"
+    VERIFICATION_STARTED = "verification.started"
+    VERIFICATION_COMPLETED = "verification.completed"
+    VERIFICATION_FAILED = "verification.failed"
+    VERIFICATION_CANCELLED = "verification.cancelled"
 
 
 class RuntimeAccountState(StrEnum):

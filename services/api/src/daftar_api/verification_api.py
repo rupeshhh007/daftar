@@ -1,0 +1,159 @@
+from __future__ import annotations
+
+import hashlib
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter
+from sqlalchemy import select
+
+from daftar_api.build_context import approved_build_context
+from daftar_api.domain import EventType
+from daftar_api.errors import ApiError
+from daftar_api.github_api import project_access
+from daftar_api.models import BuildWorkerPresence, Project, TeamBuild, TeamVerification
+from daftar_api.team_api import CurrentUser, DbSession
+from daftar_api.team_build_api import accessible_build
+from daftar_api.verification_schemas import (
+    VerificationCreate,
+    VerificationResponse,
+    VerificationStatus,
+    VerificationSummary,
+)
+from daftar_api.verification_service import configured, verification_event
+
+router = APIRouter(prefix="/api/v1", tags=["team-verification"])
+
+
+@router.get("/team-builds/{build_id}/verification", response_model=VerificationStatus)
+def status(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> VerificationStatus:
+    build = accessible_build(db, build_id, identity.user_id)
+    project = db.get(Project, build.project_id)
+    assert project is not None
+    presence = db.get(BuildWorkerPresence, project.workspace_id)
+    latest = db.scalar(
+        select(TeamVerification)
+        .where(TeamVerification.build_id == build_id)
+        .order_by(TeamVerification.created_at.desc(), TeamVerification.id.desc())
+        .limit(1)
+    )
+    return VerificationStatus(
+        configured=configured(project.workspace_id),
+        worker_online=bool(
+            presence
+            and presence.execution_last_seen
+            and presence.execution_last_seen > datetime.now(UTC) - timedelta(seconds=20)
+        ),
+        latest=VerificationResponse.model_validate(latest) if latest else None,
+        history=[
+            VerificationSummary.model_validate(row)
+            for row in db.execute(
+                select(TeamVerification.id, TeamVerification.state, TeamVerification.created_at)
+                .where(TeamVerification.build_id == build_id)
+                .order_by(TeamVerification.created_at.desc(), TeamVerification.id.desc())
+                .limit(20)
+            ).mappings()
+        ],
+    )
+
+
+@router.post("/team-builds/{build_id}/verification", response_model=VerificationResponse)
+def launch(
+    build_id: uuid.UUID, payload: VerificationCreate, identity: CurrentUser, db: DbSession
+) -> VerificationResponse:
+    build = accessible_build(db, build_id, identity.user_id)
+    project = project_access(db, build.project_id, identity.user_id, owner=True)
+    db.scalar(select(Project).where(Project.id == project.id).with_for_update())
+    prior = db.scalar(
+        select(TeamVerification).where(
+            TeamVerification.build_id == build_id,
+            TeamVerification.idempotency_key == payload.idempotency_key,
+        )
+    )
+    if prior:
+        return VerificationResponse.model_validate(prior)
+    if not configured(project.workspace_id):
+        raise ApiError(
+            409, "EXECUTION_SETUP_REQUIRED", "Configure this workspace's isolated execution worker"
+        )
+    presence = db.get(BuildWorkerPresence, project.workspace_id)
+    if (
+        not presence
+        or not presence.execution_last_seen
+        or presence.execution_last_seen < datetime.now(UTC) - timedelta(seconds=20)
+    ):
+        raise ApiError(503, "EXECUTION_WORKER_OFFLINE", "The execution worker is offline")
+    if build.state != "REVIEW" or not build.base_commit or not build.patch:
+        raise ApiError(409, "BUILD_NOT_REVIEWABLE", "Generate a source patch before running checks")
+    approved_build_context(db, build.plan_id, "Verify this approved patch")
+    active = db.scalar(
+        select(TeamVerification.id)
+        .join(TeamBuild)
+        .where(
+            TeamBuild.project_id == project.id, TeamVerification.state.in_(["QUEUED", "RUNNING"])
+        )
+    )
+    if active:
+        raise ApiError(
+            409, "VERIFICATION_ALREADY_ACTIVE", "This project already has verification in progress"
+        )
+    now = datetime.now(UTC)
+    attempt = TeamVerification(
+        build_id=build.id,
+        requested_by=identity.user_id,
+        idempotency_key=payload.idempotency_key,
+        state="QUEUED",
+        phase="Queued",
+        created_at=now,
+        source_transfer_consented_at=now,
+        patch_digest=hashlib.sha256(build.patch.encode()).hexdigest(),
+    )
+    db.add(attempt)
+    db.flush()
+    verification_event(
+        db,
+        attempt,
+        EventType.VERIFICATION_QUEUED,
+        "Isolated repository checks queued with explicit source-transfer consent.",
+    )
+    db.commit()
+    return VerificationResponse.model_validate(attempt)
+
+
+@router.post("/team-verifications/{verification_id}/cancel", response_model=VerificationResponse)
+def cancel(
+    verification_id: uuid.UUID, identity: CurrentUser, db: DbSession
+) -> VerificationResponse:
+    attempt = db.get(TeamVerification, verification_id)
+    if attempt is None:
+        raise ApiError(404, "VERIFICATION_NOT_FOUND", "Verification was not found")
+    build = accessible_build(db, attempt.build_id, identity.user_id)
+    project_access(db, build.project_id, identity.user_id, owner=True)
+    attempt = db.scalar(
+        select(TeamVerification).where(TeamVerification.id == verification_id).with_for_update()
+    )
+    assert attempt is not None
+    if attempt.state in {"QUEUED", "RUNNING"}:
+        attempt.state = "CANCELLED"
+        attempt.phase = "Cancelled"
+        attempt.lease_token = None
+        attempt.lease_until = None
+        verification_event(
+            db,
+            attempt,
+            EventType.VERIFICATION_CANCELLED,
+            "Isolated verification cancelled; no code was published.",
+        )
+        db.commit()
+    return VerificationResponse.model_validate(attempt)
+
+
+@router.get("/team-verifications/{verification_id}", response_model=VerificationResponse)
+def get_verification(
+    verification_id: uuid.UUID, identity: CurrentUser, db: DbSession
+) -> VerificationResponse:
+    attempt = db.get(TeamVerification, verification_id)
+    if attempt is None:
+        raise ApiError(404, "VERIFICATION_NOT_FOUND", "Verification was not found")
+    accessible_build(db, attempt.build_id, identity.user_id)
+    return VerificationResponse.model_validate(attempt)

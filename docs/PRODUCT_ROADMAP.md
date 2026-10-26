@@ -23,8 +23,11 @@ provider capacity the product cannot verify.
   implemented and tested. The App is registered and its server credentials are configured;
   live GitHub authorization succeeded. Selected-repository installation, project linking with explicit sharing consent, and root/text
   browsing were verified live for the owner account. Sign-in's OAuth App grants no repository access.
-- Hosted execution, publication/PR approval, task ownership/comments, shared deployment, and the
-  end-to-end release rehearsal remain incomplete. This is not a public production release.
+- A bounded isolated Node-checks worker and UI are implemented and activated for Testing-2.
+  The approved Portfolio patch passed real isolated dependency installation, lint and build.
+  Full Codex implementation,
+  publication/PR approval, task ownership/comments, shared deployment, and the release rehearsal
+  remain incomplete. This is not a public production release.
 
 ## Release infrastructure constraint
 
@@ -33,8 +36,8 @@ usage billing. The connected Vercel account can be evaluated for a separate Daft
 quota-limited Sandbox execution; current Hobby Sandbox quotas pause creation rather than billing
 overage. Verify account eligibility and quota before provisioning. A free deployment is a bounded
 team pilot, not a promise of always-on service or unlimited builds. Keep the existing portfolio and
-Recall deployments independent. Cloud database, API/worker hosting, isolated execution credentials,
-and publication permissions are still unprovisioned.
+Recall deployments independent. Cloud database, API/worker hosting and publication permissions are
+still unprovisioned. The local team's independent Sandbox credential is configured securely.
 
 ## Direct ChatGPT planning — implemented and live verified
 
@@ -140,11 +143,11 @@ Hosted execution and publication remain separate release gates.
 
 Implemented first slice: workspace-scoped source proposals from a pinned GitHub commit using direct
 ChatGPT inference, a durable queue/leases, explicit owner launch, cancellation, diff review and patch
-download. Live Portfolio generation and patch-application integrity were verified on 26 October;
-no generated application code was executed. Real build events reach the shared mission journal.
-The UI reports tests as not run and
-repository unchanged. See [team-builds.md](team-builds.md). This is not execution or a completed
-hosted build pipeline; the isolated runner and test evidence below remain outstanding.
+download. Live Portfolio generation, patch integrity and isolated lint/build were verified on
+26 October. Real build and verification events reach the shared mission journal. The UI reports
+actual command outcomes and tests not configured when the repository has no test script. The
+repository is unchanged. See [team-builds.md](team-builds.md). Browser acceptance, Codex
+implementation and publication remain separate release gates.
 
 Introduce an isolated runner boundary with per-job workspaces, scoped credentials, bounded
 network/tool policies, resource/time limits, cancellation, recovery, and artifact retention. Keep
@@ -170,8 +173,13 @@ the authenticated account and matching default team. A dedicated `daftar` projec
 (`prj_iw43QJh1fIfgSZsq4K6rc1GMf6Dx`). A real one-vCPU, 2 GB, non-persistent sandbox with a two-minute
 limit and no outbound domains passed a Node/filesystem/network-block smoke check, then was stopped.
 No private repository source was sent in that infrastructure check. This proves infrastructure access
-through the connector; it does not provision Daftar's own persistent execution credential or integrate
-a project build/test pipeline. The latter remains a separate gate.
+through the connector; it does not provision Daftar's own persistent execution credential. The Node verification pipeline is now
+implemented: see [team-verification.md](team-verification.md). It retains command IDs, exit codes/logs,
+separates dependency-only network access from source execution, checks Hobby eligibility, and handles
+cancel/recovery without replay. The owner configured the server token and approved the pinned
+Portfolio source transfer. Its real npm dependency installation, lint and build passed with retained
+logs and exit codes; no test script exists. Configured scripts do not substitute for browser
+acceptance criteria. The API, database and worker still run locally.
 
 ### 5. Finish the Git review loop
 

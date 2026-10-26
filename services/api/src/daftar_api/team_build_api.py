@@ -21,6 +21,7 @@ from daftar_api.models import (
     ProjectRepository,
     TaskCriterionReview,
     TeamBuild,
+    TeamVerification,
 )
 from daftar_api.schemas import EventPayload
 from daftar_api.task_progress import latest_build, task_progress
@@ -38,6 +39,23 @@ from daftar_api.team_build_schemas import (
 from daftar_api.team_build_service import build_event, configured
 
 router = APIRouter(prefix="/api/v1", tags=["team-builds"])
+
+
+def build_response(db: DbSession, build: TeamBuild) -> TeamBuildResponse:
+    response = TeamBuildResponse.model_validate(build)
+    latest = db.scalar(
+        select(TeamVerification)
+        .where(TeamVerification.build_id == build.id)
+        .order_by(TeamVerification.created_at.desc(), TeamVerification.id.desc())
+        .limit(1)
+    )
+    if latest:
+        check = next((item for item in latest.checks if item.get("label") == "test"), None)
+        if check and type(check.get("exit_code")) is int:
+            response.tests = "passed" if check["exit_code"] == 0 else "failed"
+        elif latest.state == "PASSED" and check is None:
+            response.tests = "not_configured"
+    return response
 
 
 def accessible_build(db: DbSession, build_id: uuid.UUID, user_id: uuid.UUID) -> TeamBuild:
@@ -92,7 +110,7 @@ def create_build(
     if prior:
         if prior.plan_id != payload.plan_id:
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", "This request key belongs to another plan")
-        return TeamBuildResponse.model_validate(prior)
+        return build_response(db, prior)
     if not configured(project.workspace_id):
         raise ApiError(
             409, "BUILD_SETUP_REQUIRED", "Configure the workspace's changes worker first"
@@ -139,12 +157,12 @@ def create_build(
         "Reviewable code changes queued; no code has run or been published.",
     )
     db.commit()
-    return TeamBuildResponse.model_validate(build)
+    return build_response(db, build)
 
 
 @router.get("/team-builds/{build_id}", response_model=TeamBuildResponse)
 def get_build(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> TeamBuildResponse:
-    return TeamBuildResponse.model_validate(accessible_build(db, build_id, identity.user_id))
+    return build_response(db, accessible_build(db, build_id, identity.user_id))
 
 
 @router.post("/team-builds/{build_id}/cancel", response_model=TeamBuildResponse)
@@ -167,7 +185,7 @@ def cancel_build(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> T
             "Code generation cancelled; no changes were published.",
         )
         db.commit()
-    return TeamBuildResponse.model_validate(build)
+    return build_response(db, build)
 
 
 @router.get("/team-builds/{build_id}/patch")

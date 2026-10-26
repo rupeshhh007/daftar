@@ -95,6 +95,20 @@ export const ProjectDashboardPage: React.FC = () => {
     "build.cancelled": "Cancelled",
   };
   const buildStatus = latestBuildEvent ? buildStatuses[latestBuildEvent.type] ?? "Not started" : "Not started";
+  const latestVerification = [...events].reverse().find(event =>
+    event.run_id === latestRunId && event.type.startsWith("verification.") &&
+    (!latestBuildEvent || event.run_seq > latestBuildEvent.run_seq) &&
+    (!latestBuildEvent?.payload.build_id || event.payload.build_id === latestBuildEvent.payload.build_id),
+  );
+  const verificationStatuses: Partial<Record<EventEnvelope["type"], string>> = {
+    "verification.queued": "Queued", "verification.started": "Running checks",
+    "verification.completed": "Checks passed", "verification.failed": "Checks stopped",
+    "verification.cancelled": "Cancelled",
+  };
+  const verificationStatus = latestVerification
+    ? latestBuildEvent?.payload.build_id ? verificationStatuses[latestVerification.type] ?? "Review checks" : "Review checks"
+    : "Pending";
+
   useEffect(() => {
     if (!previewMode && latestRunId) setActiveRunId(latestRunId);
   }, [latestRunId, previewMode, setActiveRunId]);
@@ -685,7 +699,7 @@ export const ProjectDashboardPage: React.FC = () => {
                           <span className="text-studio-muted">4. Verify</span>
                         </div>
                         <span className="text-[11px] text-studio-muted">
-                          Pending
+                          {verificationStatus}
                         </span>
                       </div>
                     </div>
@@ -786,7 +800,7 @@ export const ProjectDashboardPage: React.FC = () => {
                           <span className="text-studio-muted">4. Verify</span>
                         </div>
                         <span className="text-[11px] text-studio-muted">
-                          Pending
+                          {verificationStatus}
                         </span>
                       </div>
                     </div>

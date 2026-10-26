@@ -125,6 +125,15 @@ def test_real_persisted_changes_pinned_source_and_tenant_controls(
     assert "diff --git" in result["patch"]
     assert "patch" not in owner.get(f"/api/v1/projects/{pid}/builds").json()["items"][0]
     assert state["model_calls"] == ["BuildFileSelection", "GeneratedChanges"]
+    with SessionLocal() as db:
+        plan_row = db.get(Plan, uuid.UUID(plan))
+        assert plan_row is not None
+        events = db.scalars(
+            select(RunEvent).where(
+                RunEvent.run_id == plan_row.run_id, RunEvent.event_type.like("build.%")
+            )
+        ).all()
+        assert events and all(event.payload["build_id"] == created["id"] for event in events)
     assert owner.get(f"/api/v1/team-builds/{created['id']}/patch").status_code == 200
     assert not any(path for path, _ in state["calls"] if "/git/refs" in path or "/pulls" in path)
 

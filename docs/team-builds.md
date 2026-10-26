@@ -3,8 +3,9 @@
 Daftar can generate reviewable source changes for an approved mission using the workspace's
 linked GitHub repository and explicitly configured ChatGPT account. This is code generation,
 not hosted execution: application dependencies, builds, tests, preview hosting, GitHub publication,
-and deployment do not run in this worker. The UI reports tests as not run and the repository as
-unchanged. Plan approval alone never starts generation.
+and deployment do not run in this worker. Without separate verification, tests remain not run and the repository stays
+unchanged. The [isolated checks worker](team-verification.md) can supply actual command results;
+Build responses then project the latest test outcome. Plan approval alone never starts generation.
 
 ## Operator setup
 

@@ -706,6 +706,9 @@ class BuildWorkerPresence(Base):
         ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
     )
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    execution_last_seen: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class TaskCriterionReview(Base):
@@ -725,6 +728,39 @@ class TaskCriterionReview(Base):
     evidence: Mapped[str] = mapped_column(Text, nullable=False)
     reviewed_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class TeamVerification(TimestampMixin, Base):
+    __tablename__ = "team_verifications"
+    __table_args__ = (
+        UniqueConstraint("build_id", "idempotency_key", name="uq_team_verification_request"),
+        CheckConstraint(
+            "state IN ('QUEUED','RUNNING','PASSED','FAILED','CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+        Index("ix_team_verifications_queue", "state", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    build_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    phase: Mapped[str] = mapped_column(String(100), nullable=False, default="Queued")
+    patch_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_transfer_consented_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    sandbox_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

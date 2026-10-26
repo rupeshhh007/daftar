@@ -19,7 +19,7 @@ export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; m
   const [busy, setBusy] = useState(false);
   const version = useRef(0);
   const lastChange = [...events].reverse().find(event =>
-    event.run_id === missionId && (event.type.startsWith("build.") || event.type === "task.updated"),
+    event.run_id === missionId && (event.type.startsWith("build.") || event.type.startsWith("verification.") || event.type === "task.updated"),
   )?.event_id;
   useEffect(() => {
     const request = ++version.current;

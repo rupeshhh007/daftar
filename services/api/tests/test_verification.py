@@ -1,0 +1,195 @@
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from daftar_api.config import get_settings
+from daftar_api.db import SessionLocal
+from daftar_api.models import BuildWorkerPresence, TeamBuild, TeamVerification
+from daftar_worker import verification_worker as module
+from daftar_worker.execution_provider import SourceBundle
+from daftar_worker.team_build_worker import patch_for
+from daftar_worker.verification_worker import VerificationWorker
+from test_github import github_team as github_team
+from test_team import team_clients as team_clients
+from test_team_builds import build_team as build_team
+from test_team_builds import ready_task_build, task_fixture
+
+
+@pytest.fixture
+def verification_team(
+    build_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> tuple[Any, ...]:
+    for name, value in {
+        "DAFTAR_TEAM_EXECUTION_ENABLED": "true",
+        "DAFTAR_EXECUTION_VERCEL_TOKEN": "fixture-vercel-token",
+        "DAFTAR_EXECUTION_VERCEL_TEAM_ID": "team_fixture",
+        "DAFTAR_EXECUTION_VERCEL_PROJECT_ID": "prj_fixture",
+    }.items():
+        monkeypatch.setenv(name, value)
+    get_settings.cache_clear()
+    task = task_fixture(build_team)
+    build = ready_task_build(build_team, task)
+    with SessionLocal() as db, db.begin():
+        stored = db.get(TeamBuild, uuid.UUID(build["id"]))
+        assert stored is not None
+        stored.patch = patch_for(stored.changes)
+    state: dict[str, Any] = {"calls": [], "failure": False, "cancel": False}
+    files = {
+        "package.json": json.dumps(
+            {"scripts": {"test": "fixture-test", "build": "fixture-build"}}
+        ).encode(),
+        "package-lock.json": b"{}",
+        "src/index.ts": b"new",
+    }
+    monkeypatch.setattr(VerificationWorker, "source", lambda *_: SourceBundle(files, set()))
+
+    class Executor:
+        def __init__(self, *_: Any) -> None:
+            pass
+
+        def create(self, identity: uuid.UUID) -> str:
+            state["calls"].append(("create", str(identity)))
+            return "sbx_fixture"
+
+        def upload(
+            self, session: str, files: dict[str, bytes], *, executable_paths: set[str] | None = None
+        ) -> None:
+            state["calls"].append(("upload", set(files)))
+
+        def network(self, session: str, *, dependencies: bool) -> None:
+            state["calls"].append(("network", dependencies))
+
+        def launch(self, session: str, command: list[str]) -> str:
+            state["calls"].append(("command", command))
+            return "cmd_fixture"
+
+        def wait(self, session: str, command: str, cancelled: Any) -> int:
+            if state.get("revoke"):
+                build_team[5]["selected"] = False
+            if state["cancel"]:
+                build_team[0].post(f"/api/v1/team-verifications/{state['attempt']}/cancel")
+            return 1 if state["failure"] else 0
+
+        def logs(self, *_: Any) -> str:
+            return "Explicit provider fixture output"
+
+        def stop(self, session: str) -> None:
+            state["calls"].append(("stop", session))
+
+    monkeypatch.setattr(module, "VercelExecutor", Executor)
+    with SessionLocal() as db, db.begin():
+        presence = db.get(BuildWorkerPresence, uuid.UUID(build_team[3]))
+        assert presence is not None
+        presence.execution_last_seen = datetime.now(UTC)
+    return (*build_team, build, state)
+
+
+def launch(team: tuple[Any, ...]) -> dict[str, Any]:
+    response = team[0].post(
+        f"/api/v1/team-builds/{team[7]['id']}/verification",
+        json={"idempotency_key": "verification-fixture", "source_transfer_approved": True},
+    )
+    assert response.status_code == 200, response.text
+    result = dict(response.json())
+    team[8]["attempt"] = result["id"]
+    return result
+
+
+def test_verification_is_consented_scoped_idempotent_and_retains_command_evidence(
+    verification_team: tuple[Any, ...],
+) -> None:
+    owner, member, outsider = verification_team[:3]
+    build, state = verification_team[7:]
+    url = f"/api/v1/team-builds/{build['id']}/verification"
+    assert owner.post(url, json={"idempotency_key": "no-consent-fixture"}).status_code == 422
+    assert (
+        member.post(
+            url, json={"idempotency_key": "member-fixture", "source_transfer_approved": True}
+        ).status_code
+        == 403
+    )
+    created = launch(verification_team)
+    assert launch(verification_team)["id"] == created["id"]
+    assert outsider.get(url).status_code == 404
+    assert VerificationWorker().run_once()
+    result = member.get(url).json()["latest"]
+    assert result["state"] == "PASSED"
+    assert owner.get(f"/api/v1/team-builds/{build['id']}").json()["tests"] == "passed"
+    assert [item["label"] for item in result["checks"]] == ["dependencies", "test", "build"]
+    assert all(item["exit_code"] == 0 and item["log"] for item in result["checks"])
+    assert state["calls"][-1] == ("stop", "sbx_fixture")
+    uploads = [value for kind, value in state["calls"] if kind == "upload"]
+    assert "src/index.ts" not in uploads[0] and "src/index.ts" in uploads[1]
+    network_closed = state["calls"].index(("network", False))
+    source_upload = state["calls"].index(("upload", uploads[1]))
+    assert network_closed < source_upload
+    assert (
+        owner.get(f"/api/v1/team-verifications/{created['id']}").json()["patch_digest"]
+        == created["patch_digest"]
+    )
+    assert outsider.get(f"/api/v1/team-verifications/{created['id']}").status_code == 404
+    progress = owner.get(f"/api/v1/plans/{verification_team[6]}/task-progress").json()
+    assert all(
+        item["status"] != "VERIFIED" for task in progress["tasks"] for item in task["criteria"]
+    )
+
+
+def test_failed_command_stops_remaining_checks_and_releases_sandbox(
+    verification_team: tuple[Any, ...],
+) -> None:
+    launch(verification_team)
+    verification_team[8]["failure"] = True
+    assert VerificationWorker().run_once()
+    result = (
+        verification_team[0]
+        .get(f"/api/v1/team-builds/{verification_team[7]['id']}/verification")
+        .json()["latest"]
+    )
+    assert result["state"] == "FAILED" and result["checks"][0]["exit_code"] == 1
+    assert result["checks"][1]["exit_code"] is None
+    assert verification_team[8]["calls"][-1][0] == "stop"
+
+
+def test_cancel_fences_inflight_results_and_stops_the_sandbox(
+    verification_team: tuple[Any, ...],
+) -> None:
+    created = launch(verification_team)
+    verification_team[8]["cancel"] = True
+    assert VerificationWorker().run_once()
+    result = verification_team[0].get(f"/api/v1/team-verifications/{created['id']}").json()
+    assert result["state"] == "CANCELLED"
+    assert verification_team[8]["calls"][-1] == ("stop", "sbx_fixture")
+
+
+def test_expired_execution_is_interrupted_and_never_replays_commands(
+    verification_team: tuple[Any, ...],
+) -> None:
+    created = launch(verification_team)
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamVerification, uuid.UUID(created["id"]))
+        assert row is not None
+        row.state = "RUNNING"
+        row.sandbox_id = "sbx_interrupted"
+        row.lease_token = uuid.uuid4()
+        row.lease_until = datetime.now(UTC) - timedelta(minutes=1)
+    assert VerificationWorker().run_once() is False
+    result = verification_team[0].get(f"/api/v1/team-verifications/{created['id']}").json()
+    assert result["state"] == "INTERRUPTED"
+    assert verification_team[8]["calls"] == [("stop", "sbx_interrupted")]
+
+
+def test_revoked_github_access_blocks_full_source_upload(
+    verification_team: tuple[Any, ...],
+) -> None:
+    created = launch(verification_team)
+    verification_team[8]["revoke"] = True
+    assert VerificationWorker().run_once()
+    result = verification_team[0].get(f"/api/v1/team-verifications/{created['id']}").json()
+    assert result["state"] == "FAILED"
+    uploads = [value for kind, value in verification_team[8]["calls"] if kind == "upload"]
+    assert len(uploads) == 1 and "src/index.ts" not in uploads[0]
+    assert verification_team[8]["calls"][-1] == ("stop", "sbx_fixture")
