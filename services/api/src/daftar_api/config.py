@@ -26,6 +26,42 @@ class Settings(BaseSettings):
     auth_callback_url: str = "http://localhost:8002/api/v1/auth/callback"
     auth_github_enabled: bool = False
     web_app_url: str = "http://localhost:5175"
+    github_app_id: int | None = Field(default=None, gt=0)
+    github_app_slug: str | None = Field(default=None, pattern=r"^[a-z0-9-]{1,100}$")
+    github_client_id: str | None = None
+    github_client_secret: SecretStr | None = None
+    github_token_key: SecretStr | None = None
+    github_callback_url: str = "http://localhost:8002/api/v1/github/auth/callback"
+
+    @model_validator(mode="after")
+    def validate_github(self) -> Settings:
+        values = [
+            self.github_app_id,
+            self.github_app_slug,
+            self.github_client_id,
+            self.github_client_secret,
+            self.github_token_key,
+        ]
+        if any(values):
+            if not all(values):
+                raise ValueError("GitHub repository integration requires all GitHub App settings")
+            from urllib.parse import urlparse
+
+            from cryptography.fernet import Fernet
+
+            assert self.github_token_key is not None
+            Fernet(self.github_token_key.get_secret_value().encode())
+            target = urlparse(self.github_callback_url)
+            if (
+                target.scheme not in {"https", "http"}
+                or not target.hostname
+                or target.username
+                or target.query
+                or target.fragment
+                or (target.scheme == "http" and target.hostname not in {"localhost", "127.0.0.1"})
+            ):
+                raise ValueError("GitHub callback requires HTTPS except on loopback")
+        return self
 
     @model_validator(mode="after")
     def validate_hosted_auth(self) -> Settings:

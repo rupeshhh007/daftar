@@ -10,6 +10,8 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { api } from "../api/client";
+import { RepositoryBrowser } from "../components/RepositoryBrowser";
+import { useAuth } from "../context/AuthContext";
 import { ProjectReferenceIndex } from "../components/ProjectReferenceIndex";
 import { ProjectSettingsSheet } from "../components/ProjectSettingsSheet";
 import { SubsectionArt } from "../components/SubsectionArt";
@@ -26,6 +28,7 @@ import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import type { AgentRole, RunResponse } from "../types";
 
 export const ProjectDashboardPage: React.FC = () => {
+  const auth = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { projectId } = useParams<{ projectId: string }>();
@@ -987,7 +990,15 @@ export const ProjectDashboardPage: React.FC = () => {
           <SubsectionArt kind="recorder" />
         </div>
       )}
-      {activeTab === "files" && <ProjectReferenceIndex />}
+      {activeTab === "files" &&
+        (auth?.enabled && !previewMode ? (
+          <RepositoryBrowser
+            key={effectiveProjectId}
+            projectId={effectiveProjectId}
+          />
+        ) : (
+          <ProjectReferenceIndex />
+        ))}
       {activeTab === "settings" && (
         <ProjectSettingsSheet project={currentProject} />
       )}

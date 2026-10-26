@@ -11,6 +11,7 @@ import {
 } from "../api/teamClient";
 import { AuthProvider } from "../context/AuthContext";
 import { AuthGate } from "../components/AuthGate";
+import { githubApi } from "../api/githubClient";
 import { TeamPage } from "../pages/TeamPage";
 
 const signed: AuthSession = {
@@ -59,6 +60,10 @@ describe("Team accounts", () => {
       setItem: (key: string, value: string) => retryValues.set(key, value),
     });
     vi.spyOn(teamApi, "signInOptions").mockResolvedValue({ github: false });
+    vi.spyOn(githubApi, "status").mockResolvedValue({
+      configured: false,
+      connected: false,
+    });
     vi.spyOn(teamApi, "session").mockResolvedValue(signed);
     vi.spyOn(teamApi, "workspace").mockResolvedValue(detail);
   });

@@ -3336,3 +3336,34 @@ body {
 .team-entry [role=alert], .team-page [role=alert] { color: #9d253c; overflow-wrap: anywhere; }
 .team-entry .subsection-art, .team-document .subsection-art { max-width: 560px; width: 100%; }
 @media(max-width: 760px) { .team-entry, .team-document { grid-template-columns: 1fr; } .team-entry > .subsection-art, .team-document > .subsection-art { display: none; } .team-page { padding-top: 64px; } .team-invite-row { flex-direction: column; align-items: stretch; } .team-masthead h1 { flex-basis: 100%; } }
+
+.github-connection { padding: 24px; margin: 16px 0 28px; border: 1.5px solid #25251f; border-radius: 18px; background: #f5f1de; box-shadow: 4px 4px 0 #e7ce59; }
+.repo-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.repo-toolbar h2 { font-family:var(--font-display, Georgia, serif); font-size:24px; margin:0; overflow-wrap:anywhere; }
+.repo-account { margin-left:auto; font-size:14px; }
+.repo-actions { display:flex; flex-wrap:wrap; align-items:center; gap:20px; margin-top:20px; }
+.repository-browser { padding:8px 0 32px; min-width:0; }
+.repository-browser [role=alert], .github-connection [role=alert] { color:#9d253c; }
+.repo-onboarding { display:grid; grid-template-columns:1fr minmax(180px,.65fr); gap:28px; align-items:center; padding:28px 12px; }
+.repo-onboarding .subsection-art { width:100%; max-width:350px; }
+.repo-search { display:flex; align-items:center; gap:12px; padding:12px 16px; margin:24px 0 12px; border:1.5px solid #25251f; border-radius:30px; }
+.repo-search input { min-width:0; flex:1; background:transparent; border:0; outline-offset:6px; }
+.repo-picker, .repo-files { list-style:none; margin:16px 0; padding:0; border:1.5px solid #25251f; border-radius:16px; overflow:hidden; }
+.repo-picker li+li, .repo-files li+li { border-top:1px solid rgba(37,37,31,.2); }
+.repo-picker button, .repo-files button { display:flex; align-items:center; gap:14px; text-align:left; width:100%; padding:16px 20px; background:#f5f1de; transition:background 150ms ease; }
+.repo-picker button:hover, .repo-files button:hover { background:#eee366; }
+.repo-picker button span, .repo-files button span:first-of-type { flex:1; overflow-wrap:anywhere; min-width:0; }
+.repo-files button:focus-visible, .repo-picker button:focus-visible { outline:3px solid #275be5; outline-offset:-4px; }
+.repo-size, .repo-revision { font-family:monospace; font-size:12px; color:#58574e; }
+.repo-revision { display:flex; align-items:center; justify-content:space-between; padding:12px 4px; }
+.repo-breadcrumbs { display:flex; gap:6px; flex-wrap:wrap; margin:24px 0 0; }
+.repo-breadcrumbs button { padding:7px 10px; border:1px solid #25251f; border-radius:8px; background:#f5f1de; overflow-wrap:anywhere; }
+.repo-breadcrumbs button:last-child { background:#eee366; }
+.repo-code { max-height:65vh; overflow:auto; margin:0; padding:24px; border:1.5px solid #25251f; border-radius:16px; background:#f5f1de; font-size:13px; line-height:1.75; tab-size:2; white-space:pre; }
+.repo-disconnect { padding:20px; margin-top:20px; border:1px solid #25251f; border-radius:12px; background:#f2d5df; }
+.repo-disconnect p { margin-bottom:16px; }
+.repo-disconnect button+button { margin-left:20px; }
+.repo-error { padding:16px 0; }
+.repo-error button { margin-top:12px; }
+@media(max-width:680px) { .repo-onboarding { grid-template-columns:1fr; padding:20px 0; } .repo-onboarding .subsection-art { display:none; } .repo-toolbar h2 { font-size:20px; flex:1; } .repo-toolbar .studio-select { max-width:100%; } .repo-code { padding:16px; font-size:12px; } .github-connection { padding:18px; } }
+@media(prefers-reduced-motion:reduce) { .repo-picker button, .repo-files button { transition:none; } }

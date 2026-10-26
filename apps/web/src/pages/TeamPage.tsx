@@ -4,6 +4,7 @@ import { Copy, Check, LogOut, Plus, X } from "lucide-react";
 import { teamApi, type WorkspaceDetail } from "../api/teamClient";
 import { useAuth } from "../context/AuthContext";
 import { StudioSelect } from "../components/StudioSelect";
+import { GitHubConnectionPanel } from "../components/GitHubConnectionPanel";
 import { SubsectionArt } from "../components/SubsectionArt";
 
 export function CreateWorkspacePage() {
@@ -227,6 +228,7 @@ export function TeamPage() {
       <div className="team-document">
         <div>
           <p className="team-account">{auth.session?.user?.email}</p>
+          <GitHubConnectionPanel />
           {error && <p role="alert">{error}</p>}
           {!detail && !error && <p role="status">Loading team…</p>}
           {detail && (

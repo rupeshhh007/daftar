@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -139,6 +140,51 @@ class Project(TimestampMixin, Base):
         back_populates="project", cascade="all, delete-orphan", order_by="Agent.created_at"
     )
     runs: Mapped[list[Run]] = relationship(back_populates="project")
+
+
+class GitHubConnection(TimestampMixin, Base):
+    __tablename__ = "github_connections"
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    connected_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    github_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    login: Mapped[str] = mapped_column(String(100), nullable=False)
+    access_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    refresh_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class GitHubConnectAttempt(TimestampMixin, Base):
+    __tablename__ = "github_connect_attempts"
+    state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    nonce_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    session_hash: Mapped[str] = mapped_column(
+        ForeignKey("user_sessions.token_hash", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    code_verifier: Mapped[str] = mapped_column(String(100), nullable=False)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProjectRepository(TimestampMixin, Base):
+    __tablename__ = "project_repositories"
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    installation_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repository_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    default_branch: Mapped[str] = mapped_column(String(255), nullable=False)
 
 
 class Agent(TimestampMixin, Base):
