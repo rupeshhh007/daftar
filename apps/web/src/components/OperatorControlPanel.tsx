@@ -21,7 +21,7 @@ export const OperatorControlPanel: React.FC<OperatorControlPanelProps> = ({
   className = "",
 }) => {
   return (
-    <div className={`space-y-4 font-sans ${className}`}>
+    <div className={`operator-sheets space-y-4 font-sans ${className}`}>
       {/* 1. Bencho-style Access Request Card for Operator Gate */}
       {pendingApproval ? (
         <AccessRequestCard
@@ -33,11 +33,8 @@ export const OperatorControlPanel: React.FC<OperatorControlPanelProps> = ({
         <div className="rounded-2xl bg-studio-paper border border-studio-line p-4 text-xs text-studio-muted">
           <div className="flex items-center gap-2 text-studio-ink font-bold mb-1">
             <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            <span>Human-in-the-Loop Operator Guard</span>
+            <span>No pending approvals</span>
           </div>
-          <p className="leading-relaxed text-studio-muted">
-            No approvals currently waiting. When Codex requests command or file execution, explicit approval controls appear here.
-          </p>
 
           {resolvedApprovals.length > 0 && (
             <div className="mt-3 pt-3 border-t border-studio-line space-y-1.5">
@@ -45,9 +42,16 @@ export const OperatorControlPanel: React.FC<OperatorControlPanelProps> = ({
                 Recent decisions ({resolvedApprovals.length})
               </div>
               {resolvedApprovals.slice(-3).map((a) => (
-                <div key={a.id} className="flex items-center justify-between text-[11px] py-1 font-mono">
+                <div
+                  key={a.id}
+                  className="flex items-center justify-between text-[11px] py-1 font-mono"
+                >
                   <span className="truncate max-w-[140px] text-studio-ink/80">
-                    {a.command ? (Array.isArray(a.command) ? a.command[0] : a.command) : "File change"}
+                    {a.command
+                      ? Array.isArray(a.command)
+                        ? a.command[0]
+                        : a.command
+                      : "File change"}
                   </span>
                   <span
                     className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-sans font-bold ${
@@ -65,10 +69,10 @@ export const OperatorControlPanel: React.FC<OperatorControlPanelProps> = ({
         </div>
       )}
 
-      {/* 2. Session Limits Card matching Reference 02 / 03 */}
+      {/* 2. Permissions Card matching Reference 02 / 03 */}
       <div className="rounded-2xl bg-studio-paper border border-studio-line p-4">
         <div className="text-[10px] font-bold uppercase tracking-wider text-studio-muted mb-3">
-          Session Limits
+          Permissions
         </div>
         <div className="space-y-2 text-xs">
           <div className="flex items-center justify-between py-0.5">
@@ -94,18 +98,6 @@ export const OperatorControlPanel: React.FC<OperatorControlPanelProps> = ({
             </span>
           </div>
         </div>
-      </div>
-
-      {/* 3. Brand Editorial Stamp matching Reference 02 / 03 */}
-      <div className="p-4 rounded-2xl border border-studio-line bg-gradient-to-b from-studio-paper to-studio-paper">
-        <div className="font-serif text-xl font-bold tracking-tight text-studio-ink leading-snug">
-          Your code.
-          <br />
-          <span className="text-studio-blue">Your decisions.</span>
-        </div>
-        <p className="text-[11px] text-studio-muted mt-1 font-sans">
-          Milestone 1 strict human-in-the-loop guarantee.
-        </p>
       </div>
     </div>
   );

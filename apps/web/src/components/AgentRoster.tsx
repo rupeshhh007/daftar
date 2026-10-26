@@ -6,10 +6,12 @@ import { AgentPixelAvatar } from "./AgentPixelAvatar";
 
 interface AgentRosterProps {
   theme?: "paper" | "dark";
+  showTitle?: boolean;
 }
 
 export const AgentRoster: React.FC<AgentRosterProps> = ({
   theme = "paper",
+  showTitle = true,
 }) => {
   const { agents } = useProjects();
   const { agentsState, selectedAgentId, selectAgent } = useOffice();
@@ -24,32 +26,48 @@ export const AgentRoster: React.FC<AgentRosterProps> = ({
           : "border border-studio-line bg-studio-paper rounded-xl p-5 space-y-3 font-sans"
       }
     >
-      <div
-        className={`flex items-center justify-between pb-2 border-b ${
-          isPaper ? "border-studio-line" : "border-studio-line"
-        }`}
-      >
-        <h3
-          className={`font-bold text-sm ${
-            isPaper ? "font-serif text-lg text-studio-ink" : "text-studio-ink"
-          }`}
-        >
-          Agent Team
-        </h3>
-        <span
-          className={`text-xs ${
-            isPaper ? "font-mono text-studio-muted" : "text-studio-muted"
-          }`}
-        >
-          {agents.length} agents
-        </span>
-      </div>
-
+      {showTitle && (
+        <>
+          <div
+            className={`flex items-center justify-between pb-2 border-b ${
+              isPaper ? "border-studio-line" : "border-studio-line"
+            }`}
+          >
+            <h3
+              className={`font-bold text-sm ${
+                isPaper
+                  ? "font-serif text-lg text-studio-ink"
+                  : "text-studio-ink"
+              }`}
+            >
+              Agent Team
+            </h3>
+            <span
+              className={`text-xs ${
+                isPaper ? "font-mono text-studio-muted" : "text-studio-muted"
+              }`}
+            >
+              {agents.length} agents
+            </span>
+          </div>
+        </>
+      )}
       <div className="space-y-1">
         {agents.map((agent) => {
           const liveState = agentsState[agent.id];
           const isSelected = selectedAgentId === agent.id;
-          const isWorking = liveState?.status === "ACTIVE";
+          const status =
+            liveState?.status || (agent.enabled ? "IDLE" : "NOT_ACTIVATED");
+          const statusLabel =
+            status === "ACTIVE"
+              ? "Working"
+              : status === "WAITING_FOR_APPROVAL"
+                ? "Awaiting approval"
+                : status === "NOT_ACTIVATED"
+                  ? "Inactive"
+                  : status === "ERROR"
+                    ? "Error"
+                    : "Idle";
 
           return (
             <button
@@ -104,12 +122,14 @@ export const AgentRoster: React.FC<AgentRosterProps> = ({
                 >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      isWorking ? "bg-blue-500 animate-pulse" : "bg-emerald-500"
+                      status === "ACTIVE"
+                        ? "bg-blue-500"
+                        : status === "WAITING_FOR_APPROVAL"
+                          ? "bg-amber-500"
+                          : "bg-studio-muted"
                     }`}
                   />
-                  <span className="capitalize">
-                    {isWorking ? "Working" : "Idle"}
-                  </span>
+                  <span className="capitalize">{statusLabel}</span>
                 </div>
                 <ArrowUpRight
                   className="w-4 h-4 text-studio-muted"

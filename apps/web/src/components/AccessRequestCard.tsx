@@ -1,5 +1,14 @@
 import React, { useState } from "react";
-import { ShieldAlert, Terminal, Check, X, ChevronDown, ChevronUp, Copy, Lock } from "lucide-react";
+import {
+  ShieldAlert,
+  Terminal,
+  Check,
+  X,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Lock,
+} from "lucide-react";
 import type { ToolApprovalResponse } from "../types";
 import { useToast } from "../context/ToastContext";
 
@@ -52,7 +61,7 @@ export const AccessRequestCard: React.FC<AccessRequestCardProps> = ({
 
   return (
     <div
-      className={`rounded-2xl bg-studio-paper border-2 border-studio-blue text-studio-ink shadow-xl overflow-hidden transition-all duration-200 select-none ${className}`}
+      className={`access-slip rounded-2xl bg-studio-paper border-2 border-studio-blue text-studio-ink shadow-xl overflow-hidden transition-all duration-200 select-none ${className}`}
     >
       {/* Top Header Pill / Bar */}
       <div
@@ -73,17 +82,24 @@ export const AccessRequestCard: React.FC<AccessRequestCardProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-studio-muted font-mono truncate">
-              {pendingApproval.reason || "Operator approval required for tool command execution."}
+              {pendingApproval.reason ||
+                "Operator approval required for tool command execution."}
             </p>
           </div>
         </div>
 
         <button
           type="button"
-          aria-label={isExpanded ? "Collapse access request" : "Expand access request"}
+          aria-label={
+            isExpanded ? "Collapse access request" : "Expand access request"
+          }
           className="p-1 rounded-md text-studio-muted hover:text-studio-ink shrink-0 ml-2"
         >
-          {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          {isExpanded ? (
+            <ChevronUp className="w-4 h-4" />
+          ) : (
+            <ChevronDown className="w-4 h-4" />
+          )}
         </button>
       </div>
 
@@ -96,14 +112,18 @@ export const AccessRequestCard: React.FC<AccessRequestCardProps> = ({
               <div className="flex items-center justify-between text-[10px] font-mono text-studio-muted uppercase">
                 <span className="flex items-center gap-1.5 text-studio-blue font-bold">
                   <Terminal className="w-3 h-3" />
-                  <span>Requested Command</span>
+                  <span>Command</span>
                 </span>
                 <button
                   type="button"
                   onClick={handleCopy}
                   className="hover:text-studio-ink flex items-center gap-1 transition-colors"
                 >
-                  {copiedCmd ? <Check className="w-3 h-3 text-[#2BB864]" /> : <Copy className="w-3 h-3" />}
+                  {copiedCmd ? (
+                    <Check className="w-3 h-3 text-[#2BB864]" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
                   <span>{copiedCmd ? "Copied" : "Copy"}</span>
                 </button>
               </div>

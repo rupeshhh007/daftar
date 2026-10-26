@@ -26,7 +26,10 @@ interface DiffLine {
   newLineNumber?: number;
 }
 
-function extractHeaderPaths(headerLine: string): { oldPath: string; newPath: string } {
+function extractHeaderPaths(headerLine: string): {
+  oldPath: string;
+  newPath: string;
+} {
   // Check if paths are enclosed in quotes e.g. diff --git "a/path space" "b/path space"
   const quotedGitMatch = headerLine.match(/diff --git "a\/(.*?)" "b\/(.*?)"/);
   if (quotedGitMatch) {
@@ -37,28 +40,39 @@ function extractHeaderPaths(headerLine: string): { oldPath: string; newPath: str
     return { oldPath: plainGitMatch[1], newPath: plainGitMatch[2] };
   }
   // Check --no-index /dev/null "path"
-  const noIndexQuoted = headerLine.match(/diff --no-index (?:(?:"\/dev\/null")|\/dev\/null)\s+"(.*)"/);
+  const noIndexQuoted = headerLine.match(
+    /diff --no-index (?:(?:"\/dev\/null")|\/dev\/null)\s+"(.*)"/,
+  );
   if (noIndexQuoted) {
     return { oldPath: "", newPath: noIndexQuoted[1] };
   }
-  const noIndexPlain = headerLine.match(/diff --no-index (?:(?:"\/dev\/null")|\/dev\/null)\s+(\S+)/);
+  const noIndexPlain = headerLine.match(
+    /diff --no-index (?:(?:"\/dev\/null")|\/dev\/null)\s+(\S+)/,
+  );
   if (noIndexPlain) {
     return { oldPath: "", newPath: noIndexPlain[1] };
   }
   const stripped = headerLine.replace(/^diff --(?:git|no-index)\s+/, "");
   const parts = stripped.split(" ");
   return {
-    oldPath: parts[0]?.replace(/^a\//, "").replace(/^"/, "").replace(/"$/, "") || "",
-    newPath: parts[1]?.replace(/^b\//, "").replace(/^"/, "").replace(/"$/, "") || "",
+    oldPath:
+      parts[0]?.replace(/^a\//, "").replace(/^"/, "").replace(/"$/, "") || "",
+    newPath:
+      parts[1]?.replace(/^b\//, "").replace(/^"/, "").replace(/"$/, "") || "",
   };
 }
 
-export function parseUnifiedDiff(rawDiff: string, rawStat?: string | null): DiffFile[] {
+export function parseUnifiedDiff(
+  rawDiff: string,
+  rawStat?: string | null,
+): DiffFile[] {
   const files: DiffFile[] = [];
 
   if (rawDiff && rawDiff.trim()) {
     // Split on diff header boundaries
-    const rawFiles = rawDiff.split(/(?=^diff --(?:git|no-index) )/m).filter(Boolean);
+    const rawFiles = rawDiff
+      .split(/(?=^diff --(?:git|no-index) )/m)
+      .filter(Boolean);
 
     for (const rawFile of rawFiles) {
       const lines = rawFile.split("\n");
@@ -79,10 +93,18 @@ export function parseUnifiedDiff(rawDiff: string, rawStat?: string | null): Diff
 
         if (line.startsWith("rename from ")) {
           status = "RENAMED";
-          oldPath = line.replace(/^rename from\s+/, "").trim().replace(/^"/, "").replace(/"$/, "");
+          oldPath = line
+            .replace(/^rename from\s+/, "")
+            .trim()
+            .replace(/^"/, "")
+            .replace(/"$/, "");
         } else if (line.startsWith("rename to ")) {
           status = "RENAMED";
-          newPath = line.replace(/^rename to\s+/, "").trim().replace(/^"/, "").replace(/"$/, "");
+          newPath = line
+            .replace(/^rename to\s+/, "")
+            .trim()
+            .replace(/^"/, "")
+            .replace(/"$/, "");
         } else if (line.startsWith("similarity index ")) {
           status = "RENAMED";
         } else if (line.startsWith("new file mode ")) {
@@ -175,8 +197,12 @@ export function parseUnifiedDiff(rawDiff: string, rawStat?: string | null): Diff
 
   // Parse rawStat manifest fallback if available e.g. "Changed files (ignored files excluded):"
   if (rawStat && rawStat.includes("Changed files (ignored files excluded):")) {
-    const manifestSection = rawStat.split("Changed files (ignored files excluded):")[1] || "";
-    const manifestLines = manifestSection.split("\n\n")[0].split("\n").filter(Boolean);
+    const manifestSection =
+      rawStat.split("Changed files (ignored files excluded):")[1] || "";
+    const manifestLines = manifestSection
+      .split("\n\n")[0]
+      .split("\n")
+      .filter(Boolean);
 
     for (const mLine of manifestLines) {
       if (!mLine.includes("\t")) continue;
@@ -207,7 +233,10 @@ export function parseUnifiedDiff(rawDiff: string, rawStat?: string | null): Diff
 
       // Check if this file is already parsed from diff text
       const alreadyParsed = files.some(
-        (f) => f.newPath === newPath || f.oldPath === oldPath || f.path === displayPath
+        (f) =>
+          f.newPath === newPath ||
+          f.oldPath === oldPath ||
+          f.path === displayPath,
       );
 
       if (!alreadyParsed && displayPath) {
@@ -228,8 +257,15 @@ export function parseUnifiedDiff(rawDiff: string, rawStat?: string | null): Diff
   return files;
 }
 
-export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, className = "" }) => {
-  const files = useMemo(() => parseUnifiedDiff(diffText || "", diffStat), [diffText, diffStat]);
+export const DiffViewer: React.FC<DiffViewerProps> = ({
+  diffText,
+  diffStat,
+  className = "",
+}) => {
+  const files = useMemo(
+    () => parseUnifiedDiff(diffText || "", diffStat),
+    [diffText, diffStat],
+  );
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
   const [fileListMode, setFileListMode] = useState<"tree" | "flat">("tree");
 
@@ -244,18 +280,24 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
 
   if (files.length === 0) {
     return (
-      <div className={`p-8 text-center text-studio-muted bg-studio-paper rounded-2xl border border-studio-line ${className}`}>
+      <div
+        className={`p-8 text-center text-studio-muted bg-studio-paper rounded-2xl border border-studio-line ${className}`}
+      >
         <FileCode className="w-8 h-8 mx-auto mb-2.5 opacity-40 text-studio-ink" />
-        <p className="text-sm font-medium text-studio-ink/80">No modified files to inspect</p>
-        <p className="text-xs text-studio-muted mt-1 font-mono">
-          {diffStat ? diffStat : "Workspace diff evidence will appear here as Codex inspects and edits code."}
+        <p className="text-sm font-medium text-studio-ink/80">
+          No modified files to inspect
         </p>
+        {diffStat && (
+          <p className="text-xs text-studio-muted mt-1 font-mono">{diffStat}</p>
+        )}
       </div>
     );
   }
 
   return (
-    <div className={`flex flex-col bg-studio-paper border border-studio-line rounded-2xl overflow-hidden font-mono text-xs ${className}`}>
+    <div
+      className={`flex flex-col bg-studio-paper border border-studio-line rounded-2xl overflow-hidden font-mono text-xs ${className}`}
+    >
       {/* File Navigation & Header matching Reference 02 / 03 */}
       <div className="flex items-center justify-between px-4 py-2.5 bg-studio-paper border-b border-studio-line">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -268,10 +310,10 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
               activeFile?.status === "NEW"
                 ? "bg-studio-paper text-studio-ink"
                 : activeFile?.status === "DELETED"
-                ? "bg-studio-paper text-studio-ink"
-                : activeFile?.status === "RENAMED"
-                ? "bg-amber-50/60 text-amber-700 border border-amber-500/20"
-                : "bg-studio-paper text-studio-muted"
+                  ? "bg-studio-paper text-studio-ink"
+                  : activeFile?.status === "RENAMED"
+                    ? "bg-amber-50/60 text-amber-700 border border-amber-500/20"
+                    : "bg-studio-paper text-studio-muted"
             }`}
           >
             {activeFile?.status}
@@ -304,7 +346,9 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
             <button
               type="button"
               disabled={selectedFileIdx === 0}
-              onClick={() => setSelectedFileIdx((prev) => Math.max(0, prev - 1))}
+              onClick={() =>
+                setSelectedFileIdx((prev) => Math.max(0, prev - 1))
+              }
               className="p-1 hover:text-studio-ink disabled:opacity-30 transition-colors"
               title="Previous file"
             >
@@ -313,7 +357,11 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
             <button
               type="button"
               disabled={selectedFileIdx >= files.length - 1}
-              onClick={() => setSelectedFileIdx((prev) => Math.min(files.length - 1, prev + 1))}
+              onClick={() =>
+                setSelectedFileIdx((prev) =>
+                  Math.min(files.length - 1, prev + 1),
+                )
+              }
               className="p-1 hover:text-studio-ink disabled:opacity-30 transition-colors"
               title="Next file"
             >
@@ -327,9 +375,12 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
       {activeFile?.isBinary ? (
         <div className="p-8 text-center text-studio-muted bg-studio-paper border-b border-studio-line/40 space-y-2">
           <FileCode className="w-8 h-8 mx-auto text-studio-blue/60" />
-          <p className="text-sm font-semibold text-studio-ink">Binary file — diff not rendered inline</p>
+          <p className="text-sm font-semibold text-studio-ink">
+            Binary file — diff not rendered inline
+          </p>
           <p className="text-xs text-studio-muted font-sans max-w-md mx-auto">
-            This file is recorded in the retained workspace manifest. Binary patch data is preserved by the runtime.
+            This file is recorded in the retained workspace manifest. Binary
+            patch data is preserved by the runtime.
           </p>
         </div>
       ) : activeFile?.lines && activeFile.lines.length > 0 ? (
@@ -339,7 +390,10 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
               {activeFile.lines.map((line, idx) => {
                 if (line.type === "hunk-header") {
                   return (
-                    <tr key={idx} className="bg-studio-paper text-studio-muted select-none text-[11px]">
+                    <tr
+                      key={idx}
+                      className="bg-studio-paper text-studio-muted select-none text-[11px]"
+                    >
                       <td colSpan={3} className="px-4 py-1 italic font-mono">
                         {line.content}
                       </td>
@@ -357,8 +411,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                       isAdd
                         ? "bg-studio-paper/60 text-studio-ink"
                         : isDelete
-                        ? "bg-studio-paper/60 text-studio-ink"
-                        : "text-studio-ink/90 hover:bg-studio-paper/40"
+                          ? "bg-studio-paper/60 text-studio-ink"
+                          : "text-studio-ink/90 hover:bg-studio-paper/40"
                     }`}
                   >
                     {/* Old line number */}
@@ -384,7 +438,9 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
         </div>
       ) : (
         <div className="p-8 text-center text-studio-muted bg-studio-paper border-b border-studio-line/40">
-          <p className="text-xs text-studio-muted">No line modifications to display for this file.</p>
+          <p className="text-xs text-studio-muted">
+            No line modifications to display for this file.
+          </p>
         </div>
       )}
 
@@ -400,7 +456,9 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                 type="button"
                 onClick={() => setFileListMode("tree")}
                 className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                  fileListMode === "tree" ? "bg-studio-paper text-studio-blue font-bold" : "text-studio-muted hover:text-studio-ink"
+                  fileListMode === "tree"
+                    ? "bg-studio-paper text-studio-blue font-bold"
+                    : "text-studio-muted hover:text-studio-ink"
                 }`}
               >
                 Tree
@@ -409,7 +467,9 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                 type="button"
                 onClick={() => setFileListMode("flat")}
                 className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                  fileListMode === "flat" ? "bg-studio-paper text-studio-blue font-bold" : "text-studio-muted hover:text-studio-ink"
+                  fileListMode === "flat"
+                    ? "bg-studio-paper text-studio-blue font-bold"
+                    : "text-studio-muted hover:text-studio-ink"
                 }`}
               >
                 Flat
@@ -439,7 +499,13 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                 >
                   <div className="flex items-center gap-2 truncate">
                     <span className="font-bold">
-                      {file.status === "NEW" ? "+" : file.status === "DELETED" ? "-" : file.status === "RENAMED" ? "→" : "○"}
+                      {file.status === "NEW"
+                        ? "+"
+                        : file.status === "DELETED"
+                          ? "-"
+                          : file.status === "RENAMED"
+                            ? "→"
+                            : "○"}
                     </span>
                     <span className="truncate">{file.path}</span>
                   </div>
@@ -454,10 +520,10 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({ diffText, diffStat, clas
                         file.status === "RENAMED"
                           ? "text-amber-700 font-bold"
                           : file.status === "NEW"
-                          ? "text-studio-ink"
-                          : file.status === "DELETED"
-                          ? "text-studio-ink"
-                          : "text-studio-muted"
+                            ? "text-studio-ink"
+                            : file.status === "DELETED"
+                              ? "text-studio-ink"
+                              : "text-studio-muted"
                       }`}
                     >
                       {file.status}

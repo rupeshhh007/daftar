@@ -1,119 +1,72 @@
 import React from "react";
+import { SubsectionArt } from "./SubsectionArt";
 import { X } from "lucide-react";
 import { useOffice } from "../context/OfficeContext";
 import { AgentPixelAvatar } from "./AgentPixelAvatar";
 import { StatusBadge } from "./StatusBadge";
 
-export const AgentDetailsPanel: React.FC = () => {
+export const AgentDetailsPanel: React.FC<{ showEmpty?: boolean }> = ({
+  showEmpty = false,
+}) => {
   const { selectedAgent, selectAgent, events } = useOffice();
-
-  if (!selectedAgent) return null;
-
-  const roleDescriptions: Record<string, string> = {
-    MANAGER:
-      "Directs mission scoping, architectural outlines, and coordinates autonomous agent execution.",
-    PRODUCT_MANAGER:
-      "Decomposes goals into verifiable user stories, task breakdowns, and acceptance criteria.",
-    ENGINEER:
-      "Implements features, writes code, and builds solutions. (Preserved as unactivated in Milestone 1).",
-    REVIEWER:
-      "Performs code review, inspects syntax diffs, and ensures quality gates. (Milestone 3 review agent).",
-  };
-
-  // Filter events related to this agent or run
+  if (!selectedAgent)
+    return showEmpty ? (
+      <div className="agent-unselected" aria-hidden="true">
+        <SubsectionArt kind="directory" />
+      </div>
+    ) : null;
   const agentEvents = events.filter(
-    (e) => e.agent_id === selectedAgent.id || e.payload.role === selectedAgent.role
+    (event) =>
+      event.agent_id === selectedAgent.id ||
+      event.payload.role === selectedAgent.role,
   );
-
   return (
-    <div className="border border-brand-accent bg-workspace-surface p-5 shadow-neo-dark w-full flex flex-col space-y-4 animate-in fade-in duration-150">
-      {/* Inspector Header */}
-      <div className="flex items-start justify-between pb-3 border-b border-workspace-border">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-12 bg-workspace-bg border border-workspace-border flex items-center justify-center p-1 shrink-0 overflow-hidden">
-            <AgentPixelAvatar role={selectedAgent.role} size={32} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-sans font-bold text-base text-workspace-text">
-                {selectedAgent.displayName}
-              </h3>
-              <StatusBadge status={selectedAgent.status} type="agent" size="sm" />
-            </div>
-            <div className="text-[11px] font-mono text-workspace-muted mt-0.5">
-              {selectedAgent.stationName}
-            </div>
-          </div>
+    <section
+      key={selectedAgent.id}
+      className="agent-dossier subsection-enter"
+      aria-label={`${selectedAgent.displayName} details`}
+    >
+      <header>
+        <AgentPixelAvatar role={selectedAgent.role} variant="face" size={48} />
+        <div>
+          <h3>{selectedAgent.displayName}</h3>
+          <StatusBadge status={selectedAgent.status} type="agent" size="sm" />
         </div>
-
         <button
           type="button"
+          className="icon-button"
           onClick={() => selectAgent(null)}
-          className="text-workspace-muted hover:text-studio-ink p-1 rounded hover:bg-workspace-card transition-colors"
-          title="Close agent inspector"
+          aria-label="Close agent inspector"
         >
-          <X className="w-4 h-4" />
+          <X size={17} />
         </button>
-      </div>
-
-      {/* Role Summary */}
-      <div className="space-y-1">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
-          Responsibilities
-        </span>
-        <p className="text-xs text-workspace-muted leading-relaxed">
-          {roleDescriptions[selectedAgent.role] || "Autonomous engineering agent"}
-        </p>
-      </div>
-
-      {/* Current Mission Block */}
-      <div className="border border-workspace-border bg-workspace-bg p-3 space-y-1.5 font-mono text-xs">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted block">
-          Current Activity
-        </span>
-        {selectedAgent.activeRunId ? (
-          <div>
-            <div className="text-brand-accent font-bold truncate">
-              {selectedAgent.bubbleText || "Active Mission Assignment"}
-            </div>
-            <div className="text-[11px] text-workspace-muted mt-0.5">
-              Run: {selectedAgent.activeRunId.slice(0, 8)}...
-            </div>
-          </div>
-        ) : (
-          <div className="text-workspace-muted">
-            <div>Stationary / Ready</div>
-            <div className="text-[11px] text-workspace-muted/60">Waiting for next mission dispatch</div>
-          </div>
-        )}
-      </div>
-
-      {/* Recent Activity List */}
-      <div className="space-y-1.5 font-mono text-xs">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted block">
-          Agent Event Audit
-        </span>
-        {agentEvents.length > 0 ? (
-          <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-            {agentEvents.map((e) => (
-              <div
-                key={e.event_id || `${e.run_id}_${e.run_seq}`}
-                className="flex items-center justify-between p-2 rounded bg-workspace-bg border border-workspace-border text-[11px]"
-              >
-                <span className="text-workspace-text truncate">{e.type}</span>
-                <span className="text-[10px] text-workspace-muted shrink-0">
-                  {new Date(e.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </span>
-              </div>
+      </header>
+      <p className="agent-station">{selectedAgent.stationName}</p>
+      <p className="agent-assignment">
+        {selectedAgent.activeRunId
+          ? selectedAgent.bubbleText || "Mission assigned"
+          : "No mission assigned"}
+      </p>
+      {agentEvents.length ? (
+        <ol className="agent-event-index" aria-label="Agent events">
+          {agentEvents
+            .slice(-8)
+            .reverse()
+            .map((event) => (
+              <li key={event.event_id || `${event.run_id}_${event.run_seq}`}>
+                <span>{event.type.replace(/[._]/g, " ")}</span>
+                <time dateTime={event.occurred_at}>
+                  {new Date(event.occurred_at).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </time>
+              </li>
             ))}
-          </div>
-        ) : (
-          <div className="p-2.5 bg-workspace-bg border border-workspace-border text-[11px] text-workspace-muted flex items-center justify-between">
-            <span>No unacknowledged events</span>
-            <span className="text-[10px] text-workspace-muted/60">Audit clean</span>
-          </div>
-        )}
-      </div>
-    </div>
+        </ol>
+      ) : (
+        <p className="agent-no-events">No events yet</p>
+      )}
+    </section>
   );
 };

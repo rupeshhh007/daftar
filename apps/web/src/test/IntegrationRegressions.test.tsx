@@ -59,8 +59,16 @@ const mockCapabilitiesAvailable: RuntimeCapabilitiesResponse = {
     { name: "chat", available: true },
     { name: "plan", available: true, reason: "Existing mission planning API" },
     { name: "build", available: true, reason: null },
-    { name: "review", available: false, reason: "Not implemented in Milestone 1C" },
-    { name: "team", available: false, reason: "Multi-agent execution is disabled" },
+    {
+      name: "review",
+      available: false,
+      reason: "Not implemented in Milestone 1C",
+    },
+    {
+      name: "team",
+      available: false,
+      reason: "Multi-agent execution is disabled",
+    },
   ],
 };
 
@@ -70,9 +78,21 @@ const mockCapabilitiesUnavailable: RuntimeCapabilitiesResponse = {
   capabilities: [
     { name: "chat", available: true },
     { name: "plan", available: true, reason: "Existing mission planning API" },
-    { name: "build", available: false, reason: "Official Codex CLI is not installed" },
-    { name: "review", available: false, reason: "Not implemented in Milestone 1C" },
-    { name: "team", available: false, reason: "Multi-agent execution is disabled" },
+    {
+      name: "build",
+      available: false,
+      reason: "Official Codex CLI is not installed",
+    },
+    {
+      name: "review",
+      available: false,
+      reason: "Not implemented in Milestone 1C",
+    },
+    {
+      name: "team",
+      available: false,
+      reason: "Multi-agent execution is disabled",
+    },
   ],
 };
 
@@ -104,7 +124,9 @@ describe("Integration Regressions: Review Comment Verification", () => {
       const unsubscribeSpy = vi.fn();
 
       vi.spyOn(runtimeApi, "ensureSession").mockResolvedValue("test-csrf");
-      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(mockConnectionAuthorized);
+      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(
+        mockConnectionAuthorized,
+      );
       vi.spyOn(runtimeApi, "getModels").mockResolvedValue(mockModels);
       vi.spyOn(runtimeApi, "createConversation").mockResolvedValue({
         id: "conv-atomic-1",
@@ -116,14 +138,15 @@ describe("Integration Regressions: Review Comment Verification", () => {
       vi.spyOn(runtimeApi, "sendMessage").mockResolvedValue({
         user_message_id: "server-user-msg-1",
         assistant_message_id: "server-assistant-msg-1",
-        stream_url: "/api/v1/runtime/chat/messages/server-assistant-msg-1/stream",
+        stream_url:
+          "/api/v1/runtime/chat/messages/server-assistant-msg-1/stream",
         idempotent_replay: false,
       });
       vi.spyOn(runtimeApi, "subscribeChatMessage").mockImplementation(
         (_url, onEvent, _onError) => {
           chatEventHandler = onEvent;
           return unsubscribeSpy;
-        }
+        },
       );
 
       render(
@@ -132,15 +155,19 @@ describe("Integration Regressions: Review Comment Verification", () => {
             <Route path="/app/chat" element={<ChatPage />} />
             <Route path="/app/chat/:conversationId" element={<ChatPage />} />
           </Routes>
-        </MemoryRouter>
+        </MemoryRouter>,
       );
 
       // Wait for models to load and populate selected model
       await waitFor(() => {
-        expect(screen.getAllByText("GPT-5.2 Codex").length).toBeGreaterThanOrEqual(1);
+        expect(
+          screen.getAllByText("GPT-5.2 Codex").length,
+        ).toBeGreaterThanOrEqual(1);
       });
 
-      const textarea = screen.getByRole("textbox", { name: "Chat prompt input" });
+      const textarea = screen.getByRole("textbox", {
+        name: "Chat prompt input",
+      });
       fireEvent.change(textarea, { target: { value: "Hello World" } });
 
       const sendButton = screen.getByTitle("Send message");
@@ -148,8 +175,14 @@ describe("Integration Regressions: Review Comment Verification", () => {
 
       // Verify conversation created and message sent with server IDs
       await waitFor(() => {
-        expect(runtimeApi.createConversation).toHaveBeenCalledWith("Hello World", "gpt-5.2");
-        expect(runtimeApi.sendMessage).toHaveBeenCalledWith("conv-atomic-1", "Hello World");
+        expect(runtimeApi.createConversation).toHaveBeenCalledWith(
+          "Hello World",
+          "gpt-5.2",
+        );
+        expect(runtimeApi.sendMessage).toHaveBeenCalledWith(
+          "conv-atomic-1",
+          "Hello World",
+        );
       });
 
       // Stream delta events into the assistant message
@@ -171,7 +204,9 @@ describe("Integration Regressions: Review Comment Verification", () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText(/Hello there, how can I assist you\?/i)).toBeInTheDocument();
+        expect(
+          screen.getByText(/Hello there, how can I assist you\?/i),
+        ).toBeInTheDocument();
       });
 
       // Terminal completion closes stream
@@ -199,7 +234,9 @@ describe("Integration Regressions: Review Comment Verification", () => {
       };
 
       vi.spyOn(runtimeApi, "ensureSession").mockResolvedValue("test-csrf");
-      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(mockConnectionAuthorized);
+      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(
+        mockConnectionAuthorized,
+      );
       vi.spyOn(runtimeApi, "getModels").mockResolvedValue(mockModels);
       vi.spyOn(runtimeApi, "getConversation").mockResolvedValue(persistedConv);
 
@@ -209,7 +246,7 @@ describe("Integration Regressions: Review Comment Verification", () => {
             <Route path="/app/chat/:conversationId" element={<ChatPage />} />
             <Route path="/app/chat" element={<ChatPage />} />
           </Routes>
-        </MemoryRouter>
+        </MemoryRouter>,
       );
 
       await waitFor(() => {
@@ -217,7 +254,9 @@ describe("Integration Regressions: Review Comment Verification", () => {
       });
 
       // The model selector pill shows the conversation's model (gpt-5-mini)
-      const modelPickerButton = screen.getByTitle(/Locked to gpt-5-mini for this conversation/i);
+      const modelPickerButton = screen.getByTitle(
+        /Locked to gpt-5-mini for this conversation/i,
+      );
       expect(modelPickerButton).toBeInTheDocument();
 
       // Click to open model picker dropdown
@@ -230,7 +269,7 @@ describe("Integration Regressions: Review Comment Verification", () => {
       // Modal prompt appears
       await waitFor(() => {
         expect(screen.getByText("Change model?")).toBeInTheDocument();
-        expect(screen.getByText(/Existing conversations use their fixed model/i)).toBeInTheDocument();
+        expect(screen.getByText(/This chat uses/i)).toBeInTheDocument();
       });
 
       // Click "Start New Chat"
@@ -246,11 +285,14 @@ describe("Integration Regressions: Review Comment Verification", () => {
 
   describe("P1-D: SSE reconnecting vs terminal events", () => {
     it("shows reconnecting indicator on drop, keeps Stop button, and handles empty snapshot correctly", async () => {
-      let errorHandler: ((err: Error, isReconnecting: boolean) => void) | null = null;
+      let errorHandler: ((err: Error, isReconnecting: boolean) => void) | null =
+        null;
       let eventHandler: ((event: any) => void) | null = null;
 
       vi.spyOn(runtimeApi, "ensureSession").mockResolvedValue("test-csrf");
-      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(mockConnectionAuthorized);
+      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(
+        mockConnectionAuthorized,
+      );
       vi.spyOn(runtimeApi, "getModels").mockResolvedValue(mockModels);
       vi.spyOn(runtimeApi, "createConversation").mockResolvedValue({
         id: "conv-stream-1",
@@ -270,7 +312,7 @@ describe("Integration Regressions: Review Comment Verification", () => {
           eventHandler = onEvent;
           errorHandler = onError || null;
           return vi.fn();
-        }
+        },
       );
 
       render(
@@ -279,14 +321,18 @@ describe("Integration Regressions: Review Comment Verification", () => {
             <Route path="/app/chat" element={<ChatPage />} />
             <Route path="/app/chat/:conversationId" element={<ChatPage />} />
           </Routes>
-        </MemoryRouter>
+        </MemoryRouter>,
       );
 
       await waitFor(() => {
-        expect(screen.getAllByText("GPT-5.2 Codex").length).toBeGreaterThanOrEqual(1);
+        expect(
+          screen.getAllByText("GPT-5.2 Codex").length,
+        ).toBeGreaterThanOrEqual(1);
       });
 
-      const textarea = screen.getByRole("textbox", { name: "Chat prompt input" });
+      const textarea = screen.getByRole("textbox", {
+        name: "Chat prompt input",
+      });
       fireEvent.change(textarea, { target: { value: "Run stream test" } });
       fireEvent.click(screen.getByTitle("Send message"));
 
@@ -365,7 +411,9 @@ Binary files /dev/null and b/assets/brand_logo.png differ`;
       expect(files[0].isBinary).toBe(true);
 
       render(<DiffViewer diffText={binaryDiff} diffStat={null} />);
-      expect(screen.getByText("Binary file — diff not rendered inline")).toBeInTheDocument();
+      expect(
+        screen.getByText("Binary file — diff not rendered inline"),
+      ).toBeInTheDocument();
       expect(screen.getByText("BINARY")).toBeInTheDocument();
     });
 
@@ -377,18 +425,34 @@ M\tsrc/config.json`;
 
       const files = parseUnifiedDiff("", statManifest);
       expect(files).toHaveLength(3);
-      expect(files.some((f) => f.path === "assets/icon.png" && f.status === "NEW")).toBe(true);
-      expect(files.some((f) => f.path === "old_doc.md → new_doc.md" && f.status === "RENAMED")).toBe(true);
-      expect(files.some((f) => f.path === "src/config.json" && f.status === "MODIFIED")).toBe(true);
+      expect(
+        files.some((f) => f.path === "assets/icon.png" && f.status === "NEW"),
+      ).toBe(true);
+      expect(
+        files.some(
+          (f) => f.path === "old_doc.md → new_doc.md" && f.status === "RENAMED",
+        ),
+      ).toBe(true);
+      expect(
+        files.some(
+          (f) => f.path === "src/config.json" && f.status === "MODIFIED",
+        ),
+      ).toBe(true);
     });
   });
 
   describe("P2: Build frontdoor capability gate", () => {
     it("disables task launch and warns when ChatGPT subscription is not authorized", async () => {
       vi.spyOn(runtimeApi, "ensureSession").mockResolvedValue("test-csrf");
-      vi.spyOn(runtimeApi, "listRepositories").mockResolvedValue({ items: [mockRepo] });
-      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(mockConnectionUnauthorized);
-      vi.spyOn(runtimeApi, "getCapabilities").mockResolvedValue(mockCapabilitiesAvailable);
+      vi.spyOn(runtimeApi, "listRepositories").mockResolvedValue({
+        items: [mockRepo],
+      });
+      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(
+        mockConnectionUnauthorized,
+      );
+      vi.spyOn(runtimeApi, "getCapabilities").mockResolvedValue(
+        mockCapabilitiesAvailable,
+      );
       vi.spyOn(runtimeApi, "getModels").mockResolvedValue(mockModels);
 
       render(
@@ -396,7 +460,7 @@ M\tsrc/config.json`;
           <Routes>
             <Route path="/app/build" element={<BuildPage />} />
           </Routes>
-        </MemoryRouter>
+        </MemoryRouter>,
       );
 
       // Auth Required pill in header
@@ -411,7 +475,9 @@ M\tsrc/config.json`;
       await waitFor(() => {
         expect(screen.getByText("Prerequisites Required")).toBeInTheDocument();
         expect(
-          screen.getByText(/ChatGPT plan subscription must be authorized via official OAuth/i)
+          screen.getByText(
+            /ChatGPT plan subscription must be authorized via official OAuth/i,
+          ),
         ).toBeInTheDocument();
       });
 
@@ -422,9 +488,15 @@ M\tsrc/config.json`;
 
     it("disables task launch and warns when Codex CLI capability is unavailable", async () => {
       vi.spyOn(runtimeApi, "ensureSession").mockResolvedValue("test-csrf");
-      vi.spyOn(runtimeApi, "listRepositories").mockResolvedValue({ items: [mockRepo] });
-      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(mockConnectionAuthorized);
-      vi.spyOn(runtimeApi, "getCapabilities").mockResolvedValue(mockCapabilitiesUnavailable);
+      vi.spyOn(runtimeApi, "listRepositories").mockResolvedValue({
+        items: [mockRepo],
+      });
+      vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(
+        mockConnectionAuthorized,
+      );
+      vi.spyOn(runtimeApi, "getCapabilities").mockResolvedValue(
+        mockCapabilitiesUnavailable,
+      );
       vi.spyOn(runtimeApi, "getModels").mockResolvedValue(mockModels);
 
       render(
@@ -432,7 +504,7 @@ M\tsrc/config.json`;
           <Routes>
             <Route path="/app/build" element={<BuildPage />} />
           </Routes>
-        </MemoryRouter>
+        </MemoryRouter>,
       );
 
       // Codex Unavailable pill in header
@@ -445,7 +517,9 @@ M\tsrc/config.json`;
 
       await waitFor(() => {
         expect(screen.getByText("Prerequisites Required")).toBeInTheDocument();
-        expect(screen.getByText(/Official Codex CLI is not installed/i)).toBeInTheDocument();
+        expect(
+          screen.getByText(/Official Codex CLI is not installed/i),
+        ).toBeInTheDocument();
       });
 
       const launchBtn = screen.getByRole("button", { name: "Launch Session" });

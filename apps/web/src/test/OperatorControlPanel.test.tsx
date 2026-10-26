@@ -10,7 +10,8 @@ describe("OperatorControlPanel Component", () => {
     request_method: "executeCommand",
     command: ["uv", "run", "pytest", "-q"],
     cwd: "/worktrees/sess-123-uuid",
-    reason: "Codex requests permission to execute tests inside its isolated worktree.",
+    reason:
+      "Codex requests permission to execute tests inside its isolated worktree.",
     state: "PENDING",
     created_at: new Date().toISOString(),
     decided_at: null,
@@ -23,16 +24,20 @@ describe("OperatorControlPanel Component", () => {
       <OperatorControlPanel
         pendingApproval={mockPendingApproval}
         onDecide={onDecide}
-      />
+      />,
     );
 
     expect(screen.getByText(/Approval Required/i)).toBeInTheDocument();
     expect(screen.getByText("uv run pytest -q")).toBeInTheDocument();
-    expect(screen.getByText(/cwd: \/worktrees\/sess-123-uuid/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Codex requests permission to execute tests/i)
+      screen.getByText(/cwd: \/worktrees\/sess-123-uuid/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Approve/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Codex requests permission to execute tests/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Approve/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Deny/i })).toBeInTheDocument();
   });
 
@@ -42,7 +47,7 @@ describe("OperatorControlPanel Component", () => {
       <OperatorControlPanel
         pendingApproval={mockPendingApproval}
         onDecide={onDecide}
-      />
+      />,
     );
 
     const approveBtn = screen.getByRole("button", { name: /Approve/i });
@@ -57,7 +62,7 @@ describe("OperatorControlPanel Component", () => {
       <OperatorControlPanel
         pendingApproval={mockPendingApproval}
         onDecide={onDecide}
-      />
+      />,
     );
 
     const denyBtn = screen.getByRole("button", { name: /Deny/i });
@@ -73,12 +78,12 @@ describe("OperatorControlPanel Component", () => {
         pendingApproval={null}
         onDecide={onDecide}
         mode="workspace_write"
-      />
+      />,
     );
 
-    expect(screen.getByText(/Session Limits/i)).toBeInTheDocument();
+    expect(screen.getByText(/Permissions/i)).toBeInTheDocument();
     expect(screen.getByText("Concurrent agents")).toBeInTheDocument();
     expect(screen.getByText("Isolated write")).toBeInTheDocument();
-    expect(screen.getByText("Your code.")).toBeInTheDocument();
+    expect(screen.queryByText("Your code.")).not.toBeInTheDocument();
   });
 });

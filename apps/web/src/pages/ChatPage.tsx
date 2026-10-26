@@ -1,3 +1,4 @@
+import { StudioDialog } from "../components/StudioDialog";
 import { StudioSelect } from "../components/StudioSelect";
 import { SearchField } from "../components/SearchField";
 import React, { useState, useEffect, useRef, useMemo } from "react";
@@ -67,6 +68,15 @@ export const ChatPage: React.FC = () => {
     targetModel: string;
   } | null>(null);
   const [showRightPanel, setShowRightPanel] = useState(false);
+  const detailsToggleRef = useRef<HTMLButtonElement>(null);
+  const detailsCloseRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (showRightPanel) detailsCloseRef.current?.focus();
+  }, [showRightPanel]);
+  const closeDetails = () => {
+    setShowRightPanel(false);
+    detailsToggleRef.current?.focus();
+  };
   const [showLeftRail, setShowLeftRail] = useState(
     () => window.matchMedia("(min-width: 1100px)").matches,
   );
@@ -761,6 +771,7 @@ export const ChatPage: React.FC = () => {
               type="button"
               onClick={() => setShowLeftRail((prev) => !prev)}
               className="p-1.5 rounded-lg border border-studio-line hover:bg-studio-surface text-studio-muted hover:text-studio-ink transition-colors"
+              aria-expanded={showLeftRail}
               title="Toggle conversations rail"
             >
               <PanelLeft className="w-4 h-4" />
@@ -836,6 +847,10 @@ export const ChatPage: React.FC = () => {
                   ? "bg-studio-yellow border-studio-ink text-studio-ink font-medium"
                   : "bg-white border-studio-line text-studio-muted hover:text-studio-ink hover:border-studio-ink"
               }`}
+              ref={detailsToggleRef}
+              aria-label="Toggle conversation details"
+              aria-expanded={showRightPanel}
+              aria-controls={showRightPanel ? "chat-details" : undefined}
               title="Toggle conversation details"
             >
               <Layers className="w-3.5 h-3.5" />
@@ -1050,7 +1065,17 @@ export const ChatPage: React.FC = () => {
 
       {/* Column 4: Right Contextual Drawer matching Reference 01 */}
       {showRightPanel && (
-        <aside className="chat-details fixed inset-y-0 right-0 w-80 bg-white border-l border-studio-line shadow-2xl z-40 flex flex-col justify-between p-5 space-y-4 overflow-y-auto select-none">
+        <aside
+          id="chat-details"
+          aria-label="Conversation details"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              closeDetails();
+            }
+          }}
+          className="chat-details fixed inset-y-0 right-0 w-80 bg-white border-l border-studio-line shadow-2xl z-40 flex flex-col justify-between p-5 space-y-4 overflow-y-auto select-none"
+        >
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-studio-line">
               <h3 className="font-serif text-sm font-bold text-studio-ink">
@@ -1058,7 +1083,8 @@ export const ChatPage: React.FC = () => {
               </h3>
               <button
                 type="button"
-                onClick={() => setShowRightPanel(false)}
+                ref={detailsCloseRef}
+                onClick={closeDetails}
                 className="p-1 rounded-lg hover:bg-studio-surface text-studio-muted hover:text-studio-ink transition-colors"
                 title="Close details"
               >
@@ -1069,9 +1095,6 @@ export const ChatPage: React.FC = () => {
             {conversation ? (
               <div className="rounded-xl bg-white border border-studio-line p-4 shadow-xs">
                 <div className="flex items-center justify-between mb-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-studio-muted">
-                    Conversation
-                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -1189,10 +1212,8 @@ export const ChatPage: React.FC = () => {
                     />
                     <div className="truncate">
                       <div className="text-xs font-bold text-studio-ink truncate">
-                        {connection.active_account?.display_name || "rupesh"}
-                      </div>
-                      <div className="text-[10px] text-studio-muted">
-                        ChatGPT Plan
+                        {connection.active_account?.display_name ||
+                          "ChatGPT account"}
                       </div>
                     </div>
                   </div>
@@ -1207,9 +1228,6 @@ export const ChatPage: React.FC = () => {
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <p className="text-xs text-studio-muted leading-relaxed">
-                    Connect your ChatGPT account.
-                  </p>
                   <button
                     type="button"
                     onClick={handleConnectAuth}
@@ -1221,29 +1239,14 @@ export const ChatPage: React.FC = () => {
               )}
             </div>
 
-            {/* Subscription Allowance Notice */}
-            <div className="rounded-xl bg-white border border-studio-line p-4 text-xs space-y-1.5 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-studio-muted">
-                  Remaining Allowance
-                </span>
-                <span className="font-mono text-xs font-bold text-studio-ink">
-                  Unavailable
-                </span>
-              </div>
-              <p className="text-[11px] text-studio-muted leading-relaxed">
-                View usage in your ChatGPT settings.
-              </p>
-              <a
-                href="https://chatgpt.com/#settings/usage"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline mt-1 font-medium"
-              >
-                <span>Check ChatGPT Settings</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
+            <a
+              href="https://chatgpt.com/#settings/usage"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="subsection-link"
+            >
+              ChatGPT usage <ExternalLink size={15} />
+            </a>
           </div>
 
           {/* Quick New Conversation Card */}
@@ -1266,7 +1269,10 @@ export const ChatPage: React.FC = () => {
 
       {/* Switch Model Modal */}
       {switchModelModalOpen?.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <StudioDialog
+          label="Change model"
+          onClose={() => setSwitchModelModalOpen(null)}
+        >
           <div className="w-full max-w-md bg-white border border-studio-line rounded-2xl p-5 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
               <div className="p-2 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 shrink-0">
@@ -1277,11 +1283,11 @@ export const ChatPage: React.FC = () => {
                   Change model?
                 </h3>
                 <p className="text-xs text-studio-muted leading-relaxed">
-                  Existing conversations use their fixed model (
+                  This chat uses
                   <span className="font-mono text-studio-ink font-semibold">
                     {conversation?.model || selectedModel}
                   </span>
-                  ). To use{" "}
+                  . To use{" "}
                   <span className="font-mono text-studio-ink font-semibold">
                     {switchModelModalOpen.targetModel}
                   </span>
@@ -1312,7 +1318,7 @@ export const ChatPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </StudioDialog>
       )}
     </div>
   );

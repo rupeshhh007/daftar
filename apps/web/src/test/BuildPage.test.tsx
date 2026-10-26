@@ -3,7 +3,11 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { BuildPage } from "../pages/BuildPage";
 import { runtimeApi } from "../api/runtimeClient";
-import type { RepositoryResponse, CodingSessionResponse, ToolApprovalResponse } from "../types";
+import type {
+  RepositoryResponse,
+  CodingSessionResponse,
+  ToolApprovalResponse,
+} from "../types";
 
 describe("BuildPage Component & Workflow", () => {
   const mockRepoUnapproved: RepositoryResponse = {
@@ -75,11 +79,15 @@ describe("BuildPage Component & Workflow", () => {
         <Routes>
           <Route path="/app/build" element={<BuildPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: "Start a build" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Build/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Start a build" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /^Build/i }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText(/isolated worktree/i)[0]).toBeInTheDocument();
   });
 
@@ -89,7 +97,7 @@ describe("BuildPage Component & Workflow", () => {
         <Routes>
           <Route path="/app/build" element={<BuildPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {
@@ -110,22 +118,26 @@ describe("BuildPage Component & Workflow", () => {
         <Routes>
           <Route path="/app/build/:sessionId" element={<BuildPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Add a health-check endpoint with tests")).toBeInTheDocument();
+      expect(
+        screen.getByText("Add a health-check endpoint with tests"),
+      ).toBeInTheDocument();
     });
 
     expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
     expect(screen.getByText("workspace write")).toBeInTheDocument();
 
     // Verify 3-column elements
-    expect(screen.getByText(/ACTIVITY \/ EVENT LOG/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Activity$/i)).toBeInTheDocument();
     expect(screen.getByText(/Evidence \/ Test Output/i)).toBeInTheDocument();
     expect(screen.getByText(/Approval Required/i)).toBeInTheDocument();
     expect(screen.getByText("uv run pytest -q")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Approve/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Approve/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Deny/i })).toBeInTheDocument();
   });
 
@@ -134,23 +146,27 @@ describe("BuildPage Component & Workflow", () => {
     vi.spyOn(runtimeApi, "listToolApprovals").mockResolvedValue([mockApproval]);
     vi.spyOn(runtimeApi, "subscribeCodingEvents").mockReturnValue(() => {});
 
-    const decideMock = vi.spyOn(runtimeApi, "decideToolApproval").mockResolvedValue({
-      ...mockApproval,
-      state: "APPROVED",
-      decided_by: "local_operator",
-      decided_at: new Date().toISOString(),
-    });
+    const decideMock = vi
+      .spyOn(runtimeApi, "decideToolApproval")
+      .mockResolvedValue({
+        ...mockApproval,
+        state: "APPROVED",
+        decided_by: "local_operator",
+        decided_at: new Date().toISOString(),
+      });
 
     render(
       <MemoryRouter initialEntries={["/app/build/session-001"]}>
         <Routes>
           <Route path="/app/build/:sessionId" element={<BuildPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Approve/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Approve/i }),
+      ).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Approve/i }));
@@ -163,20 +179,24 @@ describe("BuildPage Component & Workflow", () => {
     vi.spyOn(runtimeApi, "listToolApprovals").mockResolvedValue([]);
     vi.spyOn(runtimeApi, "subscribeCodingEvents").mockReturnValue(() => {});
 
-    const cancelMock = vi.spyOn(runtimeApi, "cancelCodingSession").mockResolvedValue({
-      cancellation_requested: true,
-    });
+    const cancelMock = vi
+      .spyOn(runtimeApi, "cancelCodingSession")
+      .mockResolvedValue({
+        cancellation_requested: true,
+      });
 
     render(
       <MemoryRouter initialEntries={["/app/build/session-001"]}>
         <Routes>
           <Route path="/app/build/:sessionId" element={<BuildPage />} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Stop session/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Stop session/i }),
+      ).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Stop session/i }));

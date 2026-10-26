@@ -1,20 +1,18 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
 import {
   Plus,
   Loader2,
   CheckCircle2,
-  CheckSquare,
-  Activity,
-  Settings,
-  FolderGit2,
   ExternalLink,
-  Shield,
-  Code,
-  FileCode,
   FileText,
+  Code,
+  ArrowLeft,
 } from "lucide-react";
 import { api } from "../api/client";
+import { ProjectReferenceIndex } from "../components/ProjectReferenceIndex";
+import { ProjectSettingsSheet } from "../components/ProjectSettingsSheet";
+import { SubsectionArt } from "../components/SubsectionArt";
 import { AgentDetailsPanel } from "../components/AgentDetailsPanel";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { AgentRoster } from "../components/AgentRoster";
@@ -28,17 +26,56 @@ import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import type { AgentRole, RunResponse } from "../types";
 
 export const ProjectDashboardPage: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { projectId } = useParams<{ projectId: string }>();
-  const { currentProject, selectProject, isLoading, previewMode, disablePreviewMode } = useProjects();
+  const {
+    currentProject,
+    selectProject,
+    isLoading,
+    previewMode,
+    disablePreviewMode,
+  } = useProjects();
   const { runSnapshot, isApprovalPending, selectedAgentId } = useOffice();
 
   const [activeTab, setActiveTab] = useState<
     "overview" | "missions" | "agents" | "activity" | "files" | "settings"
   >("overview");
 
-  const [missionsFilter, setMissionsFilter] = useState<"all" | "in_progress" | "review" | "approved">("all");
+  const tabStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const revealSelectedTab = () => {
+      const strip = tabStrip.current;
+      const selected = strip?.querySelector<HTMLButtonElement>(
+        '[aria-pressed="true"]',
+      );
+      if (!strip || !selected || strip.scrollWidth <= strip.clientWidth) return;
+      strip.scrollTo?.({
+        left:
+          selected.offsetLeft - (strip.clientWidth - selected.clientWidth) / 2,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    };
+    revealSelectedTab();
+    window.addEventListener("resize", revealSelectedTab);
+    return () => window.removeEventListener("resize", revealSelectedTab);
+  }, [activeTab]);
 
-  const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
+  const selectTab = (tab: typeof activeTab) => {
+    setActiveTab(tab);
+    navigate(`${location.pathname}${location.search}#${tab}`, {
+      replace: true,
+    });
+  };
+
+  const [missionsFilter, setMissionsFilter] = useState<
+    "all" | "in_progress" | "review" | "approved"
+  >("all");
+
+  const effectiveProjectId =
+    projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
 
   // Real missions from backend
   const [runs, setRuns] = useState<RunResponse[]>([]);
@@ -71,18 +108,43 @@ export const ProjectDashboardPage: React.FC = () => {
 
   // Sync hash routing if user clicked sidebar links like #missions, #agents, #files, #activity
   useEffect(() => {
-    const hash = window.location.hash.replace("#", "");
-    if (["overview", "missions", "agents", "activity", "files", "settings"].includes(hash)) {
-      setActiveTab(hash as any);
+    const hash = location.hash.replace("#", "");
+    if (
+      [
+        "overview",
+        "missions",
+        "agents",
+        "activity",
+        "files",
+        "settings",
+      ].includes(hash)
+    ) {
+      setActiveTab(hash as typeof activeTab);
+    } else if (!hash || hash === "composer") {
+      setActiveTab("overview");
     }
-  }, []);
+  }, [location.hash]);
+
+  useEffect(() => {
+    if (location.hash !== "#composer" || activeTab !== "overview") return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("mission-prompt")?.focus({ preventScroll: true });
+      document.getElementById("composer")?.scrollIntoView?.({
+        block: "center",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.hash, activeTab]);
 
   const openOfficeInNewWindow = () => {
-    const url = `/app/projects/${effectiveProjectId}/office?window=true`;
+    const url = `/app/projects/${effectiveProjectId}/office?window=true${previewMode ? "&preview=true" : ""}`;
     const popup = window.open(
       url,
       `daftar_office_${effectiveProjectId}`,
-      "width=1280,height=820,resizable=yes,scrollbars=no,status=no"
+      "width=1280,height=820,resizable=yes,scrollbars=no,status=no",
     );
     if (!popup || popup.closed || typeof popup.closed === "undefined") {
       window.open(url, "_blank");
@@ -94,9 +156,7 @@ export const ProjectDashboardPage: React.FC = () => {
   const totalMissions = previewMode ? 12 : runs.length;
   const inProgressMissions = previewMode
     ? 3
-    : runs.filter(
-        (r) => r.state === "PLANNING" || r.state === "QUEUED"
-      ).length;
+    : runs.filter((r) => r.state === "PLANNING" || r.state === "QUEUED").length;
   const completedMissions = previewMode
     ? 8
     : runs.filter((r) => r.state === "PLAN_APPROVED").length;
@@ -104,8 +164,12 @@ export const ProjectDashboardPage: React.FC = () => {
     ? 1
     : runs.filter((r) => r.state === "AWAITING_APPROVAL").length;
 
-  const currentPlan = runSnapshot?.current_plan || (previewMode ? FIXTURE_RUN_SNAPSHOT.current_plan : null);
-  const activeRun = previewMode ? FIXTURE_RUN_SNAPSHOT.run : (runSnapshot?.run || runs[0] || null);
+  const currentPlan =
+    runSnapshot?.current_plan ||
+    (previewMode ? FIXTURE_RUN_SNAPSHOT.current_plan : null);
+  const activeRun = previewMode
+    ? FIXTURE_RUN_SNAPSHOT.run
+    : runSnapshot?.run || runs[0] || null;
 
   // Preview missions matching Reference 04 / Reference 02 exact rows
   const previewMissions = [
@@ -165,15 +229,15 @@ export const ProjectDashboardPage: React.FC = () => {
   }
 
   return (
-    <div id="dashboard-scroll-canvas" className="project-dashboard flex-1 overflow-y-auto w-full bg-studio-paper text-studio-ink font-sans selection:bg-studio-yellow selection:text-studio-ink">
+    <div
+      id="dashboard-scroll-canvas"
+      className="project-dashboard flex-1 overflow-y-auto w-full bg-studio-paper text-studio-ink font-sans selection:bg-studio-yellow selection:text-studio-ink"
+    >
       {/* Segregated Preview Fixture Banner */}
       {previewMode && (
-        <div className="mx-6 sm:mx-8 mt-6 p-3 bg-amber-100 border border-amber-300 rounded-xl flex items-center justify-between text-xs text-amber-900 shadow-xs">
+        <div className="project-preview-notice workspace-notice">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-            <span className="font-mono font-bold uppercase tracking-wider">
-              Sample data
-            </span>
+            <span className="font-medium">Sample data</span>
           </div>
           <button
             type="button"
@@ -185,29 +249,28 @@ export const ProjectDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* Top Header Breadcrumb / Search strip */}
-      <header className="px-6 sm:px-8 py-3.5 border-b border-studio-line flex flex-wrap items-center justify-between gap-3 bg-white/40">
-        <div className="flex items-center gap-2 text-xs font-mono text-studio-muted">
-          <Link to="/app" aria-label="Back to projects" className="hover:text-studio-ink transition-colors">Projects</Link>
-          <span>/</span>
-          <span className="text-studio-ink font-semibold">{currentProject?.name || "Personal Workspace"}</span>
-        </div>
-
-
-      </header>
-
       {/* Masthead & Sub Navigation Tabs Bar matching Reference 04 */}
-      <div className="px-6 sm:px-8 pt-6 pb-0 border-b border-studio-line space-y-4 bg-studio-paper">
+      <div className="project-masthead px-6 sm:px-8 pt-6 pb-0 border-b border-studio-line space-y-4 bg-studio-paper">
+        <Link
+          to={`/app${previewMode ? "?preview=true" : ""}`}
+          className="project-backlink"
+          aria-label="Back to projects"
+        >
+          <ArrowLeft size={14} />
+          Projects
+        </Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-studio-ink flex items-center">
-              <span>{currentProject?.name ? currentProject.name : "Missions"}</span>
-              <span className="w-2.5 h-2.5 rounded-full bg-studio-yellow inline-block ml-1.5 shadow-xs" />
+              <span>
+                {currentProject?.name ? currentProject.name : "Missions"}
+              </span>
             </h1>
-            <p className="text-xs sm:text-sm text-studio-muted max-w-2xl leading-relaxed">
-              {currentProject?.description ||
-                ""}
-            </p>
+            {activeTab === "overview" && currentProject?.description && (
+              <p className="text-xs sm:text-sm text-studio-muted max-w-2xl leading-relaxed">
+                {currentProject.description}
+              </p>
+            )}
           </div>
 
           {/* Action Bar */}
@@ -215,17 +278,13 @@ export const ProjectDashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={openOfficeInNewWindow}
-              className="px-3.5 py-2 rounded-xl bg-white hover:bg-studio-surface text-studio-ink border border-studio-line text-xs font-semibold flex items-center gap-2 transition-colors shadow-xs"
+              className="studio-button project-open-office"
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>Live Office</span>
               <ExternalLink className="w-3.5 h-3.5 text-studio-muted" />
             </button>
 
-            <a
-              href="#composer"
-              className="px-4 py-2 rounded-xl bg-studio-yellow hover:bg-studio-yellow text-studio-ink font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
-            >
+            <a href="#composer" className="studio-button button-yellow">
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>New mission</span>
             </a>
@@ -233,11 +292,15 @@ export const ProjectDashboardPage: React.FC = () => {
         </div>
 
         {/* Sub-navigation Tabs Strip */}
-        <div className="dashboard-tabs flex items-center text-sm overflow-x-auto">
+        <div
+          ref={tabStrip}
+          aria-label="Project sections"
+          className="dashboard-tabs flex items-center text-sm overflow-x-auto"
+        >
           <button
             type="button"
             aria-pressed={activeTab === "overview"}
-            onClick={() => setActiveTab("overview")}
+            onClick={() => selectTab("overview")}
             className={`pb-3 font-medium transition-colors whitespace-nowrap ${
               activeTab === "overview"
                 ? "text-studio-ink border-b-2 border-studio-ink font-bold"
@@ -249,7 +312,7 @@ export const ProjectDashboardPage: React.FC = () => {
           <button
             type="button"
             aria-pressed={activeTab === "missions"}
-            onClick={() => setActiveTab("missions")}
+            onClick={() => selectTab("missions")}
             className={`pb-3 font-medium transition-colors whitespace-nowrap ${
               activeTab === "missions"
                 ? "text-studio-ink border-b-2 border-studio-ink font-bold"
@@ -261,7 +324,7 @@ export const ProjectDashboardPage: React.FC = () => {
           <button
             type="button"
             aria-pressed={activeTab === "agents"}
-            onClick={() => setActiveTab("agents")}
+            onClick={() => selectTab("agents")}
             className={`pb-3 font-medium transition-colors whitespace-nowrap ${
               activeTab === "agents"
                 ? "text-studio-ink border-b-2 border-studio-ink font-bold"
@@ -273,7 +336,7 @@ export const ProjectDashboardPage: React.FC = () => {
           <button
             type="button"
             aria-pressed={activeTab === "activity"}
-            onClick={() => setActiveTab("activity")}
+            onClick={() => selectTab("activity")}
             className={`pb-3 font-medium transition-colors whitespace-nowrap ${
               activeTab === "activity"
                 ? "text-studio-ink border-b-2 border-studio-ink font-bold"
@@ -285,7 +348,7 @@ export const ProjectDashboardPage: React.FC = () => {
           <button
             type="button"
             aria-pressed={activeTab === "files"}
-            onClick={() => setActiveTab("files")}
+            onClick={() => selectTab("files")}
             className={`pb-3 font-medium transition-colors whitespace-nowrap ${
               activeTab === "files"
                 ? "text-studio-ink border-b-2 border-studio-ink font-bold"
@@ -297,7 +360,7 @@ export const ProjectDashboardPage: React.FC = () => {
           <button
             type="button"
             aria-pressed={activeTab === "settings"}
-            onClick={() => setActiveTab("settings")}
+            onClick={() => selectTab("settings")}
             className={`pb-3 font-medium transition-colors whitespace-nowrap ${
               activeTab === "settings"
                 ? "text-studio-ink border-b-2 border-studio-ink font-bold"
@@ -310,7 +373,7 @@ export const ProjectDashboardPage: React.FC = () => {
       </div>
 
       {/* Human Approval Gate if Awaiting Decision */}
-      {isApprovalPending && (
+      {isApprovalPending && activeTab === "overview" && (
         <div className="px-6 sm:px-8 pt-6">
           <ApprovalPanel
             approvalId={runSnapshot?.pending_approval?.id}
@@ -348,11 +411,11 @@ export const ProjectDashboardPage: React.FC = () => {
             {/* 3. Completed (Plan Approved) */}
             <div
               className="p-4 sm:p-5 flex flex-col justify-between"
-              title="Milestone 1 scopes plan approval; background execution continues in Milestone 2."
+              title="Approved plans"
             >
               <span className="text-[11px] text-studio-muted font-mono uppercase tracking-wider flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#2BB864]" />
-                Completed
+                Plans approved
               </span>
               <div className="text-2xl sm:text-3xl font-bold font-serif text-studio-ink mt-1">
                 {completedMissions}
@@ -377,16 +440,21 @@ export const ProjectDashboardPage: React.FC = () => {
             <div className="lg:col-span-7 space-y-6">
               {/* Mission Composer */}
               <div id="composer">
-                <MissionComposer theme="paper" onMissionCreated={() => loadRuns()} />
+                <MissionComposer
+                  theme="paper"
+                  onMissionCreated={() => loadRuns()}
+                />
               </div>
 
               {/* Active Missions Card */}
               <div className="mission-ledger border border-studio-line bg-white rounded-2xl p-5 space-y-4 shadow-xs">
                 <div className="flex items-center justify-between pb-2 border-b border-studio-line">
-                  <h3 className="font-serif text-lg font-bold text-studio-ink">Active Missions</h3>
+                  <h3 className="font-serif text-lg font-bold text-studio-ink">
+                    Active Missions
+                  </h3>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("missions")}
+                    onClick={() => selectTab("missions")}
                     className="text-xs text-studio-ink hover:underline flex items-center gap-1 font-mono font-medium"
                   >
                     <span>View all</span>
@@ -404,17 +472,25 @@ export const ProjectDashboardPage: React.FC = () => {
                         className="w-full p-3 rounded-xl hover:bg-studio-paper border border-transparent hover:border-studio-line transition-colors flex items-center justify-between gap-3 text-left group"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="text-xs font-mono text-studio-muted shrink-0">#{m.id}</span>
+                          <span className="text-xs font-mono text-studio-muted shrink-0">
+                            #{m.id}
+                          </span>
                           <span className="text-xs font-bold text-studio-ink group-hover:text-black truncate">
                             {m.title}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${m.badge}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} />
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${m.badge}`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${m.dot}`}
+                            />
                             <span>{m.state}</span>
                           </span>
-                          <span className="text-[11px] font-mono text-studio-muted shrink-0">{m.time}</span>
+                          <span className="text-[11px] font-mono text-studio-muted shrink-0">
+                            {m.time}
+                          </span>
                         </div>
                       </Link>
                     ))}
@@ -429,28 +505,29 @@ export const ProjectDashboardPage: React.FC = () => {
                       </div>
                     ) : runs.length === 0 ? (
                       <div className="py-6 px-4 text-center border border-dashed border-studio-line rounded-xl text-xs text-studio-muted font-mono">
-                        No active missions. Submit a prompt above to start planning.
+                        No missions yet
                       </div>
                     ) : (
                       runs.slice(0, 6).map((r) => {
                         const isAwaiting = r.state === "AWAITING_APPROVAL";
-                        const isInProgress = r.state === "PLANNING" || r.state === "QUEUED";
+                        const isInProgress =
+                          r.state === "PLANNING" || r.state === "QUEUED";
                         const isDone = r.state === "PLAN_APPROVED";
                         const badgeStyle = isAwaiting
                           ? "border-amber-300 text-amber-900 bg-amber-50"
                           : isInProgress
-                          ? "border-studio-ink text-studio-ink bg-studio-paper"
-                          : isDone
-                          ? "border-emerald-300 text-emerald-800 bg-emerald-50"
-                          : "border-studio-line text-studio-muted bg-studio-paper";
+                            ? "border-studio-ink text-studio-ink bg-studio-paper"
+                            : isDone
+                              ? "border-emerald-300 text-emerald-800 bg-emerald-50"
+                              : "border-studio-line text-studio-muted bg-studio-paper";
 
                         const dotStyle = isAwaiting
                           ? "bg-amber-600"
                           : isInProgress
-                          ? "bg-studio-paper"
-                          : isDone
-                          ? "bg-[#2BB864]"
-                          : "bg-[#8C887E]";
+                            ? "bg-studio-paper"
+                            : isDone
+                              ? "bg-[#2BB864]"
+                              : "bg-[#8C887E]";
 
                         return (
                           <Link
@@ -468,12 +545,19 @@ export const ProjectDashboardPage: React.FC = () => {
                             </div>
 
                             <div className="flex items-center gap-3 shrink-0">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${badgeStyle}`}>
-                                <span className={`w-1.5 h-1.5 rounded-full ${dotStyle}`} />
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${badgeStyle}`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${dotStyle}`}
+                                />
                                 <span>{r.state.replace("_", " ")}</span>
                               </span>
                               <span className="text-[11px] font-mono text-studio-muted shrink-0">
-                                {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                {new Date(r.created_at).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
                               </span>
                             </div>
                           </Link>
@@ -487,10 +571,12 @@ export const ProjectDashboardPage: React.FC = () => {
               {/* Recent Activity Card */}
               <div className="border border-studio-line bg-white rounded-2xl p-5 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between pb-2 border-b border-studio-line">
-                  <h3 className="font-serif text-lg font-bold text-studio-ink">Recent Activity</h3>
+                  <h3 className="font-serif text-lg font-bold text-studio-ink">
+                    Recent Activity
+                  </h3>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("activity")}
+                    onClick={() => selectTab("activity")}
                     className="text-xs text-studio-ink hover:underline flex items-center gap-1 font-mono font-medium"
                   >
                     <span>View all</span>
@@ -521,14 +607,25 @@ export const ProjectDashboardPage: React.FC = () => {
                       time: "1h ago",
                     },
                   ].map((act, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-3 text-xs">
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-3 text-xs"
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-7 h-7 rounded-lg border border-studio-line bg-studio-paper flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
-                          <AgentPixelAvatar role={act.role} variant="face" size={18} />
+                          <AgentPixelAvatar
+                            role={act.role}
+                            variant="face"
+                            size={18}
+                          />
                         </div>
-                        <span className="font-medium text-studio-ink truncate">{act.text}</span>
+                        <span className="font-medium text-studio-ink truncate">
+                          {act.text}
+                        </span>
                       </div>
-                      <span className="text-[11px] font-mono text-studio-muted shrink-0">{act.time}</span>
+                      <span className="text-[11px] font-mono text-studio-muted shrink-0">
+                        {act.time}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -540,15 +637,17 @@ export const ProjectDashboardPage: React.FC = () => {
               {/* Current Mission Card matching Reference 04 Stepped Phase Timeline */}
               <div className="current-mission-sheet border border-studio-line bg-white rounded-2xl p-5 space-y-4 shadow-xs">
                 <div className="flex items-center justify-between pb-2 border-b border-studio-line">
-                  <h3 className="font-serif text-lg font-bold text-studio-ink">Current Mission</h3>
+                  <h3 className="font-serif text-lg font-bold text-studio-ink">
+                    Current Mission
+                  </h3>
                   <span className="px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border border-studio-ink text-studio-ink bg-studio-paper">
                     <span className="w-1.5 h-1.5 rounded-full bg-studio-paper" />
                     <span>
                       {previewMode
                         ? "In Progress"
                         : activeRun
-                        ? activeRun.state.replace("_", " ")
-                        : "Standby"}
+                          ? activeRun.state.replace("_", " ")
+                          : "Standby"}
                     </span>
                   </span>
                 </div>
@@ -560,7 +659,8 @@ export const ProjectDashboardPage: React.FC = () => {
                         Improve authentication flow
                       </h4>
                       <p className="text-xs text-studio-muted mt-1 leading-relaxed">
-                        Simplify the login experience and add social authentication options.
+                        Simplify the login experience and add social
+                        authentication options.
                       </p>
                     </div>
 
@@ -569,15 +669,21 @@ export const ProjectDashboardPage: React.FC = () => {
                       <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-studio-line/60">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span className="font-semibold text-studio-ink">1. Define Work</span>
+                          <span className="font-semibold text-studio-ink">
+                            1. Define Work
+                          </span>
                         </div>
-                        <span className="text-[11px] text-studio-muted">12:14 PM</span>
+                        <span className="text-[11px] text-studio-muted">
+                          12:14 PM
+                        </span>
                       </div>
 
                       <div className="flex items-center justify-between text-xs font-mono py-1.5 px-2.5 rounded-lg bg-studio-yellow/20 border border-studio-blue">
                         <div className="flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-studio-paper animate-ping shrink-0" />
-                          <span className="font-bold text-studio-ink">2. Review Plan</span>
+                          <span className="font-bold text-studio-ink">
+                            2. Review Plan
+                          </span>
                         </div>
                         <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-studio-paper text-studio-blue">
                           Awaiting Approval
@@ -586,18 +692,26 @@ export const ProjectDashboardPage: React.FC = () => {
 
                       <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-studio-line/40 opacity-50">
                         <div className="flex items-center gap-2">
-                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">3</span>
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">
+                            3
+                          </span>
                           <span className="text-studio-muted">3. Build</span>
                         </div>
-                        <span className="text-[11px] text-studio-muted">Pending</span>
+                        <span className="text-[11px] text-studio-muted">
+                          Pending
+                        </span>
                       </div>
 
                       <div className="flex items-center justify-between text-xs font-mono py-1.5 opacity-40">
                         <div className="flex items-center gap-2">
-                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">4</span>
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">
+                            4
+                          </span>
                           <span className="text-studio-muted">4. Verify</span>
                         </div>
-                        <span className="text-[11px] text-studio-muted">Pending</span>
+                        <span className="text-[11px] text-studio-muted">
+                          Pending
+                        </span>
                       </div>
                     </div>
 
@@ -637,25 +751,34 @@ export const ProjectDashboardPage: React.FC = () => {
                       <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-studio-line/60">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span className="font-semibold text-studio-ink">1. Define Work</span>
+                          <span className="font-semibold text-studio-ink">
+                            1. Define Work
+                          </span>
                         </div>
                         <span className="text-[11px] text-studio-muted">
-                          {new Date(activeRun.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {new Date(activeRun.created_at).toLocaleTimeString(
+                            [],
+                            { hour: "2-digit", minute: "2-digit" },
+                          )}
                         </span>
                       </div>
 
-                      <div className={`flex items-center justify-between text-xs font-mono py-1.5 px-2.5 rounded-lg ${
-                        activeRun.state === "AWAITING_APPROVAL"
-                          ? "bg-studio-yellow/20 border border-studio-blue"
-                          : "border-b border-studio-line/60"
-                      }`}>
+                      <div
+                        className={`flex items-center justify-between text-xs font-mono py-1.5 px-2.5 rounded-lg ${
+                          activeRun.state === "AWAITING_APPROVAL"
+                            ? "bg-studio-yellow/20 border border-studio-blue"
+                            : "border-b border-studio-line/60"
+                        }`}
+                      >
                         <div className="flex items-center gap-2">
                           {activeRun.state === "PLAN_APPROVED" ? (
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           ) : (
                             <span className="w-2 h-2 rounded-full bg-studio-paper shrink-0" />
                           )}
-                          <span className="font-bold text-studio-ink">2. Review Plan</span>
+                          <span className="font-bold text-studio-ink">
+                            2. Review Plan
+                          </span>
                         </div>
                         {activeRun.state === "AWAITING_APPROVAL" ? (
                           <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-studio-paper text-studio-blue">
@@ -670,18 +793,26 @@ export const ProjectDashboardPage: React.FC = () => {
 
                       <div className="flex items-center justify-between text-xs font-mono py-1.5 border-b border-studio-line/40 opacity-50">
                         <div className="flex items-center gap-2">
-                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">3</span>
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">
+                            3
+                          </span>
                           <span className="text-studio-muted">3. Build</span>
                         </div>
-                        <span className="text-[11px] text-studio-muted">Milestone 2</span>
+                        <span className="text-[11px] text-studio-muted">
+                          Not started
+                        </span>
                       </div>
 
                       <div className="flex items-center justify-between text-xs font-mono py-1.5 opacity-40">
                         <div className="flex items-center gap-2">
-                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">4</span>
+                          <span className="w-3.5 h-3.5 rounded-full border border-[#8C887E] text-[9px] flex items-center justify-center text-studio-muted">
+                            4
+                          </span>
                           <span className="text-studio-muted">4. Verify</span>
                         </div>
-                        <span className="text-[11px] text-studio-muted">Pending</span>
+                        <span className="text-[11px] text-studio-muted">
+                          Pending
+                        </span>
                       </div>
                     </div>
 
@@ -697,7 +828,7 @@ export const ProjectDashboardPage: React.FC = () => {
                   </>
                 ) : (
                   <div className="text-xs text-studio-muted py-6 px-4 text-center border border-dashed border-studio-line rounded-xl font-mono">
-                    No active mission. Submit a prompt above to start planning.
+                    No mission yet
                   </div>
                 )}
               </div>
@@ -709,7 +840,10 @@ export const ProjectDashboardPage: React.FC = () => {
               {selectedAgentId && <AgentDetailsPanel />}
 
               {/* Dashboard Office Companion Widget */}
-              <DashboardOfficeCompanion projectId={effectiveProjectId} theme="paper" />
+              <DashboardOfficeCompanion
+                projectId={effectiveProjectId}
+                theme="paper"
+              />
             </div>
           </div>
         </div>
@@ -717,16 +851,11 @@ export const ProjectDashboardPage: React.FC = () => {
 
       {/* Tab: Missions */}
       {activeTab === "missions" && (
-        <div className="p-6 sm:p-8">
-          <div className="border border-studio-line bg-white rounded-2xl p-6 space-y-4 shadow-xs">
+        <div className="subsection-enter mission-index-section">
+          <div className="mission-index-sheet">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-studio-line">
-              <div className="flex items-center gap-2">
-                <CheckSquare className="w-4 h-4 text-studio-ink" />
-                <h3 className="font-serif text-lg font-bold text-studio-ink">All Project Missions</h3>
-              </div>
-
               {/* Filter Chips */}
-              <div className="flex items-center gap-2 text-xs font-mono">
+              <div className="mission-filters">
                 {[
                   { id: "all", label: "All" },
                   { id: "in_progress", label: "In Progress" },
@@ -736,6 +865,7 @@ export const ProjectDashboardPage: React.FC = () => {
                   <button
                     key={f.id}
                     type="button"
+                    aria-pressed={missionsFilter === f.id}
                     onClick={() => setMissionsFilter(f.id as any)}
                     className={`px-3 py-1 rounded-lg transition-colors ${
                       missionsFilter === f.id
@@ -754,31 +884,36 @@ export const ProjectDashboardPage: React.FC = () => {
                 previewMissions
                   .filter((m) => {
                     if (missionsFilter === "all") return true;
-                    if (missionsFilter === "in_progress") return m.state === "In Progress";
-                    if (missionsFilter === "review") return m.state === "Awaiting Review";
-                    if (missionsFilter === "approved") return m.state === "Completed";
+                    if (missionsFilter === "in_progress")
+                      return m.state === "In Progress";
+                    if (missionsFilter === "review")
+                      return m.state === "Awaiting Review";
+                    if (missionsFilter === "approved")
+                      return m.state === "Completed";
                     return true;
                   })
                   .map((m) => (
                     <Link
                       key={m.id}
                       to={`/app/projects/${effectiveProjectId}/missions/${FIXTURE_RUN_SNAPSHOT.run.id}${previewMode ? "?preview=true" : ""}`}
-                      className="p-3.5 bg-white hover:bg-studio-paper border border-studio-line rounded-xl flex items-center justify-between transition-colors group shadow-2xs"
+                      className="mission-index-row"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-studio-ink font-bold">#{m.id}</span>
+                          <span className="font-mono text-xs text-studio-ink font-bold">
+                            #{m.id}
+                          </span>
                           <span className="text-xs font-bold text-studio-ink group-hover:text-black">
                             {m.title}
                           </span>
                         </div>
                         <div className="text-[11px] text-studio-muted flex items-center gap-2">
-                          <span>Role: {m.role}</span>
-                          <span>•</span>
                           <span>{m.time}</span>
                         </div>
                       </div>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${m.badge}`}>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono flex items-center gap-1.5 border ${m.badge}`}
+                      >
                         <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} />
                         <span>{m.state}</span>
                       </span>
@@ -786,32 +921,41 @@ export const ProjectDashboardPage: React.FC = () => {
                   ))
               ) : runs.length === 0 ? (
                 <div className="py-8 text-center text-xs text-studio-muted">
-                  No missions created yet for this project.
+                  No missions yet
                 </div>
               ) : (
                 runs
                   .filter((r) => {
                     if (missionsFilter === "all") return true;
-                    if (missionsFilter === "in_progress") return r.state === "PLANNING" || r.state === "QUEUED";
-                    if (missionsFilter === "review") return r.state === "AWAITING_APPROVAL";
-                    if (missionsFilter === "approved") return r.state === "PLAN_APPROVED";
+                    if (missionsFilter === "in_progress")
+                      return r.state === "PLANNING" || r.state === "QUEUED";
+                    if (missionsFilter === "review")
+                      return r.state === "AWAITING_APPROVAL";
+                    if (missionsFilter === "approved")
+                      return r.state === "PLAN_APPROVED";
                     return true;
                   })
                   .map((m) => (
                     <Link
                       key={m.id}
                       to={`/app/projects/${effectiveProjectId}/missions/${m.id}${previewMode ? "?preview=true" : ""}`}
-                      className="p-3.5 bg-white hover:bg-studio-paper border border-studio-line rounded-xl flex items-center justify-between transition-colors group shadow-2xs"
+                      className="mission-index-row"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-studio-ink font-bold">#{m.id.slice(0, 8)}</span>
+                          <span className="font-mono text-xs text-studio-ink font-bold">
+                            #{m.id.slice(0, 8)}
+                          </span>
                           <span className="text-xs font-bold text-studio-ink group-hover:text-black">
                             {m.title || m.request_text.slice(0, 48)}
                           </span>
                         </div>
                         <div className="text-[11px] text-studio-muted">
-                          Created: {new Date(m.created_at).toLocaleDateString()} {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          Created: {new Date(m.created_at).toLocaleDateString()}{" "}
+                          {new Date(m.created_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
                         </div>
                       </div>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-studio-paper text-studio-ink border border-studio-line">
@@ -822,108 +966,30 @@ export const ProjectDashboardPage: React.FC = () => {
               )}
             </div>
           </div>
+          <SubsectionArt kind="planner" />
         </div>
       )}
 
       {/* Tab: Agents */}
       {activeTab === "agents" && (
-        <div className="p-6 sm:p-8 space-y-6">
+        <div className="subsection-enter agents-directory p-6 sm:p-8 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-            <AgentRoster theme="paper" />
-            <AgentDetailsPanel />
+            <AgentRoster theme="paper" showTitle={false} />
+            <AgentDetailsPanel showEmpty />
           </div>
         </div>
       )}
 
-      {/* Tab: Activity */}
+      {/* Subsections share the same project state and intentional, distinct layouts. */}
       {activeTab === "activity" && (
-        <div className="p-6 sm:p-8">
-          <div className="border border-studio-line bg-white rounded-2xl p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-studio-line">
-              <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-studio-ink" />
-                <h3 className="font-serif text-lg font-bold text-studio-ink">Audit Trail & Event Log</h3>
-              </div>
-              <span className="text-xs font-mono text-studio-muted">SSE Live Bus</span>
-            </div>
-
-            <LiveActivityTimeline />
-          </div>
+        <div className="activity-section subsection-enter">
+          <LiveActivityTimeline showTitle={false} searchable />
+          <SubsectionArt kind="recorder" />
         </div>
       )}
-
-      {/* Tab: Files */}
-      {activeTab === "files" && (
-        <div className="p-6 sm:p-8">
-          <div className="border border-studio-line bg-white rounded-2xl p-6 space-y-4 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-studio-line">
-              <div className="flex items-center gap-2">
-                <FolderGit2 className="w-4 h-4 text-studio-ink" />
-                <h3 className="font-serif text-lg font-bold text-studio-ink">Project Context & Contracts</h3>
-              </div>
-              <span className="text-xs font-mono text-studio-muted">Milestone 1 Contracts</span>
-            </div>
-
-            <div className="divide-y divide-studio-line border border-studio-line rounded-xl overflow-hidden bg-white text-xs font-mono">
-              <div className="px-4 py-3 flex items-center justify-between hover:bg-studio-paper transition-colors">
-                <div className="flex items-center gap-2.5">
-                  <FileCode className="w-4 h-4 text-studio-ink" />
-                  <span className="font-bold text-studio-ink">packages/contracts/src/index.ts</span>
-                </div>
-                <span className="text-studio-muted">OpenAPI Schemas · Validated</span>
-              </div>
-              <div className="px-4 py-3 flex items-center justify-between hover:bg-studio-paper transition-colors">
-                <div className="flex items-center gap-2.5">
-                  <Code className="w-4 h-4 text-studio-ink" />
-                  <span className="font-bold text-studio-ink">packages/office-scene/src/index.ts</span>
-                </div>
-                <span className="text-studio-muted">PixiJS Engine · Standalone</span>
-              </div>
-              <div className="px-4 py-3 flex items-center justify-between hover:bg-studio-paper transition-colors">
-                <div className="flex items-center gap-2.5">
-                  <Shield className="w-4 h-4 text-studio-ink" />
-                  <span className="font-bold text-studio-ink">docs/architecture.md</span>
-                </div>
-                <span className="text-studio-muted">System Architecture & Blueprints</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab: Settings */}
+      {activeTab === "files" && <ProjectReferenceIndex />}
       {activeTab === "settings" && (
-        <div className="p-6 sm:p-8">
-          <div className="border border-studio-line bg-white rounded-2xl p-6 space-y-6 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-studio-line">
-              <div className="flex items-center gap-2">
-                <Settings className="w-4 h-4 text-studio-ink" />
-                <h3 className="font-serif text-lg font-bold text-studio-ink">Workspace Settings & Policy</h3>
-              </div>
-            </div>
-
-            <div className="border border-studio-line rounded-xl overflow-hidden bg-white divide-y divide-studio-line text-xs font-mono max-w-2xl">
-              <div className="px-4 py-3 flex items-center justify-between">
-                <span className="text-studio-muted">Model Engine</span>
-                <span className="font-bold text-studio-ink">gemini-2.5-pro / gpt-4o</span>
-              </div>
-              <div className="px-4 py-3 flex items-center justify-between">
-                <span className="text-studio-muted">Execution Mode</span>
-                <span className="font-bold text-studio-ink">Planning Gate · Isolated Worktree</span>
-              </div>
-              <div className="px-4 py-3 flex items-center justify-between">
-                <span className="text-studio-muted">Streaming Transport</span>
-                <span className="font-bold text-studio-ink">SSE (/api/v1/projects/:id/events)</span>
-              </div>
-              <div className="px-4 py-3 flex items-center justify-between">
-                <span className="text-studio-muted">Human Approval Gate</span>
-                <span className="px-2 py-0.5 rounded bg-studio-yellow text-studio-ink font-bold text-[10px]">
-                  Enforced
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ProjectSettingsSheet project={currentProject} />
       )}
     </div>
   );

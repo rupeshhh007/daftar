@@ -41,7 +41,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     // Metric cards
     expect(await screen.findByText(/Total Missions/i)).toBeInTheDocument();
     expect(screen.getByText(/^In Progress$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Completed$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Plans approved$/)).toBeInTheDocument();
     expect(screen.getByText(/^Awaiting Review$/)).toBeInTheDocument();
 
     // Mission Composer
@@ -73,9 +73,11 @@ describe("Daftar App Navigation & Visual Layout", () => {
       name: /^Missions$/i,
     });
     fireEvent.click(missionsTab);
-    expect(
-      await screen.findByText(/All Project Missions/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "All" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByText("All Project Missions")).not.toBeInTheDocument();
 
     // Click Overview tab
     const overviewTab = await screen.findByRole("button", {

@@ -1,87 +1,82 @@
-import React from "react";
-import { Activity, Clock } from "lucide-react";
+import React, { useMemo, useState } from "react";
 import { useOffice } from "../context/OfficeContext";
+import { SearchField } from "./SearchField";
 import { StatusBadge } from "./StatusBadge";
 
-export const LiveActivityTimeline: React.FC = () => {
+export const LiveActivityTimeline: React.FC<{
+  showTitle?: boolean;
+  searchable?: boolean;
+}> = ({ showTitle = true, searchable = false }) => {
   const { events } = useOffice();
-
-  const sortedEvents = [...events].sort((a, b) => b.run_seq - a.run_seq);
-
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(
+    () =>
+      [...events]
+        .sort((a, b) => b.run_seq - a.run_seq)
+        .filter((event) =>
+          `${event.type} ${event.payload.message || ""} ${event.payload.activity || ""}`
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+        ),
+    [events, query],
+  );
   return (
-    <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4 flex flex-col">
-      <div className="flex items-center justify-between pb-3 border-b border-workspace-border">
-        <div className="flex items-center gap-2">
-          <Activity className="w-4 h-4 text-brand-accent" />
-          <h3 className="font-sans font-bold text-sm text-workspace-text uppercase tracking-wide">
-            Audit Activity Stream
-          </h3>
-        </div>
-        <span className="text-[11px] font-mono text-workspace-muted">
-          {events.length} Event{events.length === 1 ? "" : "s"} Persisted
-        </span>
-      </div>
-
-      {sortedEvents.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-8 text-center border border-dashed border-workspace-border">
-          <Clock className="w-7 h-7 text-workspace-muted/40 mb-2 stroke-[1.5]" />
-          <p className="text-xs text-workspace-text font-bold">No domain activity yet</p>
-          <p className="text-[11px] text-workspace-muted max-w-[240px] mt-1 font-mono">
-            Derived directly from backend audit events. Submit a mission to log agent traces.
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-y-auto space-y-2 pr-1 max-h-[360px]">
-          {sortedEvents.map((evt) => {
-            const time = new Date(evt.occurred_at).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-              second: "2-digit",
-            });
-
-            return (
-              <div
-                key={evt.event_id || `${evt.run_id}_${evt.run_seq}`}
-                className="p-3 bg-workspace-bg border border-workspace-border hover:border-workspace-border/80 transition-colors"
-              >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className="px-1.5 py-0.5 bg-workspace-card text-brand-accent font-mono text-[10px] font-bold border border-workspace-border">
-                      #{evt.run_seq}
-                    </span>
-                    <span className="text-xs font-mono font-medium text-workspace-text">
-                      {evt.type}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono text-workspace-muted">{time}</span>
-                </div>
-
-                <div className="text-xs text-workspace-muted font-sans pl-1">
-                  {evt.payload.message && <p>{evt.payload.message}</p>}
-                  {evt.payload.activity && (
-                    <p className="text-[11px] text-workspace-text/80">
-                      Activity:{" "}
-                      <span className="font-mono text-brand-accent">
-                        {evt.payload.activity.replace(/_/g, " ")}
-                      </span>
-                    </p>
-                  )}
-                  {evt.payload.decision && (
-                    <div className="mt-1">
-                      <StatusBadge status={evt.payload.decision} type="decision" size="sm" />
-                    </div>
-                  )}
-                  {evt.payload.state && (
-                    <div className="mt-1">
-                      <StatusBadge status={evt.payload.state} type="run" size="sm" />
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+    <section className="activity-ledger" aria-label="Activity events">
+      {showTitle && <h3>Activity</h3>}
+      {searchable && (
+        <SearchField
+          label="Search activity"
+          value={query}
+          onChange={setQuery}
+        />
       )}
-    </div>
+      {!filtered.length ? (
+        <p className="subsection-empty" role="status">
+          {query ? "No matching events" : "No activity yet"}
+        </p>
+      ) : (
+        <ol className="activity-records">
+          {filtered.map((event) => (
+            <li key={event.event_id || `${event.run_id}_${event.run_seq}`}>
+              <span
+                className="event-sequence"
+                aria-label={`Event ${event.run_seq}`}
+              >
+                {String(event.run_seq).padStart(2, "0")}
+              </span>
+              <div className="event-record">
+                <div className="event-title">
+                  <span>{event.type.replace(/[._]/g, " ")}</span>
+                  <time dateTime={event.occurred_at}>
+                    {new Date(event.occurred_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                </div>
+                {event.payload.message && <p>{event.payload.message}</p>}
+                {event.payload.activity && !event.payload.message && (
+                  <p>{event.payload.activity.replace(/_/g, " ")}</p>
+                )}
+                {event.payload.decision && (
+                  <StatusBadge
+                    status={event.payload.decision}
+                    type="decision"
+                    size="sm"
+                  />
+                )}
+                {event.payload.state && (
+                  <StatusBadge
+                    status={event.payload.state}
+                    type="run"
+                    size="sm"
+                  />
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 };

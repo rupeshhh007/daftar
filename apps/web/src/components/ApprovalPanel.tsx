@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useId } from "react";
 import { CheckCircle2, RotateCcw, XCircle, ShieldAlert } from "lucide-react";
 import { api, ApiClientError } from "../api/client";
 import { useOffice } from "../context/OfficeContext";
@@ -10,6 +10,7 @@ export interface ApprovalPanelProps {
   expectedVersion?: number;
   onDecisionSubmitted?: (decision: ApprovalDecision) => void;
   theme?: "paper" | "dark";
+  showTitle?: boolean;
 }
 
 export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
@@ -17,10 +18,12 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
   expectedVersion = 1,
   onDecisionSubmitted,
   theme = "paper",
+  showTitle = true,
 }) => {
   const { previewMode } = useProjects();
   const { applyEvent, setSnapshot, runSnapshot } = useOffice();
 
+  const feedbackId = useId();
   const [feedback, setFeedback] = useState("");
   const [showFeedbackInput, setShowFeedbackInput] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,8 +51,8 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
               decision === "approve"
                 ? "Plan approved by user"
                 : decision === "request_changes"
-                ? `Changes requested: ${feedback}`
-                : "Plan rejected",
+                  ? `Changes requested: ${feedback}`
+                  : "Plan rejected",
           },
         });
 
@@ -62,8 +65,8 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
                 decision === "approve"
                   ? "PLAN_APPROVED"
                   : decision === "request_changes"
-                  ? "QUEUED"
-                  : "REJECTED",
+                    ? "QUEUED"
+                    : "REJECTED",
             },
           });
         }
@@ -72,8 +75,8 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
           decision === "approve"
             ? "Plan approved. Planning phase complete."
             : decision === "request_changes"
-            ? "Revisions requested. Worker will draft version 2."
-            : "Plan rejected."
+              ? "Revisions requested. Worker will draft version 2."
+              : "Plan rejected.",
         );
         onDecisionSubmitted?.(decision);
         return;
@@ -87,14 +90,16 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
           expected_plan_version: expectedVersion,
           feedback: decision === "request_changes" ? feedback.trim() : null,
         },
-        idempotencyKey
+        idempotencyKey,
       );
 
       setStatusMessage(`Decision recorded: ${decision}`);
       onDecisionSubmitted?.(decision);
     } catch (err) {
       if (err instanceof ApiClientError && err.isPhaseBNotImplemented) {
-        setStatusMessage("Notice: Approval decision endpoint is contracted for Phase B.");
+        setStatusMessage(
+          "Notice: Approval decision endpoint is contracted for Phase B.",
+        );
       } else {
         setStatusMessage(`Error: ${(err as Error).message}`);
       }
@@ -107,29 +112,40 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
 
   if (isPaper) {
     return (
-      <div className="approval-sheet bg-white border border-studio-line rounded-2xl p-4 sm:p-5 shadow-xs">
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-studio-line">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-studio-ink" />
-            <h3 className="font-serif text-base font-bold text-studio-ink">
-              Human Approval Gate — Plan Version {expectedVersion}
-            </h3>
-          </div>
-          <span className="px-2 py-0.5 rounded bg-studio-yellow text-studio-ink font-mono text-[10px] font-bold">
-            AWAITING DECISION
-          </span>
-        </div>
+      <div
+        aria-label="Plan approval"
+        className="approval-sheet bg-white border border-studio-line rounded-2xl p-4 sm:p-5 shadow-xs"
+      >
+        {showTitle && (
+          <>
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-studio-line">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-studio-ink" />
+                <h3 className="font-serif text-base font-bold text-studio-ink">
+                  Review plan
+                </h3>
+              </div>
+              <span className="px-2 py-0.5 rounded bg-studio-yellow text-studio-ink font-mono text-[10px] font-bold">
+                v{expectedVersion} · Pending
+              </span>
+            </div>
+          </>
+        )}
 
         {showFeedbackInput && (
           <div className="mb-4">
-            <label className="block text-xs font-mono text-studio-ink font-semibold mb-1">
-              Revision Feedback for AI Agents
+            <label
+              htmlFor={feedbackId}
+              className="block text-xs font-mono text-studio-ink font-semibold mb-1"
+            >
+              Requested changes
             </label>
             <textarea
+              id={feedbackId}
               rows={2}
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
-              placeholder="Specify what should be changed, added, or clarified in the plan..."
+              placeholder="Describe the changes…"
               className="w-full px-3 py-2 rounded-lg bg-studio-paper border border-studio-line text-studio-ink text-xs placeholder:text-studio-muted focus:outline-none focus:border-studio-ink focus:bg-white font-sans resize-none transition-colors"
             />
           </div>
@@ -193,9 +209,7 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
       <div className="flex items-center justify-between pb-3 mb-3 border-b border-graphite-750">
         <div className="flex items-center gap-2">
           <ShieldAlert className="w-4 h-4 text-amber-700" />
-          <h3 className="text-sm font-semibold text-offwhite">
-            Human Approval Gate — Plan Version {expectedVersion}
-          </h3>
+          <h3 className="text-sm font-semibold text-offwhite">Review plan</h3>
         </div>
         <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 font-mono text-[10px] font-semibold border border-amber-500/20">
           AWAITING DECISION
@@ -203,20 +217,25 @@ export const ApprovalPanel: React.FC<ApprovalPanelProps> = ({
       </div>
 
       <p className="text-xs text-offwhite-muted mb-4 font-sans leading-relaxed">
-        The Manager and Product Manager have completed the structured plan. Review the task
-        breakdown and acceptance criteria before granting authorization.
+        The Manager and Product Manager have completed the structured plan.
+        Review the task breakdown and acceptance criteria before granting
+        authorization.
       </p>
 
       {showFeedbackInput && (
         <div className="mb-4">
-          <label className="block text-xs font-mono text-offwhite-dim mb-1">
-            Revision Feedback for AI Agents
+          <label
+            htmlFor={feedbackId}
+            className="block text-xs font-mono text-offwhite-dim mb-1"
+          >
+            Requested changes
           </label>
           <textarea
+            id={feedbackId}
             rows={2}
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
-            placeholder="Specify what should be changed, added, or clarified in the plan..."
+            placeholder="Describe the changes…"
             className="w-full px-3 py-2 rounded-lg bg-graphite-850 border border-graphite-700 text-offwhite text-xs placeholder:text-offwhite-subtle focus:outline-none focus:border-amber-400/60 font-sans resize-none"
           />
         </div>

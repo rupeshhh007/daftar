@@ -45,3 +45,5 @@ The live renderer now uses `src/assets/office-studio-daylight.webp`, generated w
 `apps/web/public/assets/studio/office-diorama.webp` are newly generated illustrations created for this redesign. The design brief and production prompts are recorded in `docs/design/README.md`. WebP encoding preserves their original dimensions. Character rendering and event reconciliation remain code-driven; the generated backgrounds contain no agent figures. The daylight scene does not use the former neon glow layer. The current interface uses Fraunces and Inter from Google Fonts, with the existing monospace family for code.
 
 The variety pass adds newly generated `chat-telephone.webp`, `build-toolbox.webp` and `project-archive.webp` under `apps/web/public/assets/studio/`. These replace the repeated desk banner in production. Their prompts and interaction boundaries are recorded in the same design brief.
+
+The folio, planner, recorder, controls and rotary directory illustrations under `apps/web/public/assets/studio/section-*.webp` are original artwork generated for Daftar with Image Gen. Prompts and asset locations are recorded in `docs/design/subsection-prompts.md`.
