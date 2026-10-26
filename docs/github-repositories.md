@@ -107,5 +107,5 @@ Provider contracts: [GitHub App user tokens](https://docs.github.com/en/apps/cre
 
 Local setup on 26 October 2026: the owner registered the separate App and entered credentials
 through the hidden helper. The team API restarted successfully and the real signed-in Team page
-shows Connect GitHub and Select repositories. GitHub displays the matching App authorization screen.
-Final authorization, selected-repository installation, and live file browsing remain unverified.
+shows Connect GitHub and Select repositories. The owner completed authorization and GitHub returned to Daftar with the connected account shown.
+Selected-repository installation and live file browsing remain unverified.
