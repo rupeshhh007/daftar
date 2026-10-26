@@ -99,7 +99,7 @@ class GeminiPlanningProvider:
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
-                        response_schema=schema,
+                        response_json_schema=schema.model_json_schema(),
                         max_output_tokens=self._max_output_tokens,
                         temperature=0.2,
                     ),

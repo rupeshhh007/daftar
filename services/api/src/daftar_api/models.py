@@ -30,6 +30,7 @@ from daftar_api.domain import (
     CodingEventType,
     CodingSessionState,
     EventType,
+    ExecutionRequestState,
     JobKind,
     JobState,
     RunState,
@@ -372,6 +373,54 @@ class RepositoryRegistration(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     coding_sessions: Mapped[list[CodingSession]] = relationship(back_populates="repository")
+    execution_requests: Mapped[list[ExecutionRequest]] = relationship(back_populates="repository")
+
+
+class ExecutionRequest(TimestampMixin, Base):
+    __tablename__ = "execution_requests"
+    __table_args__ = (
+        CheckConstraint(f"state IN ({enum_values(ExecutionRequestState)})", name="state_valid"),
+        CheckConstraint("mode IN ('read_only', 'workspace_write')", name="mode_valid"),
+        CheckConstraint(
+            "(state IN ('AWAITING_CONFIRMATION', 'CANCELLED') AND "
+            "confirmation_idempotency_key IS NULL AND confirmed_provider IS NULL AND "
+            "confirmed_model IS NULL AND confirmed_configuration IS NULL AND "
+            "confirmed_at IS NULL AND coding_session_id IS NULL) OR "
+            "(state = 'CONFIRMED' AND confirmation_idempotency_key IS NOT NULL AND "
+            "confirmed_provider IS NOT NULL AND confirmed_model IS NOT NULL AND "
+            "confirmed_configuration IS NOT NULL AND confirmed_at IS NOT NULL AND "
+            "coding_session_id IS NOT NULL)",
+            name="confirmation_consistent",
+        ),
+        UniqueConstraint("coding_session_id", name="uq_execution_request_coding_session"),
+        Index("ix_execution_requests_repository_created", "repository_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    repository_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("repository_registrations.id", ondelete="RESTRICT"), nullable=False
+    )
+    task: Mapped[str] = mapped_column(Text, nullable=False)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    preferred_provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    recommended_provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    recommendation: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    capability_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    state: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=ExecutionRequestState.AWAITING_CONFIRMATION.value
+    )
+    confirmation_idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    confirmed_provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    confirmed_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    confirmed_configuration: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    coding_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("coding_sessions.id", ondelete="RESTRICT", use_alter=True), nullable=True
+    )
+    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("coding_sessions.id", ondelete="RESTRICT", use_alter=True), nullable=True
+    )
+    repository: Mapped[RepositoryRegistration] = relationship(back_populates="execution_requests")
 
 
 class CodingSession(TimestampMixin, Base):
@@ -381,6 +430,10 @@ class CodingSession(TimestampMixin, Base):
         CheckConstraint("next_seq >= 1", name="next_seq_positive"),
         CheckConstraint("inference_turns >= 0", name="inference_turns_nonnegative"),
         CheckConstraint("retry_count >= 0", name="retry_count_nonnegative"),
+        CheckConstraint(
+            "max_duration_seconds >= 60 AND max_duration_seconds <= 14400",
+            name="max_duration_seconds_valid",
+        ),
         Index("ix_coding_sessions_repository_created", "repository_id", "created_at"),
         Index("ix_coding_sessions_state", "state"),
     )
@@ -389,8 +442,16 @@ class CodingSession(TimestampMixin, Base):
     repository_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("repository_registrations.id", ondelete="RESTRICT"), nullable=False
     )
+    source_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    source_plan_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("plans.id", ondelete="SET NULL"), nullable=True
+    )
     task: Mapped[str] = mapped_column(Text, nullable=False)
     model: Mapped[str] = mapped_column(String(120), nullable=False)
+    provider_id: Mapped[str] = mapped_column(String(40), nullable=False, default="codex")
+    provider_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
     state: Mapped[str] = mapped_column(
         String(32), nullable=False, default=CodingSessionState.CREATED.value
     )
@@ -405,6 +466,7 @@ class CodingSession(TimestampMixin, Base):
     error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
     inference_turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=7200)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(

@@ -6,6 +6,12 @@ human-controlled: generation ends at `AWAITING_APPROVAL`; approval never claims 
 
 Chat and supervised local Codex Build use authorized ChatGPT-plan usage. Normal Chat does not activate mission agents.
 
+The shared-team product plan and implementation status are tracked in
+[`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md). Approved missions now offer **Build this plan**:
+choose a registered repository and explicitly launch a session. The server attaches the approved
+plan and acceptance criteria and retains the source mission/plan links. Pending or superseded plans
+cannot use this handoff. GitHub connection and multiuser hosting remain planned work.
+
 ## Prerequisites
 
 - Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/)
@@ -44,6 +50,8 @@ Configuration is read from `.env` using the `DAFTAR_` prefix:
 | `DAFTAR_RUNTIME_DATA_DIR` | `~/.local/share/daftar` | Host identity and isolated Codex state |
 | `DAFTAR_RUNTIME_WORKTREE_ROOT` | `~/.local/share/daftar/worktrees` | Dedicated coding worktrees |
 | `DAFTAR_RUNTIME_CODEX_BINARY` | `codex` | Official app-server executable |
+| `DAFTAR_RUNTIME_ANTIGRAVITY_BINARY` | `agy` | Official Antigravity CLI executable |
+| `DAFTAR_RUNTIME_ANTIGRAVITY_ENABLED` | `false` | Opt in to local capability probing; never bypasses safety checks |
 | `DAFTAR_RUNTIME_MAX_CHAT_GENERATIONS` | `2` | Maximum simultaneous plan-backed chat streams |
 | `DAFTAR_RUNTIME_CHAT_SUBSCRIBER_QUEUE_SIZE` | `256` | Per-browser-stream backpressure bound |
 | `DAFTAR_RUNTIME_MAX_CODING_AGENTS` | `1` | Fixed single-agent concurrency limit; other values are rejected |
@@ -181,6 +189,19 @@ Runtime endpoint groups:
 - `/api/v1/runtime/conversations/*`, `/chat/messages/*`
 - `/api/v1/runtime/repositories/*`
 - `/api/v1/runtime/coding-sessions/*`, `/tool-approvals/*`, `/usage`
+- `/api/v1/runtime/executors`, `/execution-recommendations`, `/execution-requests/*`
+
+Provider-neutral execution is recommendation-first. Creating a recommendation does not start work.
+The client must display the immutable task, repository, mode, limits, capability warnings, and
+provider, then explicitly confirm with an `Idempotency-Key`. Existing `/coding-sessions` calls remain
+the backward-compatible Codex path. See
+[`docs/frontend-multi-provider-handoff.md`](docs/frontend-multi-provider-handoff.md).
+
+The official Antigravity `agy` headless protocol is parsed and tested with a controlled fake binary,
+but live launch is currently disabled: the CLI is not installed on the verification host, its
+authentication state cannot be checked without an explicit run, and headless mode cannot pause for
+Daftar's per-tool approvals. No Antigravity or Codex inference is performed by setup, discovery, or
+routing.
 
 The generated frontend contract and interaction guide are in
 [`docs/frontend-subscription-runtime-handoff.md`](docs/frontend-subscription-runtime-handoff.md).

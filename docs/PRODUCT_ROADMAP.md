@@ -1,0 +1,122 @@
+# Daftar: path to a usable team release
+
+Updated 26 October 2026. This is an implementation plan, not a claim that the release is ready.
+
+## Who it serves
+
+Hackathon teams working in a shared online workspace with individual accounts. The first connected
+GitHub repository will be chosen later. The core job is to turn a brief into reviewed, tested changes
+without losing decisions, context, or ownership between teammates. The office is a second view of
+the same real work, not a simulated team.
+
+Position Daftar as the shared workbench between a team's idea and its pull request: visible plans,
+human decisions, isolated execution, and retained evidence. Do not sell autonomous shipping or
+provider capacity the product cannot verify.
+
+## Audit
+
+- The themed frontend, persisted projects, missions, event journal, and local Chat/Build exist.
+- The frontend branch lacked both the real Gemini/LangGraph planning branch and the newer
+  provider execution branch. Integrate and verify those before adding competing implementations.
+- Planning and coding are separate; approving a plan does not launch an engineer or ship software.
+- Local Git registration and isolated worktrees exist. GitHub installation, repository import,
+  branch publishing, and pull request review are not a complete product workflow yet.
+- Current browser sessions protect a trusted local runner. They are not team login, tenancy,
+  workspace membership, or authorization. The runtime must remain on loopback in this mode.
+- Files currently shows project references; it is not a live repository browser.
+- There is no verified shared hosting, remote runner, team invitation, billing, or launch readiness.
+
+## Dependency order
+
+### 1. Integrate the actual working foundation — implemented; live-provider rehearsal pending
+
+Combine planning, execution, and the finished UI in one branch. Verify real PostgreSQL migrations,
+worker restart/revision/cancellation, event replay, contracts, frontend tests, and production build.
+Add an explicit approved-mission handoff to Build with server-selected plan/task context. Keep tool
+approval, isolated worktrees, and human review. No automatic model run on navigation.
+
+Acceptance: a real mission can persist a proposal, be revised and approved, then supply its exact
+approved context to an explicitly launched coding session. Automated tests use injected providers;
+live provider verification is recorded separately.
+
+Implemented on `codex/reference-ui-redesign`: both existing backend branches integrated; approved
+missions open Build with the persisted plan, tasks, and acceptance criteria resolved server-side;
+coding sessions retain source mission/plan IDs; pending, missing, and stale plans cannot use the
+handoff. Navigation never launches a coding session. Approval retries now serialize timestamps
+consistently across database timezones. The Gemini adapter sends the Pydantic JSON schema directly.
+
+Verification: backend/worker integration suite against a separate PostgreSQL database; full web and
+office tests; TypeScript, mypy, Ruff, generated contracts, production build, migration
+upgrade/downgrade, and Alembic drift checks. Browser inspection confirms missing-mission handoff
+failure disables launch. No live Gemini generation, live Codex build, GitHub publication, or hosted
+team rehearsal is claimed. The existing Vite bundle-size and React test `act` warnings remain.
+
+### 2. Shared identity and tenancy
+
+Select a supported identity provider and a hosting project. Implement users, workspaces,
+memberships, owner/member roles, invitations, session revocation, and project-level authorization
+before exposing project or event routes. Apply the same scope to SSE, artifacts, approvals, jobs,
+and office windows. Keep hosted and local-runner modes explicit.
+
+Acceptance: two accounts collaborate in one workspace; an unrelated account cannot read, stream,
+mutate, infer IDs, or approve its work. Expired invitations and removed memberships fail safely.
+
+### 3. GitHub connection and project onboarding
+
+Use a GitHub App with installation-scoped permissions and selected repositories. Store installation
+identity server-side; keep signing keys and short-lived tokens off the client. Support repository
+selection, branch/base revision, refresh, revocation, and permission errors. Persist the project
+repository association. Verify webhook signatures and deduplicate deliveries.
+
+Acceptance: a teammate installs/selects a repository, opens a project, and sees actual files and
+branch status. An uninstalled or unselected repository cannot be accessed. No token paste into UI.
+
+### 4. Hosted execution and review
+
+Introduce an isolated runner boundary with per-job workspaces, scoped credentials, bounded
+network/tool policies, resource/time limits, cancellation, recovery, and artifact retention. Keep
+model/provider authorization per user or explicit workspace policy. Add a durable execution queue
+and idempotent launch. Link missions, tasks, coding attempts, test evidence, and review outcomes.
+
+Acceptance: concurrent team jobs cannot read each other's workspace or credentials. Restart and
+retry do not duplicate launch/publication. A successful process exit alone never marks work verified.
+
+### 5. Finish the Git review loop
+
+Show changed files and test results, allow human approval of a specific immutable diff/base commit,
+then create a branch and draft PR through a separately scoped publication action. Never publish on
+plan approval. Handle branch movement, rejected pushes, PR creation retries, and revoked access.
+Retain the PR link and review state in the mission. Merge/deploy stay separate explicit actions.
+
+Acceptance: approved changes become one reviewable PR with source mission and actual test evidence;
+retry does not create extra branches/PRs; changed diff invalidates the previous publication decision.
+
+### 6. Team hackathon workflow
+
+Add task owners, comments/mentions, decision history, presence based on actual sessions, milestone
+and deadline views, notifications, searchable activity, and a demo handoff containing setup, known
+issues, PRs, and verified results. Preserve drafts and recover work across browser restarts.
+
+Acceptance: teammates can split work, understand who owns it, review an agent's output, and take
+over without using chat history as the only source of truth.
+
+### 7. Release gates
+
+Run an actual two-account hackathon rehearsal with a real repository and provider: create a team,
+invite, connect GitHub, brief, revise, approve, execute, cancel/recover, inspect tests, publish a PR,
+refresh/reconnect both dashboard and office, revoke a member, and export the demo handoff.
+Verify backups/restore, migrations, request tracing, job alerts, rate limits, usage ceilings,
+retention/deletion, mobile/keyboard/reduced-motion behavior, and onboarding from an empty account.
+Ship a documented deployment, rollback path, and honest limitations. Pricing/billing follows
+measured usage and an explicit commercial decision, not an assumed requirement.
+
+## Decisions and external setup
+
+- Confirmed: shared online use, individual accounts; first repository selected later.
+- Needed before hosted verification: identity/hosting accounts, domain if desired, GitHub App
+  installation, provider credentials/consent and execution budget policy.
+- Existing local credentials must not silently become shared team credentials.
+- The integrated local review app runs on port 5174 with API port 8001, leaving the pre-existing
+  5173/8000 processes untouched. This is a local integration review, not a hosted team deployment.
+- Keep implementation and test evidence updated here as phases close; do not mark a phase complete
+  based on UI presence alone.

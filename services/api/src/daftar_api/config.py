@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     runtime_data_dir: Path = Path.home() / ".local" / "share" / "daftar"
     runtime_worktree_root: Path = Path.home() / ".local" / "share" / "daftar" / "worktrees"
     runtime_codex_binary: str = "codex"
+    runtime_antigravity_binary: str = "agy"
+    runtime_antigravity_enabled: bool = False
     runtime_max_chat_generations: int = Field(default=2, ge=1, le=8)
     runtime_chat_subscriber_queue_size: int = Field(default=256, ge=16, le=4096)
     runtime_max_coding_agents: int = Field(default=1, ge=1, le=1)

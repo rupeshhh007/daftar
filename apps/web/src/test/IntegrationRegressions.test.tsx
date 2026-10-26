@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { ChatPage } from "../pages/ChatPage";
 import { BuildPage } from "../pages/BuildPage";
+import { api } from "../api/client";
+import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import { parseUnifiedDiff, DiffViewer } from "../components/DiffViewer";
 import { runtimeApi, resolveRuntimeBase } from "../api/runtimeClient";
 import type {
@@ -442,6 +444,64 @@ M\tsrc/config.json`;
   });
 
   describe("P2: Build frontdoor capability gate", () => {
+    it.each(["approved", "pending", "stale"] as const)(
+      "requires the current approved plan and an explicit launch (%s)",
+      async (scenario) => {
+        vi.spyOn(runtimeApi, "ensureSession").mockResolvedValue("test-csrf");
+        vi.spyOn(runtimeApi, "listRepositories").mockResolvedValue({
+          items: [mockRepo],
+        });
+        vi.spyOn(runtimeApi, "getConnectionStatus").mockResolvedValue(
+          mockConnectionAuthorized,
+        );
+        vi.spyOn(runtimeApi, "getCapabilities").mockResolvedValue(
+          mockCapabilitiesAvailable,
+        );
+        vi.spyOn(runtimeApi, "getModels").mockResolvedValue(mockModels);
+        const snapshot = structuredClone(FIXTURE_RUN_SNAPSHOT);
+        snapshot.run.state =
+          scenario === "pending" ? "AWAITING_APPROVAL" : "PLAN_APPROVED";
+        vi.spyOn(api, "getRun").mockResolvedValue(snapshot);
+        const launch = vi
+          .spyOn(runtimeApi, "createCodingSession")
+          .mockRejectedValue(new Error("Runner offline"));
+        render(
+          <MemoryRouter
+            initialEntries={[
+              `/app/build?mission=${snapshot.run.id}&plan=${scenario === "stale" ? "old-plan" : snapshot.current_plan!.id}`,
+            ]}
+          >
+            <Routes>
+              <Route path="/app/build" element={<BuildPage />} />
+            </Routes>
+          </MemoryRouter>,
+        );
+        const button = await screen.findByRole("button", {
+          name: "Launch Session",
+        });
+        expect(launch).not.toHaveBeenCalled();
+        if (scenario !== "approved") {
+          expect(
+            await screen.findByText(
+              "Open the latest approved plan to start this build.",
+            ),
+          ).toBeVisible();
+          expect(button).toBeDisabled();
+          return;
+        }
+        await waitFor(() => expect(button).toBeEnabled());
+        fireEvent.click(button);
+        await waitFor(() =>
+          expect(launch).toHaveBeenCalledWith(
+            expect.objectContaining({
+              repository_id: mockRepo.id,
+              source_plan_id: snapshot.current_plan!.id,
+            }),
+          ),
+        );
+      },
+    );
+
     it("disables task launch and warns when ChatGPT subscription is not authorized", async () => {
       vi.spyOn(runtimeApi, "ensureSession").mockResolvedValue("test-csrf");
       vi.spyOn(runtimeApi, "listRepositories").mockResolvedValue({

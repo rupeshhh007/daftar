@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
+from daftar_api.build_context import approved_build_context
 from daftar_api.domain import JobState, RunState
+from daftar_api.errors import ApiError
 from daftar_api.job_queue import claim_next_job
-from daftar_api.models import Job
+from daftar_api.models import CodingSession, Job, RepositoryRegistration
 from daftar_api.planning import (
     ArchitectureComponent,
     ManagerOutline,
@@ -14,7 +17,7 @@ from daftar_api.planning import (
 )
 from daftar_api.planning_service import begin_planning, persist_planning_result
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 
@@ -69,9 +72,13 @@ def proposed_run(client: TestClient, db: Session) -> tuple[str, str, str]:
     return str(run_id), approval_id, project["id"]
 
 
+@pytest.mark.parametrize("database_timezone", ["UTC", "Asia/Kolkata"])
 def test_approve_is_idempotent_and_does_not_claim_implementation(
-    client: TestClient, db_session: Session
+    client: TestClient, db_session: Session, database_timezone: str
 ) -> None:
+    db_session.execute(
+        text("SELECT set_config('TimeZone', :timezone, true)"), {"timezone": database_timezone}
+    )
     run_id, approval_id, _project_id = proposed_run(client, db_session)
     payload = {"decision": "approve", "expected_plan_version": 1}
     first = client.post(
@@ -166,3 +173,65 @@ def test_decision_after_cancellation_conflicts(client: TestClient, db_session: S
     )
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "RUN_NOT_AWAITING_APPROVAL"
+
+
+def test_build_handoff_rejects_unapproved_and_missing_plans(
+    client: TestClient, db_session: Session
+) -> None:
+    run_id, _approval_id, _project_id = proposed_run(client, db_session)
+    snapshot = client.get(f"/api/v1/runs/{run_id}").json()
+    with pytest.raises(ApiError) as pending:
+        approved_build_context(db_session, uuid.UUID(snapshot["current_plan"]["id"]), "Build")
+    assert pending.value.code == "PLAN_NOT_APPROVED"
+    with pytest.raises(ApiError) as missing:
+        approved_build_context(db_session, uuid.uuid4(), "Build")
+    assert missing.value.code == "PLAN_NOT_FOUND"
+
+
+def test_explicit_build_launch_retains_the_server_approved_plan(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id, approval_id, _project_id = proposed_run(client, db_session)
+    decision = client.post(
+        f"/api/v1/approvals/{approval_id}/decisions",
+        headers={"Idempotency-Key": "approve-for-build"},
+        json={"decision": "approve", "expected_plan_version": 1},
+    )
+    assert decision.status_code == 200
+    plan = client.get(f"/api/v1/runs/{run_id}").json()["current_plan"]
+    repository = RepositoryRegistration(
+        canonical_path=f"/tmp/build-handoff-{uuid.uuid4()}",
+        display_name="hackathon",
+        current_branch="main",
+        dirty=False,
+    )
+    db_session.add(repository)
+    db_session.flush()
+    launched: list[uuid.UUID] = []
+    monkeypatch.setattr("daftar_api.runtime_api.shutil.which", lambda _binary: "/bin/codex")
+    monkeypatch.setattr("daftar_api.runtime_api.coding_runtime.launch", launched.append)
+    origin = {"Origin": "http://localhost:5173"}
+    csrf = client.post("/api/v1/runtime/session", headers=origin).json()["csrf_token"]
+    response = client.post(
+        "/api/v1/runtime/coding-sessions",
+        headers={**origin, "X-Daftar-CSRF": csrf},
+        json={
+            "repository_id": str(repository.id),
+            "source_plan_id": plan["id"],
+            "task": "Inspect the approved scope",
+            "model": "test-model",
+            "mode": "read_only",
+        },
+    )
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert body["source_run_id"] == run_id
+    assert body["source_plan_id"] == plan["id"]
+    assert plan["tasks"][0]["acceptance_criteria"][0] in body["task"]
+    assert "Inspect the approved scope" in body["task"]
+    assert "permission to bypass" in body["task"]
+    assert launched == [uuid.UUID(body["id"])]
+    persisted = db_session.get(CodingSession, uuid.UUID(body["id"]))
+    assert persisted is not None and persisted.source_plan_id == uuid.UUID(plan["id"])
+    replay = client.get(f"/api/v1/runtime/coding-sessions/{body['id']}", headers=origin)
+    assert replay.json()["task"] == body["task"]

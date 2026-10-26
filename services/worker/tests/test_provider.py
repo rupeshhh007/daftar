@@ -6,7 +6,7 @@ import pytest
 from daftar_api.config import Settings
 from daftar_api.planning import ManagerOutline
 from daftar_worker.provider import GeminiPlanningProvider, ProviderError
-from google.genai import errors
+from google.genai import errors, types
 
 
 class InvalidResponse:
@@ -18,9 +18,10 @@ class InvalidResponse:
 class FakeModels:
     def __init__(self) -> None:
         self.calls = 0
+        self.config: object = None
 
     def generate_content(self, **kwargs: object) -> InvalidResponse:
-        del kwargs
+        self.config = kwargs.get("config")
         self.calls += 1
         return InvalidResponse()
 
@@ -48,6 +49,9 @@ def test_invalid_structured_output_has_bounded_repair_attempts() -> None:
         provider._generate("test prompt", ManagerOutline)
     assert raised.value.code == "INVALID_STRUCTURED_OUTPUT"
     assert client.models.calls == 2
+    assert isinstance(client.models.config, types.GenerateContentConfig)
+    assert client.models.config.response_json_schema == ManagerOutline.model_json_schema()
+    assert client.models.config.response_schema is None
 
 
 @pytest.mark.parametrize(

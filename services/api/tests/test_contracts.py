@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from daftar_api.main import app
+from daftar_api.runtime_schemas import ExecutionRequestResponse, ExecutorListResponse
 from daftar_api.schemas import (
     ApprovalDecisionRequest,
     ApprovalResponse,
@@ -32,6 +33,8 @@ FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "contracts" / "fix
         ("run-list.json", RunListResponse),
         ("plan-history.json", PlanHistoryResponse),
         ("approval-response.json", ApprovalResponse),
+        ("executor-list.json", ExecutorListResponse),
+        ("execution-request.json", ExecutionRequestResponse),
     ],
 )
 def test_representative_fixture_matches_contract(filename: str, model: type[BaseModel]) -> None:

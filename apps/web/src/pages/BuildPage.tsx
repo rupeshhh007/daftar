@@ -1,7 +1,13 @@
 import { StudioDialog } from "../components/StudioDialog";
 import { StudioSelect } from "../components/StudioSelect";
 import React, { useState, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useParams,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
+import { api } from "../api/client";
 import {
   Play,
   Square,
@@ -31,11 +37,18 @@ import type {
   ConnectionStatusResponse,
   RuntimeCapabilitiesResponse,
   ModelChoice,
+  RunSnapshotResponse,
 } from "../types";
 
 export const BuildPage: React.FC = () => {
   const { sessionId } = useParams<{ sessionId?: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const missionId = searchParams.get("mission");
+  const planId = searchParams.get("plan");
+  const [sourceMission, setSourceMission] =
+    useState<RunSnapshotResponse | null>(null);
+  const [sourceError, setSourceError] = useState<string | null>(null);
 
   // State
   const [session, setSession] = useState<CodingSessionResponse | null>(null);
@@ -60,7 +73,7 @@ export const BuildPage: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = useState(true);
 
   // New session modal & inline task entry state
-  const [newSessionOpen, setNewSessionOpen] = useState(false);
+  const [newSessionOpen, setNewSessionOpen] = useState(Boolean(missionId));
   const [taskPrompt, setTaskPrompt] = useState("");
   const [taskMode, setTaskMode] = useState<"workspace_write" | "read_only">(
     "workspace_write",
@@ -78,6 +91,42 @@ export const BuildPage: React.FC = () => {
   );
 
   const eventSourceCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setSourceMission(null);
+    setSourceError(null);
+    if (!missionId) return;
+    setNewSessionOpen(true);
+    void api
+      .getRun(missionId)
+      .then((snapshot) => {
+        if (!active) return;
+        if (
+          snapshot.run.state !== "PLAN_APPROVED" ||
+          !snapshot.current_plan ||
+          snapshot.current_plan.id !== planId
+        ) {
+          setSourceError("Open the latest approved plan to start this build.");
+          return;
+        }
+        setSourceMission(snapshot);
+        setTaskPrompt(
+          `Implement the approved mission: ${snapshot.run.title || snapshot.current_plan.summary}`,
+        );
+      })
+      .catch((cause: unknown) => {
+        if (active)
+          setSourceError(
+            cause instanceof Error
+              ? cause.message
+              : "Couldn’t load the approved plan.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [missionId, planId]);
 
   // Load repositories, connection, capabilities, and models
   useEffect(() => {
@@ -284,6 +333,7 @@ export const BuildPage: React.FC = () => {
   // Create new coding session
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (missionId && (!sourceMission || sourceError)) return;
     if (!selectedRepo) {
       setErrorBanner("Please select or register a repository first");
       return;
@@ -312,6 +362,9 @@ export const BuildPage: React.FC = () => {
         task: taskPrompt.trim(),
         model: taskModel,
         mode: taskMode,
+        ...(sourceMission?.current_plan
+          ? { source_plan_id: sourceMission.current_plan.id }
+          : {}),
       });
 
       setIsSubmittingSession(false);
@@ -983,6 +1036,22 @@ export const BuildPage: React.FC = () => {
             </p>
 
             <form onSubmit={handleCreateSession} className="space-y-4">
+              {missionId &&
+                (sourceError ? (
+                  <p role="alert" className="text-sm text-red-700">
+                    {sourceError}
+                  </p>
+                ) : sourceMission ? (
+                  <Link
+                    className="subsection-link"
+                    to={`/app/projects/${sourceMission.run.project_id}/missions/${sourceMission.run.id}`}
+                  >
+                    {sourceMission.run.title || "Approved mission"} · Plan{" "}
+                    {sourceMission.current_plan?.version}
+                  </Link>
+                ) : (
+                  <p role="status">Loading approved plan…</p>
+                ))}
               {/* Repository */}
               <div>
                 <label className="block text-xs font-bold text-studio-muted uppercase tracking-wider mb-1">
@@ -1141,6 +1210,7 @@ export const BuildPage: React.FC = () => {
                     !canLaunchTask ||
                     isSubmittingSession ||
                     !taskPrompt.trim() ||
+                    Boolean(missionId && (!sourceMission || sourceError)) ||
                     !taskModel
                   }
                   className="px-5 py-2 rounded-lg bg-studio-yellow hover:bg-studio-yellow text-studio-ink text-xs font-bold transition-all shadow-md disabled:opacity-40 disabled:cursor-not-allowed"

@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from daftar_api.domain import (
     AgentRole,
@@ -138,6 +145,11 @@ class ApprovalResponse(ApiModel):
     feedback: str | None
     decided_at: datetime | None
     created_at: datetime
+
+    @field_validator("decided_at", "created_at")
+    @classmethod
+    def normalize_timestamp(cls, value: datetime | None) -> datetime | None:
+        return value.astimezone(UTC) if value is not None else None
 
 
 class ApprovalDecisionRequest(ApiModel):

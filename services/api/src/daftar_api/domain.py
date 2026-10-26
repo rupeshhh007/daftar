@@ -95,6 +95,12 @@ class CodingSessionState(StrEnum):
     CANCELLED = "CANCELLED"
 
 
+class ExecutionRequestState(StrEnum):
+    AWAITING_CONFIRMATION = "AWAITING_CONFIRMATION"
+    CONFIRMED = "CONFIRMED"
+    CANCELLED = "CANCELLED"
+
+
 class ToolApprovalState(StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"

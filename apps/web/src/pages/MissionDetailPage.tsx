@@ -107,6 +107,14 @@ export const MissionDetailPage: React.FC = () => {
           {snapshot?.run.title || (loading ? "Loading mission…" : "Mission")}
         </h1>
         {snapshot && <StatusBadge status={snapshot.run.state} size="sm" />}
+        {!previewMode && snapshot?.run.state === "PLAN_APPROVED" && plan && (
+          <Link
+            className="studio-button studio-button-primary"
+            to={`/app/build?mission=${snapshot.run.id}&plan=${plan.id}`}
+          >
+            Build this plan <ArrowUpRight size={17} />
+          </Link>
+        )}
         <Link to={`${projectPath}/office${suffix}`} className="subsection-link">
           Office <ArrowUpRight size={17} />
         </Link>
