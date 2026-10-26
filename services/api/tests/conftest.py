@@ -7,8 +7,9 @@ import pytest
 from daftar_api.config import get_settings
 from daftar_api.db import engine as app_engine
 from daftar_api.db import get_db
+from daftar_api.domain import AgentRole
 from daftar_api.main import create_app
-from daftar_api.models import LOCAL_WORKSPACE_ID, Project
+from daftar_api.models import LOCAL_WORKSPACE_ID, Agent, Project
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete
 from sqlalchemy.orm import Session
@@ -52,13 +53,22 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 def committed_project_id() -> Generator[uuid.UUID, None, None]:
     project_id = uuid.uuid4()
     with Session(app_engine) as session, session.begin():
-        session.add(
-            Project(
-                id=project_id,
-                workspace_id=LOCAL_WORKSPACE_ID,
-                name=f"Concurrent Test {project_id}",
-            )
+        project = Project(
+            id=project_id,
+            workspace_id=LOCAL_WORKSPACE_ID,
+            name=f"Concurrent Test {project_id}",
         )
+        project.agents.extend(
+            [
+                Agent(role=AgentRole.MANAGER.value, display_name="Manager", enabled=True),
+                Agent(
+                    role=AgentRole.PRODUCT_MANAGER.value,
+                    display_name="Product Manager",
+                    enabled=True,
+                ),
+            ]
+        )
+        session.add(project)
     try:
         yield project_id
     finally:

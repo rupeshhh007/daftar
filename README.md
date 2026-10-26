@@ -1,13 +1,10 @@
 # Daftar (दफ़्तर)
 
-Daftar is a local-first AI engineering office. The backend persists projects and missions, queues
-future planning work in PostgreSQL, and exposes replayable event streams. Milestone 1C also provides
-ordinary persisted Chat and one supervised local Codex workflow using an eligible user's authorized
-ChatGPT-plan usage. It never reads or falls back to `OPENAI_API_KEY`.
+Daftar is a local-first AI engineering office. Its PostgreSQL-backed worker runs a real Manager and
+Product Manager planning workflow through Gemini and durable LangGraph checkpoints. Plans remain
+human-controlled: generation ends at `AWAITING_APPROVAL`; approval never claims code was written.
 
-Mission planning on this branch remains the merged `main` behavior: new missions stay truthfully
-`QUEUED`, and plan/approval routes remain `501 PHASE_B_NOT_IMPLEMENTED` until the separate Gemini
-planning PR is integrated. Normal Chat does not activate mission agents.
+Chat and supervised local Codex Build use authorized ChatGPT-plan usage. Normal Chat does not activate mission agents.
 
 ## Prerequisites
 
@@ -24,7 +21,10 @@ cp .env.example .env
 uv sync --frozen --extra dev
 docker compose -f infrastructure/docker-compose.yml up -d --wait
 uv run alembic -c services/api/alembic.ini upgrade head
+uv run daftar-worker --setup-checkpoints
 uv run uvicorn daftar_api.main:app --reload --host 127.0.0.1 --port 8000
+# In a second terminal:
+uv run daftar-worker
 ```
 
 Open API documentation at <http://127.0.0.1:8000/api/docs>. Keep the service on loopback. Runtime
@@ -49,6 +49,15 @@ Configuration is read from `.env` using the `DAFTAR_` prefix:
 | `DAFTAR_RUNTIME_MAX_CODING_AGENTS` | `1` | Fixed single-agent concurrency limit; other values are rejected |
 | `DAFTAR_RUNTIME_SESSION_DURATION_SECONDS` | `7200` | Maximum coding-session duration |
 | `DAFTAR_RUNTIME_IDLE_PROCESS_SECONDS` | `900` | Idle app-server timeout |
+| `GEMINI_API_KEY` | unset | Server-only Gemini API credential (required by worker) |
+| `DAFTAR_GEMINI_MODEL` | `gemini-3.8-flash` | Explicit Gemini model ID |
+| `DAFTAR_LLM_TIMEOUT_SECONDS` | `60` | Per-request provider timeout |
+| `DAFTAR_LLM_MAX_RETRIES` | `2` | Transient/repair retries per agent call |
+| `DAFTAR_MAX_PLANNING_TOKENS` | `8192` | Output-token cap per agent call |
+| `DAFTAR_MAX_PLANNING_CALLS_PER_RUN` | `6` | Operational call budget per proposal |
+| `DAFTAR_MAX_PLAN_REVISIONS` | `5` | Maximum user-requested revisions |
+| `DAFTAR_WORKER_LEASE_SECONDS` | `90` | Queue lease duration and renewal basis |
+| `DAFTAR_WORKER_POLL_SECONDS` | `1` | Idle queue polling interval |
 
 The checked-in Compose password is for the local disposable database only. Use a separate secret
 outside version control in any other environment.
@@ -66,8 +75,10 @@ uv run alembic -c services/api/alembic.ini downgrade -1
 uv run alembic -c services/api/alembic.ini check
 ```
 
-The baseline migration creates the nine blueprint tables and seeds one local workspace. Do not use
-`Base.metadata.create_all()` for application setup; Alembic is the schema authority.
+The baseline migrations create the nine blueprint tables and seed one local workspace. Do not use
+`Base.metadata.create_all()` for application setup; Alembic is the domain schema authority.
+LangGraph's official checkpointer owns its checkpoint tables separately; initialize/update them
+with `uv run daftar-worker --setup-checkpoints`.
 
 ## Checks
 
@@ -77,7 +88,7 @@ Start PostgreSQL and apply migrations before running the integration tests:
 uv run ruff format --check .
 uv run ruff check .
 uv run mypy
-uv run pytest --cov=daftar_api --cov-report=term-missing
+uv run pytest --cov=daftar_api --cov=daftar_worker --cov-report=term-missing
 ```
 
 Tests use real PostgreSQL. HTTP tests use request-scoped sessions nested inside a rolled-back outer
@@ -98,8 +109,9 @@ pnpm contracts:check
 
 Committed artifacts live in `packages/contracts/openapi.json` and
 `packages/contracts/src/schema.ts`. Representative payloads are in
-`packages/contracts/fixtures/`. Mission creation, discovery, snapshots, cancellation, and events are
-working contracts. Plan history and approval decisions remain frozen `501` contracts.
+`packages/contracts/fixtures/`. Mission creation, discovery, snapshots, cancellation, plans,
+approval decisions, and events are working contracts. See
+[`docs/frontend-planning-handoff.md`](docs/frontend-planning-handoff.md).
 
 ## Working endpoints
 
@@ -111,17 +123,29 @@ working contracts. Plan history and approval decisions remain frozen `501` contr
 - `GET /api/v1/projects/{project_id}/runs`
 - `POST /api/v1/projects/{project_id}/runs` (`Idempotency-Key` required)
 - `GET /api/v1/runs/{run_id}`
+- `GET /api/v1/runs/{run_id}/plans`
 - `GET /api/v1/runs/{run_id}/events` (SSE; `Last-Event-ID` or `after_seq`)
+- `POST /api/v1/approvals/{approval_id}/decisions` (`Idempotency-Key` required)
 - `POST /api/v1/runs/{run_id}/cancel`
 
 Creating a project creates its truthful initial roster: Manager and Product Manager are idle and
 enabled; Engineer and Reviewer are disabled and reported as `NOT_ACTIVATED`.
 
-Creating a mission atomically persists `run.created` and `run.queued` events plus one durable
-planning job. No worker executable consumes that job in this milestone. Queue operations are exposed
-as an internal Python service for the future worker and are covered by integration tests. See
-[`docs/events.md`](docs/events.md) for cursor semantics and [`docs/architecture.md`](docs/architecture.md)
-for transaction and lease invariants.
+Creating a mission atomically persists `run.created` and `run.queued` plus one planning job. The
+worker claims it, checkpoints validated Manager/PM output, and atomically commits a plan, tasks,
+pending approval, events, state transition, and job completion. Requesting changes enqueues exactly
+one revision and preserves earlier versions. See [`docs/events.md`](docs/events.md) for cursors and
+[`docs/architecture.md`](docs/architecture.md) for lease/checkpoint reconciliation.
+
+For deterministic verification without a paid provider call, run the worker tests. The production
+CLI never falls back to the deterministic provider. A live smoke test is explicit and potentially
+billable:
+
+```bash
+DAFTAR_RUN_LIVE_GEMINI=1 uv run pytest -m live_gemini -q
+```
+
+Without an API key it reports `NOT RUN`; standard CI never calls Gemini.
 
 ## Subscription-first Chat and Build
 
@@ -166,7 +190,7 @@ The generated frontend contract and interaction guide are in
 ```text
 apps/                    frontend ownership boundary (Phase B parallel work)
 services/api/            FastAPI package, Alembic, and PostgreSQL-backed tests
-services/worker/         planning boundary from the merged baseline
+services/worker/         durable LangGraph/Gemini planning worker and tests
 packages/contracts/      generated OpenAPI/TypeScript contracts and fixtures
 infrastructure/          local PostgreSQL Compose stack
 docs/                    architecture, product, and event entry points

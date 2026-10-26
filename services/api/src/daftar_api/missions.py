@@ -213,9 +213,11 @@ def run_snapshot(db: Session, run: Run) -> RunSnapshotResponse:
         .order_by(Plan.version.desc())
         .limit(1)
     )
-    pending_approval = db.scalar(
-        select(Approval).where(Approval.run_id == run.id, Approval.state == "PENDING")
-    )
+    pending_approval = None
+    if RunState(run.state) == RunState.AWAITING_APPROVAL:
+        pending_approval = db.scalar(
+            select(Approval).where(Approval.run_id == run.id, Approval.state == "PENDING")
+        )
     return RunSnapshotResponse(
         run=RunResponse.model_validate(run),
         current_plan=PlanResponse.model_validate(current_plan) if current_plan else None,

@@ -1,8 +1,8 @@
 # Architecture specification
 
-The canonical product specification is [`../BLUEPRINT.md`](../BLUEPRINT.md). Milestone 1B.1 adds the
-durable mission substrate while intentionally deferring Gemini/LangGraph execution, the dashboard,
-and the office.
+The canonical product specification is [`../BLUEPRINT.md`](../BLUEPRINT.md). Milestone 1B.2 adds
+Gemini/LangGraph planning to the durable mission substrate while still deferring Engineer/Reviewer
+execution, repository tools, deployment, the dashboard, and the office.
 
 ## Mission transaction boundary
 
@@ -14,8 +14,7 @@ before the run row, clears any lease, marks jobs cancelled, changes the run stat
 event in one transaction.
 
 Run transitions are explicit in `missions.py`. `PLAN_APPROVED`, `REJECTED`, `CANCELLED`, and `FAILED`
-are terminal. This milestone only advances new missions from `CREATED` to `QUEUED`; it does not claim
-that planning happened.
+are terminal. Human approval means the plan is approved, not that implementation happened.
 
 ## PostgreSQL queue and fencing
 
@@ -36,9 +35,56 @@ transition event; the run remains `PLANNING` and the journal remains an account 
 graceful retry released from `PLANNING` atomically returns the run to `QUEUED` and appends
 `run.queued`, so the delayed queued job becomes eligible without claiming that work is active.
 
-This fence protects PostgreSQL effects only. A future worker must make external provider/tool calls
-idempotent where possible and must revalidate its lease before committing their results. A lease
-cannot undo an irreversible external side effect performed before ownership was lost.
+This fence protects PostgreSQL effects only. The worker revalidates its lease before committing a
+provider result. A lease cannot prevent a duplicate billable Gemini call after a crash or undo an
+irreversible external side effect performed before ownership was lost.
+
+## Planning graph and checkpoint reconciliation
+
+The graph is `validate_request → manager_outline → pm_breakdown → validate_plan → persist_plan →
+approval_interrupt`. `persist_plan` is deliberately a durable *ready-to-persist* checkpoint node;
+the worker owns the separate fenced transaction that makes the artifact user-visible. The graph
+thread ID is the run UUID. Checkpoint state stores user-facing structured artifacts, usage counts,
+plan version, prior plan, and revision feedback—never hidden chain-of-thought.
+
+LangGraph's official PostgreSQL saver owns `checkpoint_migrations`, `checkpoints`,
+`checkpoint_blobs`, and `checkpoint_writes`. Its `.setup()` runs explicitly through
+`daftar-worker --setup-checkpoints`; Alembic does not compete for those tables.
+
+Checkpoint and domain writes are not one atomic transaction. Recovery follows these rules:
+
+- A checkpoint at `approval_interrupt` with the next expected domain version can be committed by a
+  replacement worker without another provider call.
+- A committed domain plan always wins; a checkpoint is never shown to clients by itself.
+- A revision resumes the same thread with the resolved approval's feedback and prior plan.
+- Approve/reject commits the domain decision first, then idempotently finishes the graph interrupt.
+  If that second write fails, the terminal domain state still prevents execution and a retry can
+  reconcile the checkpoint.
+- Version disagreement, terminal state, cancellation, or lost lease prevents publication.
+- Provider calls can repeat after a crash before their node checkpoint. Database effects remain
+  idempotent and fenced, but external Gemini calls are at-least-once.
+
+## Approval transactions
+
+Plan, tasks, pending approval, `AWAITING_APPROVAL`, proposal/request events, and job success commit
+atomically. Decisions lock the approval and run. An identical idempotency-key replay returns the
+original decision; contradictory reuse and competing decisions return `409`. Requesting changes
+resolves the old approval, records feedback, returns the run to `QUEUED`, and creates one job under
+the active-job unique index. Plans are immutable after proposal.
+
+## Cost and failure controls
+
+One worker process executes one job at a time. Each proposal has a total Gemini-call budget, output
+token limit, request timeout, and bounded validation/provider retries. Queue retries use bounded
+exponential backoff with jitter; plan revisions have a separate cap. Missing/invalid credentials,
+quota exhaustion, rate limiting, model unavailability, timeout, invalid structured output, lease
+loss, cancellation, and database/process failure retain distinct operational paths and safe codes.
+Provider errors store sanitized summaries only; API keys, full prompts, raw responses, and private
+reasoning are not logged or journaled.
+
+The worker has no filesystem, shell, GitHub, deployment, or arbitrary tool integration. Mission
+text and prior plans are untrusted prompt data. The API and database remain loopback-only for local
+development until authentication is implemented.
 
 ## Event consistency and delivery
 

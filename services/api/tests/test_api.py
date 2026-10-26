@@ -76,12 +76,12 @@ def test_framework_http_errors_use_standard_error(client: TestClient) -> None:
     assert response.json()["error"]["request_id"] == response.headers["X-Request-ID"]
 
 
-def test_unimplemented_planning_endpoint_remains_explicit(client: TestClient) -> None:
+def test_missing_approval_uses_standard_error(client: TestClient) -> None:
     response = client.post(
         f"/api/v1/approvals/{uuid.uuid4()}/decisions",
         headers={"Idempotency-Key": "approval-1"},
         json={"decision": "approve", "expected_plan_version": 1},
     )
 
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "PHASE_B_NOT_IMPLEMENTED"
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "APPROVAL_NOT_FOUND"

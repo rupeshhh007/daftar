@@ -13,6 +13,9 @@ dependencies = [
   "fastapi>=0.115,<1",
   "httpx>=0.28,<1",
   "keyring>=25.6,<26",
+  "google-genai>=1.46,<2",
+  "langgraph>=1.0,<2",
+  "langgraph-checkpoint-postgres>=3.0,<4",
   "psycopg[binary]>=3.2,<4",
   "pyjwt[crypto]>=2.10,<3",
   "pydantic-settings>=2.7,<3",
@@ -29,13 +32,19 @@ dev = [
   "ruff>=0.9,<1",
 ]
 
+[project.scripts]
+daftar-worker = "daftar_worker.cli:main"
+
 [tool.hatch.build.targets.wheel]
-packages = ["services/api/src/daftar_api"]
+packages = ["services/api/src/daftar_api", "services/worker/src/daftar_worker"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
-testpaths = ["services/api/tests"]
-markers = ["integration: requires a PostgreSQL database"]
+testpaths = ["services/api/tests", "services/worker/tests"]
+markers = [
+  "integration: requires a PostgreSQL database",
+  "live_gemini: requires explicit opt-in and a real Gemini API key",
+]
 
 [tool.ruff]
 line-length = 100
@@ -51,8 +60,10 @@ quote-style = "double"
 [tool.mypy]
 python_version = "3.12"
 strict = true
+mypy_path = ["services/api/src", "services/worker/src"]
+exclude = ["services/worker/tests/conftest.py"]
 plugins = ["pydantic.mypy"]
-files = ["services/api/src", "services/api/tests"]
+files = ["services/api/src", "services/api/tests", "services/worker/src", "services/worker/tests"]
 
 [[tool.mypy.overrides]]
 module = ["alembic.*"]

@@ -737,20 +737,6 @@
         "title": "ConnectionStatusResponse",
         "type": "object"
       },
-      "ContractNotImplementedResponse": {
-        "additionalProperties": false,
-        "description": "The stable error returned by Phase B endpoints during Phase A.",
-        "properties": {
-          "error": {
-            "$ref": "#/components/schemas/ErrorDetail"
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "title": "ContractNotImplementedResponse",
-        "type": "object"
-      },
       "ConversationCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2142,7 +2128,7 @@
   "paths": {
     "/api/v1/approvals/{approval_id}/decisions": {
       "post": {
-        "operationId": "decide_approval_contract_api_v1_approvals__approval_id__decisions_post",
+        "operationId": "decide_approval_route_api_v1_approvals__approval_id__decisions_post",
         "parameters": [
           {
             "in": "path",
@@ -2159,6 +2145,9 @@
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "\\S(?:.*\\S)?",
               "title": "Idempotency-Key",
               "type": "string"
             }
@@ -2185,6 +2174,26 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -2194,21 +2203,11 @@
               }
             },
             "description": "Unprocessable Content"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractNotImplementedResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Resolve a pending approval (Phase B contract)",
+        "summary": "Resolve a pending plan approval",
         "tags": [
-          "phase-b-contracts"
+          "approvals"
         ]
       }
     },
@@ -2776,7 +2775,7 @@
     },
     "/api/v1/runs/{run_id}/plans": {
       "get": {
-        "operationId": "get_plans_contract_api_v1_runs__run_id__plans_get",
+        "operationId": "get_plans_api_v1_runs__run_id__plans_get",
         "parameters": [
           {
             "in": "path",
@@ -2800,6 +2799,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -2809,21 +2818,11 @@
               }
             },
             "description": "Unprocessable Content"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContractNotImplementedResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
-        "summary": "Get plan history (Phase B contract)",
+        "summary": "Get immutable plan history",
         "tags": [
-          "phase-b-contracts"
+          "plans"
         ]
       }
     },
