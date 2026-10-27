@@ -193,3 +193,48 @@ def workspace_token(workspace_id: uuid.UUID) -> str:
     if failure:
         raise failure
     return token
+
+
+def write(
+    path: str, token: str, body: dict[str, Any], *, transport: httpx.BaseTransport | None = None
+) -> Any:
+    """One bounded GitHub write. Never replay ambiguous writes or forward credentials."""
+    import re
+
+    if not re.fullmatch(
+        r"/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(git/(trees|commits|refs)|pulls)", path
+    ):
+        raise ApiError(422, "GITHUB_WRITE_PATH", "Unsupported publication operation")
+    try:
+        with (
+            httpx.Client(timeout=20, follow_redirects=False, transport=transport) as client,
+            client.stream(
+                "POST",
+                "https://api.github.com" + path,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2026-03-10",
+                },
+                json=body,
+            ) as response,
+        ):
+            if not response.is_success:
+                raise ApiError(
+                    409,
+                    "GITHUB_WRITE_REFUSED",
+                    f"GitHub refused publication ({response.status_code}); "
+                    "inspect permissions or branch state",
+                )
+            data = bytearray()
+            for chunk in response.iter_bytes():
+                data.extend(chunk)
+                if len(data) > 4_000_000:
+                    raise ValueError
+        return json.loads(data)
+    except (httpx.HTTPError, ValueError):
+        raise ApiError(
+            502,
+            "GITHUB_WRITE_UNCERTAIN",
+            "GitHub's write outcome is unknown. Resume to reconcile the existing branch and PR",
+        ) from None

@@ -10,7 +10,6 @@ import { useAuth } from "../context/AuthContext";
 import { PlannedTaskList } from "../components/PlannedTaskList";
 import { PlanSummary } from "../components/PlanSummary";
 import { StatusBadge } from "../components/StatusBadge";
-import { SubsectionArt } from "../components/SubsectionArt";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
@@ -123,7 +122,7 @@ export const MissionDetailPage: React.FC = () => {
           Office <ArrowUpRight size={17} />
         </Link>
       </header>
-      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} />}
+      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} onOpenTasks={() => { setActiveTab("tasks"); requestAnimationFrame(() => { document.getElementById("mission-tab-tasks")?.focus(); document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }); }} />}
       <div className="mission-tabs" role="tablist" aria-label="Mission">
         {tabs.map((tab, index) => (
           <button
@@ -222,9 +221,7 @@ export const MissionDetailPage: React.FC = () => {
               )}
           </div>
         </div>
-        <SubsectionArt
-          kind={activeTab === "activity" ? "recorder" : "planner"}
-        />
+
       </div>
     </div>
   );

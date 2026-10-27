@@ -1691,7 +1691,8 @@
           "verification.completed",
           "verification.failed",
           "verification.cancelled",
-          "autopilot.updated"
+          "autopilot.updated",
+          "publication.updated"
         ],
         "title": "EventType",
         "type": "string"
@@ -3084,6 +3085,216 @@
           "usage_information"
         ],
         "title": "ProviderRecommendation",
+        "type": "object"
+      },
+      "PublicationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Approval Digest",
+            "type": "string"
+          },
+          "patch_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Patch Digest",
+            "type": "string"
+          },
+          "publish_approved": {
+            "const": true,
+            "title": "Publish Approved",
+            "type": "boolean"
+          },
+          "verification_id": {
+            "format": "uuid",
+            "title": "Verification Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approval_digest",
+          "patch_digest",
+          "verification_id",
+          "publish_approved"
+        ],
+        "title": "PublicationCreate",
+        "type": "object"
+      },
+      "PublicationPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_digest": {
+            "title": "Approval Digest",
+            "type": "string"
+          },
+          "base_branch": {
+            "title": "Base Branch",
+            "type": "string"
+          },
+          "base_commit": {
+            "title": "Base Commit",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "patch_digest": {
+            "title": "Patch Digest",
+            "type": "string"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verification_id": {
+            "format": "uuid",
+            "title": "Verification Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "base_commit",
+          "base_branch",
+          "branch",
+          "title",
+          "body",
+          "patch_digest",
+          "approval_digest",
+          "verification_id"
+        ],
+        "title": "PublicationPreview",
+        "type": "object"
+      },
+      "PublicationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_digest": {
+            "title": "Approval Digest",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "branch": {
+            "title": "Branch",
+            "type": "string"
+          },
+          "build_id": {
+            "format": "uuid",
+            "title": "Build Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "patch_digest": {
+            "title": "Patch Digest",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Url"
+          },
+          "state": {
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "PUBLISHED",
+              "NEEDS_INPUT"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "build_id",
+          "state",
+          "phase",
+          "branch",
+          "title",
+          "body",
+          "patch_digest",
+          "approval_digest",
+          "pr_url"
+        ],
+        "title": "PublicationResponse",
+        "type": "object"
+      },
+      "PublicationStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicationPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "writable": {
+            "title": "Writable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "latest",
+          "preview",
+          "writable",
+          "reason"
+        ],
+        "title": "PublicationStatus",
         "type": "object"
       },
       "RepositoryBind": {
@@ -8260,6 +8471,196 @@
         "summary": "Download Patch",
         "tags": [
           "team-builds"
+        ]
+      }
+    },
+    "/api/v1/team-builds/{build_id}/publication": {
+      "get": {
+        "operationId": "status_api_v1_team_builds__build_id__publication_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "publication"
+        ]
+      },
+      "post": {
+        "operationId": "create_api_v1_team_builds__build_id__publication_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "publication"
+        ]
+      }
+    },
+    "/api/v1/team-builds/{build_id}/publication/resume": {
+      "post": {
+        "operationId": "resume_api_v1_team_builds__build_id__publication_resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Resume",
+        "tags": [
+          "publication"
+        ]
+      }
+    },
+    "/api/v1/team-builds/{build_id}/publication/stop": {
+      "post": {
+        "operationId": "stop_api_v1_team_builds__build_id__publication_stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Stop",
+        "tags": [
+          "publication"
         ]
       }
     },

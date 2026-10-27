@@ -13,6 +13,7 @@ from daftar_api.codex_runtime import recover_interrupted_runtime
 from daftar_api.config import get_settings
 from daftar_api.errors import RedactAuthCallbackQuery, RequestIdMiddleware, register_error_handlers
 from daftar_api.github_api import router as github_router
+from daftar_api.publication_api import router as publication_router
 from daftar_api.runtime_api import router as runtime_router
 from daftar_api.schemas import ErrorEnvelope
 from daftar_api.task_collaboration import router as task_collaboration_router
@@ -69,6 +70,7 @@ def create_app() -> FastAPI:
     app.include_router(team_build_router)
     app.include_router(task_collaboration_router)
     app.include_router(autopilot_router)
+    app.include_router(publication_router)
     app.include_router(verification_router)
     if settings.deployment_mode == "local":
         app.router.add_event_handler("startup", _recover_interrupted_runtime_safely)

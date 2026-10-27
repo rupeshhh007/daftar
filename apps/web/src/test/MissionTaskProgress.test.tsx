@@ -27,6 +27,9 @@ describe("Mission task evidence", () => {
     const checkbox = await screen.findByRole("checkbox", { name: "Verify: Chart remains readable" });
     expect(checkbox).not.toBeChecked();
     expect(screen.getByText("Proposed")).toBeVisible();
+    expect(screen.getByText("Layout changed")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Proposed"));
+    expect(screen.getByText("Layout changed")).toBeVisible();
     fireEvent.click(checkbox);
     const submit = screen.getByRole("button", { name: "Save review" });
     expect(submit).toBeDisabled();

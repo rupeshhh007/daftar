@@ -390,10 +390,12 @@ class VerificationWorker:
 
 def main() -> None:
     from daftar_worker.autopilot_worker import AutopilotCoordinator
+    from daftar_worker.publication_worker import PublicationWorker
 
     worker = VerificationWorker()
     assert worker.workspace_id is not None
     coordinator = AutopilotCoordinator(worker.workspace_id)
+    publisher = PublicationWorker(worker.workspace_id, presence=worker.presence)
     worker.coordinator_enabled = True
     signal.signal(signal.SIGTERM, lambda *_: worker.stop.set())
     signal.signal(signal.SIGINT, lambda *_: worker.stop.set())
@@ -401,6 +403,8 @@ def main() -> None:
     while not worker.stop.is_set():
         try:
             coordinator.tick()
+            if publisher.run_once():
+                continue
             if not worker.run_once():
                 worker.stop.wait(2)
         except Exception:

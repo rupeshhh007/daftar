@@ -195,6 +195,12 @@ remote Codex execution agent. No automatic acceptance ticks or publication are i
 
 ### 5. Finish the Git review loop
 
+Draft-PR publication is implemented with an immutable owner preview, exact patch/check/description
+approval, a durable queue, dedicated branch, retry reconciliation, cancellation fencing and retained
+PR link. No merge or deploy operation is implemented. Live activation is blocked by the pilot App's
+read-only grant until the owner explicitly approves the new permissions and concrete draft. See
+[github-publication.md](github-publication.md).
+
 Show changed files and test results, allow human approval of a specific immutable diff/base commit,
 then create a branch and draft PR through a separately scoped publication action. Never publish on
 plan approval. Handle branch movement, rejected pushes, PR creation retries, and revoked access.

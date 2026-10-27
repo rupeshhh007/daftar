@@ -92,13 +92,13 @@ describe("RunEventSubscriber", () => {
     });
     subscriber.connect();
     const source = (subscriber as any).eventSource as MockEventSource;
-    const types = ["build.queued", "build.started", "build.ready", "build.failed", "build.cancelled", "task.updated", "verification.queued", "verification.started", "verification.completed", "verification.failed", "verification.cancelled", "autopilot.updated"] as const;
+    const types = ["build.queued", "build.started", "build.ready", "build.failed", "build.cancelled", "task.updated", "verification.queued", "verification.started", "verification.completed", "verification.failed", "verification.cancelled", "autopilot.updated", "publication.updated"] as const;
     types.forEach((type, index) => source.emitNamedEvent(type, {
       schema_version: "1", event_id: `build-${index}`, run_id: "run-build",
       run_seq: index + 1, type, occurred_at: new Date().toISOString(), payload: {},
     }));
     expect(received.map((event) => event.type)).toEqual(types);
-    expect(subscriber.getCursor()).toBe(12);
+    expect(subscriber.getCursor()).toBe(13);
     subscriber.disconnect();
   });
 

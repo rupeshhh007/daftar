@@ -7,7 +7,7 @@ import { StudioSelect } from "./StudioSelect";
 const pending = (value: Verification | null | undefined) => value?.state === "QUEUED" || value?.state === "RUNNING";
 const labels: Record<Verification["state"], string> = { QUEUED: "Queued", RUNNING: "Running checks", PASSED: "Checks passed", FAILED: "Checks failed", CANCELLED: "Cancelled", INTERRUPTED: "Interrupted" };
 
-export function VerificationPanel({ buildId, owner, onChange, refreshToken }: { buildId: string; owner: boolean; refreshToken?: string; onChange: (value: Verification | null) => void }) {
+export function VerificationPanel({ buildId, owner, onChange, refreshToken, embedded = false }: { buildId: string; owner: boolean; embedded?: boolean; refreshToken?: string; onChange: (value: Verification | null) => void }) {
   const [status, setStatus] = useState<VerificationStatus | null>(null);
   const [attempt, setAttempt] = useState<Verification | null>(null);
   const [image, setImage] = useState<{ id: string; label: string; width: number } | null>(null);
@@ -63,10 +63,10 @@ export function VerificationPanel({ buildId, owner, onChange, refreshToken }: { 
     finally { setBusy(false); }
   }
   return <section className="verification-panel" aria-label="Isolated checks">
-    <header><h2>Checks</h2><span role="status">{attempt ? labels[attempt.state] : status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Worker setup required" : "Loading…"}</span>
+    {(!embedded || owner) && <header><h2>Checks</h2><span role="status">{attempt ? labels[attempt.state] : status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Worker setup required" : "Loading…"}</span>
       {owner && !pending(status?.latest) && <button className="studio-button" disabled={!status?.configured || !status.worker_online || busy} onClick={() => { setConsent(false); setConfirm(true); }}>Run checks</button>}
       {owner && pending(status?.latest) && <button className="studio-button" disabled={busy} onClick={() => void cancel()}><Square size={14} /> Cancel checks</button>}
-    </header>
+    </header>}
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh checks</button></p>}
     {(status?.history?.length ?? 0) > 1 && <StudioSelect aria-label="Check attempt" disabled={pending(status?.latest)} value={attempt?.id || ""} onValueChange={setSelected}>{status!.history!.map(item => <option key={item.id} value={item.id}>{new Date(item.created_at).toLocaleString()} · {labels[item.state as Verification["state"]] || item.state}</option>)}</StudioSelect>}
     {attempt && <>

@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Code2, ShieldCheck, GitPullRequest, ArrowUpRight } from "lucide-react";
 import { autopilotApi, type AutopilotStatus } from "../api/autopilotClient";
 import { teamBuildApi, type TeamBuild } from "../api/teamBuildClient";
 import { useAuth } from "../context/AuthContext";
 import { StudioDialog } from "./StudioDialog";
-import { StudioSelect } from "./StudioSelect";
+import { PublicationPanel } from "./PublicationPanel";
 import { VerificationPanel } from "./VerificationPanel";
 
 const DiffViewer = lazy(() => import("./DiffViewer").then(module => ({ default: module.DiffViewer })));
 const noop = () => {};
 const active = (state?: string) => state === "BUILDING" || state === "CHECKING";
 
-export function MissionAutopilot({ planId, missionId }: { planId: string; missionId: string }) {
+export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; missionId: string; onOpenTasks?: () => void }) {
   const auth = useAuth();
   const owner = auth?.workspace?.role === "owner";
   const [status, setStatus] = useState<AutopilotStatus | null>(null);
@@ -21,14 +21,17 @@ export function MissionAutopilot({ planId, missionId }: { planId: string; missio
   const [dialog, setDialog] = useState(false);
   const [consent, setConsent] = useState(false);
   const [budget, setBudget] = useState(2);
-  const [showPatch, setShowPatch] = useState(false);
+  const [view, setView] = useState<"changes" | "checks" | "publish">("checks");
+  const [selectedBuild, setSelectedBuild] = useState<string | null>(null);
+  const showPatch = view === "changes";
   const [patch, setPatch] = useState<TeamBuild | null>(null);
   const key = useRef(crypto.randomUUID());
   const scope = useRef(0);
   const latest = status?.latest;
-  const attempt = latest?.attempts[latest.attempts.length - 1];
+  const attempt = latest?.attempts.find(item => item.build_id === selectedBuild) || latest?.attempts[latest.attempts.length - 1];
+  useEffect(() => { setSelectedBuild(null); }, [latest?.id]);
   useEffect(() => {
-    setStatus(null); setDialog(false); setConsent(false); setShowPatch(false); setPatch(null);
+    setStatus(null); setDialog(false); setConsent(false); setView("checks"); setPatch(null);
   }, [planId, auth?.workspace?.id]);
   useEffect(() => {
     let mounted = true;
@@ -80,19 +83,28 @@ export function MissionAutopilot({ planId, missionId }: { planId: string; missio
     finally { setBusy(false); }
   }
   return <section className="mission-autopilot" aria-label="Mission autopilot">
-    <div className="autopilot-cover" aria-hidden="true"><img src="/assets/studio/mission-workbench.jpg" alt="" width="1536" height="1024" /></div>
-    <header><h2>Autopilot</h2><span role="status">{latest?.phase || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
+    <header><h2>Autopilot</h2><span role="status">{latest?.phase.replace("in 1 attempts", "in 1 attempt") || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
       {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <button className="studio-button studio-button-primary" disabled={!status?.configured || !status.worker_online || busy} onClick={() => { setConsent(false); setDialog(true); }}>{latest ? "Run again" : "Start"}</button>)}
     </header>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh mission</button></p>}
-    {!!latest?.attempts.length && <ol className="autopilot-attempts" aria-label="Mission attempts">{latest.attempts.map(item => <li key={item.build_id}><Link to={`/app/build/${item.build_id}?${new URLSearchParams({ mission: missionId, plan: planId })}`}>Attempt {item.iteration}</Link><span>{item.verification_state === "PASSED" ? "Checks passed" : item.verification_state === "FAILED" ? "Checks failed" : item.verification_state ? item.verification_state.toLowerCase() : item.build_state === "REVIEW" ? "Changes ready" : item.build_state.toLowerCase()}</span></li>)}</ol>}
-    {attempt?.build_state === "REVIEW" && <>
-      <VerificationPanel key={attempt.build_id} buildId={attempt.build_id} owner={false} onChange={noop} refreshToken={`${attempt.verification_id}:${attempt.verification_state}`} />
-      <details open={showPatch} onToggle={event => setShowPatch(event.currentTarget.open)}><summary>Changes</summary>{showPatch && (patch ? <Suspense fallback={<p role="status">Opening changes…</p>}><div className="team-build-diff"><DiffViewer diffText={patch.patch} diffStat={null} /></div></Suspense> : <p role="status">Loading changes…</p>)}</details>
-    </>}
+    <div className="mission-stagebar" role="group" aria-label="Work sections">
+      <button aria-pressed={view === "changes"} onClick={() => setView("changes")}><Code2 size={22} /><strong>Changes</strong><span>{attempt ? attempt.build_state === "REVIEW" ? "Ready" : attempt.build_state.toLowerCase() : "Pending"}</span></button>
+      <button aria-pressed={view === "checks"} onClick={() => setView("checks")}><ShieldCheck size={22} /><strong>Checks</strong><span>{attempt?.verification_state?.toLowerCase() || "Pending"}</span></button>
+      <button aria-pressed={view === "publish"} onClick={() => setView("publish")}><GitPullRequest size={22} /><strong>Publish</strong><span>Draft PR</span></button>
+    </div>
+    <div className="mission-work-toolbar">
+      {!!latest?.attempts.length && <div role="group" aria-label="Mission attempts">{latest.attempts.map(item => <button key={item.build_id} className="attempt-chip" aria-pressed={attempt?.build_id === item.build_id} onClick={() => setSelectedBuild(item.build_id)}>Attempt {item.iteration}</button>)}</div>}
+      {onOpenTasks && <button className="studio-button" onClick={onOpenTasks}>Review tasks <ArrowUpRight size={16} /></button>}
+    </div>
+    <div className="mission-work-pane" key={`${view}-${attempt?.build_id || "none"}`}>
+      {!attempt && <p role="status">{status?.configured ? "Ready to start" : "Setup required"}</p>}
+      {attempt && view === "checks" && (attempt.build_state === "REVIEW" ? <VerificationPanel key={attempt.build_id} buildId={attempt.build_id} owner={false} embedded onChange={noop} refreshToken={`${attempt.verification_id}:${attempt.verification_state}`} /> : null)}
+      {attempt && view === "changes" && (attempt.build_state !== "REVIEW" ? null : patch ? <Suspense fallback={<p role="status">Opening changes…</p>}><div className="team-build-diff"><DiffViewer diffText={patch.patch} diffStat={null} /></div></Suspense> : <p role="status">Loading changes…</p>)}
+      {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
+    </div>
     {dialog && <StudioDialog label="Start mission autopilot" busy={busy} onClose={() => setDialog(false)}><form className="task-review-form" onSubmit={event => { event.preventDefault(); void start(); }}>
       <h2>Start autopilot</h2><p>Send selected repository source and previous check output to OpenAI for changes, then filtered source/assets and each patch to Vercel for isolated checks. Failed checks and uncovered criteria feed the next attempt. The current patch is checked first when available. New generations use your ChatGPT allowance; each check uses a ten-minute Hobby sandbox. GitHub publishing and browser acceptance remain separate review steps.</p>
-      <StudioSelect aria-label="Attempt limit" value={String(budget)} disabled={busy} onValueChange={value => { setBudget(Number(value)); key.current = crypto.randomUUID(); }}>{[1, 2, 3].map(value => <option key={value} value={value}>{value} {value === 1 ? "attempt" : "attempts"}</option>)}</StudioSelect>
+      <div className="attempt-budget" role="group" aria-label="Attempt limit">{[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value} disabled={busy} onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>{value} {value === 1 ? "attempt" : "attempts"}</button>)}</div>
       <label className="verification-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> Allow generation and isolated checks</label>
       {error && <p role="alert">{error}</p>}<div><button type="button" className="studio-button" disabled={busy} onClick={() => setDialog(false)}>Cancel</button><button className="studio-button studio-button-primary" disabled={!consent || busy}>{busy ? "Starting…" : "Start mission"}</button></div>
     </form></StudioDialog>}

@@ -857,3 +857,37 @@ class VerificationArtifact(Base):
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+
+
+class BuildPublication(TimestampMixin, Base):
+    __tablename__ = "build_publications"
+    __table_args__ = (
+        UniqueConstraint("build_id", name="uq_build_publication"),
+        CheckConstraint(
+            "state IN ('QUEUED','RUNNING','PUBLISHED','NEEDS_INPUT')", name="state_valid"
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    build_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="CASCADE"), nullable=False
+    )
+    verification_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_verifications.id"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    installation_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    github_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    patch_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    branch: Mapped[str] = mapped_column(String(100), nullable=False)
+    base_branch: Mapped[str] = mapped_column(String(255), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    phase: Mapped[str] = mapped_column(String(500), nullable=False, default="Queued")
+    commit_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    pr_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

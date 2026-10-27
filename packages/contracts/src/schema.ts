@@ -1103,6 +1103,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-builds/{build_id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_team_builds__build_id__publication_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_team_builds__build_id__publication_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-builds/{build_id}/publication/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_api_v1_team_builds__build_id__publication_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-builds/{build_id}/publication/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_team_builds__build_id__publication_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team-builds/{build_id}/tasks/{task_id}/criteria/{criterion_index}": {
         parameters: {
             query?: never;
@@ -1933,7 +1985,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled" | "task.updated" | "verification.queued" | "verification.started" | "verification.completed" | "verification.failed" | "verification.cancelled" | "autopilot.updated";
+        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled" | "task.updated" | "verification.queued" | "verification.started" | "verification.completed" | "verification.failed" | "verification.cancelled" | "autopilot.updated" | "publication.updated";
         /** ExecutionConfirmation */
         ExecutionConfirmation: {
             /**
@@ -2433,6 +2485,88 @@ export interface components {
             repository_authorization_required: boolean;
             /** Usage Information */
             usage_information: string;
+        };
+        /** PublicationCreate */
+        PublicationCreate: {
+            /** Approval Digest */
+            approval_digest: string;
+            /** Patch Digest */
+            patch_digest: string;
+            /**
+             * Publish Approved
+             * @constant
+             */
+            publish_approved: true;
+            /**
+             * Verification Id
+             * Format: uuid
+             */
+            verification_id: string;
+        };
+        /** PublicationPreview */
+        PublicationPreview: {
+            /** Approval Digest */
+            approval_digest: string;
+            /** Base Branch */
+            base_branch: string;
+            /** Base Commit */
+            base_commit: string;
+            /** Body */
+            body: string;
+            /** Branch */
+            branch: string;
+            /** Patch Digest */
+            patch_digest: string;
+            /** Repository */
+            repository: string;
+            /** Title */
+            title: string;
+            /**
+             * Verification Id
+             * Format: uuid
+             */
+            verification_id: string;
+        };
+        /** PublicationResponse */
+        PublicationResponse: {
+            /** Approval Digest */
+            approval_digest: string;
+            /** Body */
+            body: string;
+            /** Branch */
+            branch: string;
+            /**
+             * Build Id
+             * Format: uuid
+             */
+            build_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Patch Digest */
+            patch_digest: string;
+            /** Phase */
+            phase: string;
+            /** Pr Url */
+            pr_url: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "QUEUED" | "RUNNING" | "PUBLISHED" | "NEEDS_INPUT";
+            /** Title */
+            title: string;
+        };
+        /** PublicationStatus */
+        PublicationStatus: {
+            latest: components["schemas"]["PublicationResponse"] | null;
+            preview: components["schemas"]["PublicationPreview"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Writable */
+            writable: boolean;
         };
         /** RepositoryBind */
         RepositoryBind: {
@@ -5604,6 +5738,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    status_api_v1_team_builds__build_id__publication_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationStatus"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_api_v1_team_builds__build_id__publication_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    resume_api_v1_team_builds__build_id__publication_resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    stop_api_v1_team_builds__build_id__publication_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationResponse"];
                 };
             };
             /** @description Unprocessable Content */

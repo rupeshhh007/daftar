@@ -2,11 +2,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MissionAutopilot } from "../components/MissionAutopilot";
+import { teamBuildApi, type TeamBuild } from "../api/teamBuildClient";
 import { autopilotApi, type Autopilot, type AutopilotStatus } from "../api/autopilotClient";
 
 const state = vi.hoisted(() => ({ role: "owner" }));
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ workspace: { id: "workspace-1", role: state.role } }) }));
 vi.mock("../components/VerificationPanel", () => ({ VerificationPanel: () => <div>Check evidence fixture</div> }));
+vi.mock("../components/DiffViewer", () => ({ DiffViewer: ({ diffText }: { diffText: string }) => <pre>{diffText}</pre> }));
 const running: Autopilot = { id: "auto-1", plan_id: "plan-1", state: "BUILDING", phase: "Generating attempt 1 of 2", max_attempts: 2, created_at: "2026-10-26T12:00:00Z", attempts: [{ build_id: "build-1", iteration: 1, build_state: "GENERATING", verification_id: null, verification_state: null }] };
 const ready: AutopilotStatus = { configured: true, worker_online: true, latest: null };
 function view() { return <MemoryRouter><MissionAutopilot planId="plan-1" missionId="mission-1" /></MemoryRouter>; }
@@ -30,7 +32,21 @@ describe("Mission autopilot", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
     expect(await screen.findByText("Generating attempt 1 of 2")).toBeVisible();
     expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2);
-    expect(screen.getByRole("link", { name: "Attempt 1" })).toHaveAttribute("href", expect.stringContaining("/app/build/build-1"));
+    expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("opens retained changes and switches attempts inside the mission", async () => {
+    const finished = { ...running, state: "NEEDS_INPUT" as const, phase: "Review required", attempts: [1, 2].map(iteration => ({ build_id: `build-${iteration}`, iteration, build_state: "REVIEW", verification_id: null, verification_state: null })) };
+    vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: finished });
+    vi.spyOn(teamBuildApi, "get").mockImplementation(async id => ({ patch: `Explicit diff fixture ${id}` }) as TeamBuild);
+    render(view());
+    await screen.findByText("Review required");
+    expect(document.querySelector(".autopilot-cover")).toBeNull();
+    expect(teamBuildApi.get).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Changes/ }));
+    expect(await screen.findByText("Explicit diff fixture build-2")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Attempt 1" }));
+    expect(await screen.findByText("Explicit diff fixture build-1")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
   });
   it("lets the owner stop active work", async () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });

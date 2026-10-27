@@ -35,6 +35,7 @@ const KNOWN_EVENT_TYPES = [
   "verification.failed",
   "verification.cancelled",
   "autopilot.updated",
+  "publication.updated",
 ] as const;
 
 export class RunEventSubscriber {
