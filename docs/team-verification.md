@@ -91,3 +91,23 @@ build, generated-contract consistency and isolated migration rollback/re-upgrade
 A real pinned Portfolio archive was prepared locally: 50 filtered files, approximately 2 MB, with npm
 lint/build scripts and no test script. The first attempt exposed transport incompatibilities before
 commands ran; gzip uploads and command-completion polling were corrected with regression tests.
+
+## Isolated browser evidence
+
+Recognized Next.js projects with `next start` and Vite projects with `vite preview` also
+receive root-route browser checks at mobile (390px), tablet (768px), and desktop (1440px) widths.
+The worker installs pinned Playwright/Chromium packages with scripts disabled before uploading
+source, then denies outbound network. A trusted helper starts the app on sandbox loopback only;
+no port is published. HTTP errors, uncaught page errors and document overflow fail the browser check.
+JPEG screenshots are bounded and retained privately even for a failed layout check when available.
+Membership is revalidated when each image is requested. The in-mission viewer supports zoom and
+scrolling. External API calls and remote assets are blocked; authenticated routes, every product
+interaction and semantic acceptance criteria are not established by these root-route captures.
+
+The mission controller can queue checks under explicit bounded owner consent. Standalone checks
+remain available outside an active controller. Its first attempt can reuse a ready patch without
+another model call. See [mission-autopilot.md](mission-autopilot.md).
+
+On 27 October the retained Portfolio patch also passed the three-viewport root-route capture.
+Images and command evidence were retained privately; sandbox cleanup completed. This is isolated
+responsive evidence with external services blocked, not full interaction acceptance.

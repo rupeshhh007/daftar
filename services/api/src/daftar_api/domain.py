@@ -75,6 +75,7 @@ class EventType(StrEnum):
     VERIFICATION_COMPLETED = "verification.completed"
     VERIFICATION_FAILED = "verification.failed"
     VERIFICATION_CANCELLED = "verification.cancelled"
+    AUTOPILOT_UPDATED = "autopilot.updated"
 
 
 class RuntimeAccountState(StrEnum):

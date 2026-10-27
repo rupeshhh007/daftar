@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Response
 from sqlalchemy import select
 
+from daftar_api.autopilot_service import active_autopilot
 from daftar_api.build_context import approved_build_context
 from daftar_api.config import get_settings
 from daftar_api.domain import EventType
@@ -111,6 +112,12 @@ def create_build(
         if prior.plan_id != payload.plan_id:
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", "This request key belongs to another plan")
         return build_response(db, prior)
+    if active_autopilot(db, project_id):
+        raise ApiError(
+            409,
+            "AUTOPILOT_ACTIVE",
+            "Stop this project's autopilot before launching separate changes",
+        )
     if not configured(project.workspace_id):
         raise ApiError(
             409, "BUILD_SETUP_REQUIRED", "Configure the workspace's changes worker first"

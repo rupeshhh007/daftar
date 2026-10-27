@@ -161,6 +161,8 @@ def test_real_transport_contract_keeps_credentials_out_of_vm_and_bounds_resource
     assert (
         created["persistent"] is False and created["timeout"] == 600_000 and created["ports"] == []
     )
+    assert created["image"] == "vercel/sandbox/node:24"
+    assert "runtime" not in created
     assert created["networkPolicy"] == {"mode": "deny-all"}
     assert "env" not in created and "source" not in created
     launched = bodies[f"/v2/sandboxes/sessions/{session}/cmd"]

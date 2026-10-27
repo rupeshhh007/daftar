@@ -25,6 +25,24 @@ describe("Isolated checks", () => {
     fireEvent.click(buttons[buttons.length - 1]);
     await waitFor(() => expect(verificationApi.launch).toHaveBeenCalledWith("build-1", expect.any(String)));
   });
+  it("opens retained viewport evidence with bounded zoom and returns to the mission", async () => {
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: { ...queued, state: "PASSED", artifacts: [{ id: "image-1", label: "Mobile", width: 390, height: 2000 }] } });
+    render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open Mobile rendering" }));
+    expect(screen.getByRole("dialog", { name: "Mobile rendering" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("125%");
+    expect(screen.getByAltText("Mobile isolated rendering")).toHaveStyle({ width: "487.5px" });
+    fireEvent.click(screen.getByRole("button", { name: "Close rendering" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  it("refreshes when the coordinator queues checks after the patch becomes ready", async () => {
+    const { rerender } = render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} refreshToken="none" />);
+    await screen.findByText("Ready");
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: queued });
+    rerender(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} refreshToken="verification-1:QUEUED" />);
+    expect((await screen.findAllByText("Queued"))[0]).toBeVisible();
+  });
   it("keeps offline workers disabled", async () => {
     vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, worker_online: false });
     render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);

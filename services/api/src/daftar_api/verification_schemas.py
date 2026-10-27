@@ -22,6 +22,13 @@ class VerificationCheck(ApiModel):
     log: str = ""
 
 
+class VerificationArtifactSummary(ApiModel):
+    id: uuid.UUID
+    label: str
+    width: int
+    height: int
+
+
 class VerificationResponse(ApiModel):
     id: uuid.UUID
     build_id: uuid.UUID
@@ -29,6 +36,7 @@ class VerificationResponse(ApiModel):
     phase: str
     patch_digest: str
     checks: list[VerificationCheck]
+    artifacts: list[VerificationArtifactSummary] = Field(default_factory=list)
     error_code: str | None
     error_message: str | None
     created_at: datetime

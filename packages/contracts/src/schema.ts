@@ -208,6 +208,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans/{plan_id}/autopilot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_plans__plan_id__autopilot_get"];
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_plans__plan_id__autopilot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{plan_id}/autopilot/{autopilot_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_plans__plan_id__autopilot__autopilot_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans/{plan_id}/collaboration": {
         parameters: {
             query?: never;
@@ -1120,6 +1155,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-verifications/{verification_id}/artifacts/{artifact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Artifact */
+        get: operations["artifact_api_v1_team_verifications__verification_id__artifacts__artifact_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team-verifications/{verification_id}/cancel": {
         parameters: {
             query?: never;
@@ -1453,6 +1505,74 @@ export interface components {
              */
             expires_at: string;
         };
+        /** AutopilotAttempt */
+        AutopilotAttempt: {
+            /**
+             * Build Id
+             * Format: uuid
+             */
+            build_id: string;
+            /** Build State */
+            build_state: string;
+            /** Iteration */
+            iteration: number;
+            /** Verification Id */
+            verification_id: string | null;
+            /** Verification State */
+            verification_state: string | null;
+        };
+        /** AutopilotCreate */
+        AutopilotCreate: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /**
+             * Max Attempts
+             * @default 2
+             */
+            max_attempts: number;
+            /**
+             * Source Transfer Approved
+             * @constant
+             */
+            source_transfer_approved: true;
+        };
+        /** AutopilotResponse */
+        AutopilotResponse: {
+            /** Attempts */
+            attempts: components["schemas"]["AutopilotAttempt"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Phase */
+            phase: string;
+            /**
+             * Plan Id
+             * Format: uuid
+             */
+            plan_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "BUILDING" | "CHECKING" | "REVIEW" | "NEEDS_INPUT" | "CANCELLED" | "FAILED";
+        };
+        /** AutopilotStatus */
+        AutopilotStatus: {
+            /** Configured */
+            configured: boolean;
+            latest: components["schemas"]["AutopilotResponse"] | null;
+            /** Worker Online */
+            worker_online: boolean;
+        };
         /** BuildChange */
         BuildChange: {
             /** After */
@@ -1782,6 +1902,8 @@ export interface components {
             activity?: string | null;
             /** Approval Id */
             approval_id?: string | null;
+            /** Autopilot Id */
+            autopilot_id?: string | null;
             /** Build Id */
             build_id?: string | null;
             /** Criterion Index */
@@ -1811,7 +1933,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled" | "task.updated" | "verification.queued" | "verification.started" | "verification.completed" | "verification.failed" | "verification.cancelled";
+        EventType: "run.created" | "run.queued" | "run.state_changed" | "agent.started" | "agent.status_changed" | "agent.stopped" | "plan.proposed" | "approval.requested" | "approval.resolved" | "run.failed" | "run.cancelled" | "build.queued" | "build.started" | "build.ready" | "build.failed" | "build.cancelled" | "task.updated" | "verification.queued" | "verification.started" | "verification.completed" | "verification.failed" | "verification.cancelled" | "autopilot.updated";
         /** ExecutionConfirmation */
         ExecutionConfirmation: {
             /**
@@ -2838,6 +2960,20 @@ export interface components {
              */
             id: string;
         };
+        /** VerificationArtifactSummary */
+        VerificationArtifactSummary: {
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Width */
+            width: number;
+        };
         /** VerificationCheck */
         VerificationCheck: {
             /** Command */
@@ -2866,6 +3002,8 @@ export interface components {
         };
         /** VerificationResponse */
         VerificationResponse: {
+            /** Artifacts */
+            artifacts?: components["schemas"]["VerificationArtifactSummary"][];
             /**
              * Build Id
              * Format: uuid
@@ -3358,6 +3496,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    status_api_v1_plans__plan_id__autopilot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotStatus"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    start_api_v1_plans__plan_id__autopilot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutopilotCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_plans__plan_id__autopilot__autopilot_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                autopilot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotResponse"];
                 };
             };
             /** @description Unprocessable Content */
@@ -5503,6 +5739,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VerificationResponse"];
                 };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    artifact_api_v1_team_verifications__verification_id__artifacts__artifact_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                verification_id: string;
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unprocessable Content */
             422: {

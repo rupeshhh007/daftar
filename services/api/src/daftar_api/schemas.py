@@ -176,6 +176,7 @@ class EventPayload(ApiModel):
     state: RunState | None = None
     plan_id: uuid.UUID | None = None
     verification_id: uuid.UUID | None = None
+    autopilot_id: uuid.UUID | None = None
     build_id: uuid.UUID | None = None
     task_id: uuid.UUID | None = None
     criterion_index: int | None = Field(default=None, ge=0)

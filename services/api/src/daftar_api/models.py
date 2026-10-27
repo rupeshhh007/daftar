@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -691,6 +692,9 @@ class TeamBuild(TimestampMixin, Base):
     __tablename__ = "team_builds"
     __table_args__ = (
         UniqueConstraint("project_id", "idempotency_key", name="uq_team_build_request"),
+        UniqueConstraint(
+            "autopilot_id", "autopilot_iteration", name="uq_autopilot_build_iteration"
+        ),
         CheckConstraint(
             "state IN ('QUEUED','GENERATING','REVIEW','FAILED','CANCELLED','INTERRUPTED')",
             name="state_valid",
@@ -705,6 +709,13 @@ class TeamBuild(TimestampMixin, Base):
         ForeignKey("plans.id", ondelete="CASCADE"), nullable=False
     )
     requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    parent_build_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="SET NULL"), nullable=True
+    )
+    autopilot_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("mission_autopilots.id", ondelete="SET NULL", use_alter=True), nullable=True
+    )
+    autopilot_iteration: Mapped[int | None] = mapped_column(Integer, nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
     state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
     repository_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -731,6 +742,43 @@ class BuildWorkerPresence(Base):
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     execution_last_seen: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    autopilot_last_seen: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class MissionAutopilot(TimestampMixin, Base):
+    __tablename__ = "mission_autopilots"
+    __table_args__ = (
+        UniqueConstraint("project_id", "idempotency_key", name="uq_mission_autopilot_request"),
+        CheckConstraint("max_attempts BETWEEN 1 AND 3", name="attempt_budget"),
+        CheckConstraint(
+            "state IN ('BUILDING','CHECKING','REVIEW','NEEDS_INPUT','CANCELLED','FAILED')",
+            name="state_valid",
+        ),
+        Index(
+            "uq_mission_autopilot_active_project",
+            "project_id",
+            unique=True,
+            postgresql_where=text("state IN ('BUILDING','CHECKING')"),
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False)
+    phase: Mapped[str] = mapped_column(String(500), nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
 
@@ -780,6 +828,9 @@ class TeamVerification(TimestampMixin, Base):
     )
     sandbox_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    artifacts: Mapped[list[VerificationArtifact]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
     error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -787,3 +838,22 @@ class TeamVerification(TimestampMixin, Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class VerificationArtifact(Base):
+    __tablename__ = "verification_artifacts"
+    __table_args__ = (
+        UniqueConstraint("verification_id", "label", name="uq_verification_artifact_label"),
+        CheckConstraint("octet_length(data) BETWEEN 1 AND 2000000", name="image_size"),
+        CheckConstraint(
+            "width BETWEEN 1 AND 2000 AND height BETWEEN 1 AND 20000", name="image_dimensions"
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    verification_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_verifications.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(40), nullable=False)
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)

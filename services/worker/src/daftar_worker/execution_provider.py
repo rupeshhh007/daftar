@@ -262,6 +262,7 @@ class VercelExecutor:
             {
                 "name": f"daftar-{verification_id}",
                 "projectId": self.project_id,
+                "image": "vercel/sandbox/node:24",
                 "resources": {"vcpus": 2, "memory": 4096},
                 "timeout": 600_000,
                 "persistent": False,
@@ -277,13 +278,18 @@ class VercelExecutor:
         return str(session_id)
 
     def upload(
-        self, session_id: str, files: dict[str, bytes], *, executable_paths: set[str] | None = None
+        self,
+        session_id: str,
+        files: dict[str, bytes],
+        *,
+        executable_paths: set[str] | None = None,
+        cwd: str = "/vercel",
     ) -> None:
         self.request(
             "POST",
             f"/v2/sandboxes/sessions/{session_id}/fs/write",
             content=base64.b64decode(pack_sources(files, executable_paths)),
-            headers={"x-cwd": "/vercel", "Content-Type": "application/gzip"},
+            headers={"x-cwd": cwd, "Content-Type": "application/gzip"},
         )
 
     def network(self, session_id: str, *, dependencies: bool) -> None:
@@ -392,6 +398,35 @@ class VercelExecutor:
 
     def stop(self, session_id: str) -> None:
         self.request("POST", f"/v2/sandboxes/sessions/{session_id}/stop")
+
+    def read_file(self, session_id: str, path: str, *, limit: int = 2_000_000) -> bytes:
+        try:
+            with (
+                httpx.Client(
+                    timeout=20, follow_redirects=False, transport=self._transport
+                ) as client,
+                client.stream(
+                    "POST",
+                    f"https://api.vercel.com/v2/sandboxes/sessions/{session_id}/fs/read",
+                    params={"teamId": self.team_id},
+                    headers={"Authorization": f"Bearer {self._token}"},
+                    json={"path": path, "cwd": "/tmp/daftar-browser"},
+                ) as response,
+            ):
+                if not response.is_success:
+                    raise ValueError
+                result = bytearray()
+                for chunk in response.iter_bytes():
+                    result.extend(chunk)
+                    if len(result) > limit:
+                        raise ValueError
+            return bytes(result)
+        except (httpx.HTTPError, ValueError):
+            raise ApiError(
+                502,
+                "BROWSER_ARTIFACT_UNAVAILABLE",
+                "Browser evidence exceeded its limit or could not be retained",
+            ) from None
 
 
 def download_archive(prefix: str, sha: str, token: str) -> bytes:

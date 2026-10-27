@@ -5,6 +5,7 @@ import { api, ApiClientError } from "../api/client";
 import { ApprovalPanel } from "../components/ApprovalPanel";
 import { LiveActivityTimeline } from "../components/LiveActivityTimeline";
 import { MissionTaskProgress } from "../components/MissionTaskProgress";
+import { MissionAutopilot } from "../components/MissionAutopilot";
 import { useAuth } from "../context/AuthContext";
 import { PlannedTaskList } from "../components/PlannedTaskList";
 import { PlanSummary } from "../components/PlanSummary";
@@ -48,11 +49,11 @@ export const MissionDetailPage: React.FC = () => {
     }
     if (!runId) return;
     setLoading(true);
-    setActiveRunId(runId);
     try {
       const snapshot = await api.getRun(runId);
       if (version === request.current) {
         setSnapshot(snapshot);
+        setActiveRunId(runId);
         setLoadedRunId(runId);
       }
     } catch (cause) {
@@ -67,7 +68,7 @@ export const MissionDetailPage: React.FC = () => {
     } finally {
       if (version === request.current) setLoading(false);
     }
-  }, [runId, previewMode, setSnapshot, setActiveRunId]);
+  }, [runId, previewMode, currentProject?.id, setSnapshot, setActiveRunId]);
 
   useEffect(() => {
     void fetchMission();
@@ -122,6 +123,7 @@ export const MissionDetailPage: React.FC = () => {
           Office <ArrowUpRight size={17} />
         </Link>
       </header>
+      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} />}
       <div className="mission-tabs" role="tablist" aria-label="Mission">
         {tabs.map((tab, index) => (
           <button

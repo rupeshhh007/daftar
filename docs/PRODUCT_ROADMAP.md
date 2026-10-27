@@ -1,6 +1,6 @@
 # Daftar: path to a usable team release
 
-Updated 26 October 2026. This is an implementation plan, not a claim that the release is ready.
+Updated 27 October 2026. This is an implementation plan, not a claim that the release is ready.
 
 ## Who it serves
 
@@ -185,6 +185,13 @@ cancel/recovery without replay. The owner configured the server token and approv
 Portfolio source transfer. Its real npm dependency installation, lint and build passed with retained
 logs and exit codes; no test script exists. Configured scripts do not substitute for browser
 acceptance criteria. The API, database and worker still run locally.
+
+A durable bounded mission controller is now implemented, including automatic isolated checks and
+cumulative repair attempts. A live two-attempt Portfolio run completed; both lint/build checks
+passed but 13 criteria remained unaddressed, correctly stopping for input. Responsive browser
+capture and private in-mission evidence are implemented; live browser validation is tracked in
+[mission-autopilot.md](mission-autopilot.md). This still uses ChatGPT source generation, not the
+remote Codex execution agent. No automatic acceptance ticks or publication are implied.
 
 ### 5. Finish the Git review loop
 

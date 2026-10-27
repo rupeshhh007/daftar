@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from daftar_api import __version__
 from daftar_api.api import router
+from daftar_api.autopilot_api import router as autopilot_router
 from daftar_api.codex_runtime import recover_interrupted_runtime
 from daftar_api.config import get_settings
 from daftar_api.errors import RedactAuthCallbackQuery, RequestIdMiddleware, register_error_handlers
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(github_router)
     app.include_router(team_build_router)
     app.include_router(task_collaboration_router)
+    app.include_router(autopilot_router)
     app.include_router(verification_router)
     if settings.deployment_mode == "local":
         app.router.add_event_handler("startup", _recover_interrupted_runtime_safely)

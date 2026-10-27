@@ -21,19 +21,26 @@ from daftar_api.models import (
     ProjectRepository,
     TeamBuild,
     TeamVerification,
+    VerificationArtifact,
 )
 from daftar_api.team_access import require_member
 from daftar_api.verification_service import configured, verification_event
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from daftar_worker.browser_verification import (
+    BROWSER_INSTALL,
+    audit_source,
+    browser_command,
+    validate_report,
+)
 from daftar_worker.execution_provider import (
     SourceBundle,
-    VercelExecutor,
     archive_sources,
     download_archive,
     node_commands,
 )
+from daftar_worker.execution_provider import VercelExecutor as VercelExecutor
 from daftar_worker.team_build_worker import patch_for
 
 logger = logging.getLogger(__name__)
@@ -56,6 +63,7 @@ class VerificationWorker:
             self.settings.execution_vercel_project_id,
         )
         self.stop = threading.Event()
+        self.coordinator_enabled = False
 
     def presence(self) -> None:
         now = datetime.now(UTC)
@@ -68,7 +76,10 @@ class VerificationWorker:
             db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[BuildWorkerPresence.workspace_id],
-                    set_={"execution_last_seen": now},
+                    set_={
+                        "execution_last_seen": now,
+                        **({"autopilot_last_seen": now} if self.coordinator_enabled else {}),
+                    },
                 )
             )
 
@@ -224,6 +235,11 @@ class VerificationWorker:
             if cancelled.is_set() or self.stop.is_set():
                 raise ApiError(409, "EXECUTION_CANCELLED", "Execution was cancelled")
             install, commands = node_commands(files)
+            preview = browser_command(files)
+            setup = [("dependencies", install)]
+            if preview:
+                setup.append(("browser runtime", BROWSER_INSTALL))
+                commands.append(("browser", ["node", "/tmp/daftar-browser/audit.mjs"]))
             checks = [
                 {
                     "label": label,
@@ -232,7 +248,7 @@ class VerificationWorker:
                     "exit_code": None,
                     "log": "",
                 }
-                for label, command in [("dependencies", install), *commands]
+                for label, command in [*setup, *commands]
             ]
             self.update(identity, lease, checks=checks, phase="Creating isolated sandbox")
             session_id = self.executor.create(identity)
@@ -249,12 +265,16 @@ class VerificationWorker:
                     raise ApiError(409, "EXECUTION_CANCELLED", "Execution was cancelled")
                 if index == 0:
                     self.executor.network(session_id, dependencies=True)
-                elif index == 1:
+                elif index == len(setup):
                     self.executor.network(session_id, dependencies=False)
                     self.authorize(identity)
                     self.update(identity, lease, phase="Uploading patched source")
                     self.executor.upload(
                         session_id, files, executable_paths=bundle.executable_paths
+                    )
+                if check["label"] == "browser" and preview:
+                    self.executor.upload(
+                        session_id, {"audit.mjs": audit_source(preview)}, cwd="/tmp/daftar-browser"
                     )
                 self.update(identity, lease, phase="Running " + str(check["label"]))
                 command_id = self.executor.launch(session_id, check["command"])
@@ -263,6 +283,42 @@ class VerificationWorker:
                 check["exit_code"] = self.executor.wait(session_id, command_id, cancelled.is_set)
                 check["log"] = self.executor.logs(session_id, command_id)
                 self.update(identity, lease, checks=checks)
+                if check["label"] == "browser":
+                    try:
+                        report = validate_report(
+                            self.executor.read_file(session_id, "report.json", limit=12000)
+                        )
+                        artifacts = []
+                        for viewport in report:
+                            data = self.executor.read_file(
+                                session_id, f"screens/{viewport['label']}.jpg"
+                            )
+                            if not data.startswith(b"\xff\xd8\xff"):
+                                raise ApiError(
+                                    502, "BROWSER_IMAGE_INVALID", "Browser screenshot is not a JPEG"
+                                )
+                            artifacts.append(
+                                VerificationArtifact(
+                                    verification_id=identity,
+                                    label=str(viewport["label"]),
+                                    width=int(viewport["width"]),
+                                    height=int(viewport["height"]),
+                                    data=data,
+                                )
+                            )
+                        self.update(identity, lease, artifacts=artifacts)
+                    except ApiError:
+                        if check["exit_code"] == 0:
+                            raise
+                        check["log"] += (
+                            "\nScreenshots could not be retained for this failed browser check."
+                        )
+                        self.update(identity, lease, checks=checks)
+                        raise ApiError(
+                            502,
+                            "BROWSER_CAPTURE_FAILED",
+                            "The browser could not capture viewport evidence. Inspect its output",
+                        ) from None
                 if check["exit_code"] != 0:
                     raise ApiError(
                         422,
@@ -333,12 +389,18 @@ class VerificationWorker:
 
 
 def main() -> None:
+    from daftar_worker.autopilot_worker import AutopilotCoordinator
+
     worker = VerificationWorker()
+    assert worker.workspace_id is not None
+    coordinator = AutopilotCoordinator(worker.workspace_id)
+    worker.coordinator_enabled = True
     signal.signal(signal.SIGTERM, lambda *_: worker.stop.set())
     signal.signal(signal.SIGINT, lambda *_: worker.stop.set())
     logging.basicConfig(level=logging.INFO)
     while not worker.stop.is_set():
         try:
+            coordinator.tick()
             if not worker.run_once():
                 worker.stop.wait(2)
         except Exception:

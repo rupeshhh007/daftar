@@ -4,14 +4,21 @@ import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from sqlalchemy import select
 
+from daftar_api.autopilot_service import active_autopilot
 from daftar_api.build_context import approved_build_context
 from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.github_api import project_access
-from daftar_api.models import BuildWorkerPresence, Project, TeamBuild, TeamVerification
+from daftar_api.models import (
+    BuildWorkerPresence,
+    Project,
+    TeamBuild,
+    TeamVerification,
+    VerificationArtifact,
+)
 from daftar_api.team_api import CurrentUser, DbSession
 from daftar_api.team_build_api import accessible_build
 from daftar_api.verification_schemas import (
@@ -23,6 +30,30 @@ from daftar_api.verification_schemas import (
 from daftar_api.verification_service import configured, verification_event
 
 router = APIRouter(prefix="/api/v1", tags=["team-verification"])
+
+
+@router.get(
+    "/team-verifications/{verification_id}/artifacts/{artifact_id}", response_class=Response
+)
+def artifact(
+    verification_id: uuid.UUID, artifact_id: uuid.UUID, identity: CurrentUser, db: DbSession
+) -> Response:
+    check = db.get(TeamVerification, verification_id)
+    if check is None:
+        raise ApiError(404, "VERIFICATION_NOT_FOUND", "Verification was not found")
+    accessible_build(db, check.build_id, identity.user_id)
+    image = db.get(VerificationArtifact, artifact_id)
+    if image is None or image.verification_id != verification_id:
+        raise ApiError(404, "ARTIFACT_NOT_FOUND", "Screenshot was not found")
+    return Response(
+        content=image.data,
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": 'inline; filename="viewport.jpg"',
+        },
+    )
 
 
 @router.get("/team-builds/{build_id}/verification", response_model=VerificationStatus)
@@ -72,6 +103,8 @@ def launch(
     )
     if prior:
         return VerificationResponse.model_validate(prior)
+    if active_autopilot(db, project.id):
+        raise ApiError(409, "AUTOPILOT_ACTIVE", "The mission worker manages this project's checks")
     if not configured(project.workspace_id):
         raise ApiError(
             409, "EXECUTION_SETUP_REQUIRED", "Configure this workspace's isolated execution worker"

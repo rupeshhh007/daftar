@@ -1,0 +1,39 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field
+
+from daftar_api.schemas import ApiModel
+
+
+class AutopilotCreate(ApiModel):
+    idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    source_transfer_approved: Literal[True]
+    max_attempts: int = Field(default=2, ge=1, le=3)
+
+
+class AutopilotAttempt(ApiModel):
+    build_id: uuid.UUID
+    iteration: int
+    build_state: str
+    verification_id: uuid.UUID | None
+    verification_state: str | None
+
+
+class AutopilotResponse(ApiModel):
+    id: uuid.UUID
+    plan_id: uuid.UUID
+    state: Literal["BUILDING", "CHECKING", "REVIEW", "NEEDS_INPUT", "CANCELLED", "FAILED"]
+    phase: str
+    max_attempts: int
+    created_at: datetime
+    attempts: list[AutopilotAttempt]
+
+
+class AutopilotStatus(ApiModel):
+    configured: bool
+    worker_online: bool
+    latest: AutopilotResponse | None

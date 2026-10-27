@@ -407,6 +407,174 @@
         "title": "AuthStartResponse",
         "type": "object"
       },
+      "AutopilotAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "build_id": {
+            "format": "uuid",
+            "title": "Build Id",
+            "type": "string"
+          },
+          "build_state": {
+            "title": "Build State",
+            "type": "string"
+          },
+          "iteration": {
+            "title": "Iteration",
+            "type": "integer"
+          },
+          "verification_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Id"
+          },
+          "verification_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification State"
+          }
+        },
+        "required": [
+          "build_id",
+          "iteration",
+          "build_state",
+          "verification_id",
+          "verification_state"
+        ],
+        "title": "AutopilotAttempt",
+        "type": "object"
+      },
+      "AutopilotCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 100,
+            "minLength": 8,
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "max_attempts": {
+            "default": 2,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "source_transfer_approved": {
+            "const": true,
+            "title": "Source Transfer Approved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "source_transfer_approved"
+        ],
+        "title": "AutopilotCreate",
+        "type": "object"
+      },
+      "AutopilotResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_attempts": {
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "plan_id": {
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "BUILDING",
+              "CHECKING",
+              "REVIEW",
+              "NEEDS_INPUT",
+              "CANCELLED",
+              "FAILED"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "plan_id",
+          "state",
+          "phase",
+          "max_attempts",
+          "created_at",
+          "attempts"
+        ],
+        "title": "AutopilotResponse",
+        "type": "object"
+      },
+      "AutopilotStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutopilotResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worker_online": {
+            "title": "Worker Online",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configured",
+          "worker_online",
+          "latest"
+        ],
+        "title": "AutopilotStatus",
+        "type": "object"
+      },
       "BuildChange": {
         "additionalProperties": false,
         "properties": {
@@ -1318,6 +1486,18 @@
             ],
             "title": "Approval Id"
           },
+          "autopilot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autopilot Id"
+          },
           "build_id": {
             "anyOf": [
               {
@@ -1510,7 +1690,8 @@
           "verification.started",
           "verification.completed",
           "verification.failed",
-          "verification.cancelled"
+          "verification.cancelled",
+          "autopilot.updated"
         ],
         "title": "EventType",
         "type": "string"
@@ -4200,6 +4381,36 @@
         "title": "UserResponse",
         "type": "object"
       },
+      "VerificationArtifactSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "width",
+          "height"
+        ],
+        "title": "VerificationArtifactSummary",
+        "type": "object"
+      },
       "VerificationCheck": {
         "additionalProperties": false,
         "properties": {
@@ -4275,6 +4486,13 @@
       "VerificationResponse": {
         "additionalProperties": false,
         "properties": {
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationArtifactSummary"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
           "build_id": {
             "format": "uuid",
             "title": "Build Id",
@@ -5066,6 +5284,153 @@
         "summary": "Accept Invitation",
         "tags": [
           "team"
+        ]
+      }
+    },
+    "/api/v1/plans/{plan_id}/autopilot": {
+      "get": {
+        "operationId": "status_api_v1_plans__plan_id__autopilot_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "mission-autopilot"
+        ]
+      },
+      "post": {
+        "operationId": "start_api_v1_plans__plan_id__autopilot_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutopilotCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "mission-autopilot"
+        ]
+      }
+    },
+    "/api/v1/plans/{plan_id}/autopilot/{autopilot_id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_plans__plan_id__autopilot__autopilot_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "autopilot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Autopilot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "mission-autopilot"
         ]
       }
     },
@@ -8102,6 +8467,52 @@
           }
         },
         "summary": "Get Verification",
+        "tags": [
+          "team-verification"
+        ]
+      }
+    },
+    "/api/v1/team-verifications/{verification_id}/artifacts/{artifact_id}": {
+      "get": {
+        "operationId": "artifact_api_v1_team_verifications__verification_id__artifacts__artifact_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Verification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "artifact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Artifact Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Artifact",
         "tags": [
           "team-verification"
         ]
