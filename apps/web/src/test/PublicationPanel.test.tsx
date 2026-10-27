@@ -19,6 +19,7 @@ describe("Draft PR review", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Review publication" }));
     expect(publicationApi.approve).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toHaveTextContent("fixture/repo");
+    expect(screen.getByRole("dialog")).toHaveTextContent("existing CI and preview deployments");
     expect(screen.getByRole("button", { name: "Create draft PR" })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Approve this patch for a GitHub draft PR" }));
     fireEvent.click(screen.getByRole("button", { name: "Create draft PR" }));

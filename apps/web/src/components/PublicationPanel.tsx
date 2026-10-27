@@ -61,6 +61,7 @@ export function PublicationPanel({ buildId, owner }: { buildId: string; owner: b
     {review && preview && <StudioDialog label="Review GitHub publication" busy={busy} onClose={() => setReview(false)}><form className="publication-review" onSubmit={event => { event.preventDefault(); void publish(); }}>
       <h2>Draft pull request</h2><dl><dt>Repository</dt><dd>{preview.repository}</dd><dt>Branch</dt><dd>{preview.branch}</dd><dt>Base</dt><dd>{preview.base_branch} · {preview.base_commit.slice(0, 12)}</dd></dl>
       <h3>{current?.title || preview.title}</h3><pre>{current?.body || preview.body}</pre>
+      <p>Creating this branch and PR may trigger your repository’s existing CI and preview deployments.</p>
       <label className="verification-consent"><input type="checkbox" checked={approved} onChange={event => setApproved(event.target.checked)} disabled={busy} />Approve this patch for a GitHub draft PR</label>
       {!status?.writable && <p role="status">{status?.reason}</p>}{error && <p role="alert">{error}</p>}
       <div><button type="button" className="studio-button" disabled={busy} onClick={() => setReview(false)}>Cancel</button><button className="studio-button studio-button-primary" disabled={!approved || !status?.writable || busy}>{busy ? "Queuing…" : current?.state === "NEEDS_INPUT" ? "Resume publication" : "Create draft PR"}</button></div>

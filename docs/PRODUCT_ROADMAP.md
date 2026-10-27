@@ -25,9 +25,9 @@ provider capacity the product cannot verify.
   browsing were verified live for the owner account. Sign-in's OAuth App grants no repository access.
 - A bounded isolated Node-checks worker and UI are implemented and activated for Testing-2.
   The approved Portfolio patch passed real isolated dependency installation, lint and build.
-  Full Codex implementation,
-  publication/PR approval, shared deployment, and the release rehearsal
-  remain incomplete. This is not a public production release.
+  The owner-approved six-file patch was published by Daftar as Portfolio draft PR #3;
+  its full tree matched the approved patch and it remains unmerged.
+  Remote Codex implementation, shared deployment, and the release rehearsal remain incomplete. This is not a public production release.
 
 ## Release infrastructure constraint
 
@@ -36,8 +36,8 @@ usage billing. The connected Vercel account can be evaluated for a separate Daft
 quota-limited Sandbox execution; current Hobby Sandbox quotas pause creation rather than billing
 overage. Verify account eligibility and quota before provisioning. A free deployment is a bounded
 team pilot, not a promise of always-on service or unlimited builds. Keep the existing portfolio and
-Recall deployments independent. Cloud database, API/worker hosting and publication permissions are
-still unprovisioned. The local team's independent Sandbox credential is configured securely.
+Recall deployments independent. Cloud database and API/worker hosting remain unprovisioned. Publication permissions are
+configured only on the selected Portfolio installation. The local team's independent Sandbox credential is configured securely.
 
 ## Direct ChatGPT planning — implemented and live verified
 
@@ -197,8 +197,8 @@ remote Codex execution agent. No automatic acceptance ticks or publication are i
 
 Draft-PR publication is implemented with an immutable owner preview, exact patch/check/description
 approval, a durable queue, dedicated branch, retry reconciliation, cancellation fencing and retained
-PR link. No merge or deploy operation is implemented. Live activation is blocked by the pilot App's
-read-only grant until the owner explicitly approves the new permissions and concrete draft. See
+PR link. No merge or deploy operation is implemented. The owner approved the App defaults and selected-installation update. Live Portfolio draft PR #3
+was created through Daftar and its entire Git tree independently matched the approved patch. See
 [github-publication.md](github-publication.md).
 
 Show changed files and test results, allow human approval of a specific immutable diff/base commit,

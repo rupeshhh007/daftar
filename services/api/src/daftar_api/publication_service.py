@@ -127,7 +127,8 @@ def preview(db: Session, build: TeamBuild, user_id: uuid.UUID) -> PublicationPre
         f"Isolated checks passed: {checks}.\n"
         f"Human acceptance: {verified}/{total} criteria verified.\n\n"
         "Draft for review. Passing scripts and isolated root-route screenshots do not establish "
-        "all product acceptance criteria. No merge or deployment was performed."
+        "all product acceptance criteria. Daftar does not merge or directly deploy this PR. "
+        "Existing repository CI and preview deployments may run when the branch or PR is created."
     )
     return PublicationPreview(
         repository=build.repository_name,

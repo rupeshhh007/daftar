@@ -4,6 +4,8 @@ Owners can review a publication from the mission's Publish control after the exa
 isolated checks. The preview contains the repository, branch, base commit, title, description,
 patch SHA-256 and verification identity. Approval binds the description as well as the patch.
 Nothing is published by visiting the page, approving a plan, generating code, or passing checks.
+Creating the branch/PR can trigger existing repository CI and preview deployment integrations.
+The owner review explicitly discloses those external automations.
 
 The GitHub App must have Contents and Pull requests write access on the selected repository.
 Sign-in remains separate. The pilot's read-only installation is a live activation gate, not a
@@ -33,6 +35,23 @@ Remote Codex implementation, merge/deploy review and shared cloud hosting remain
 Automated tests use explicit provider fixtures. They cover consent and description identity,
 tenancy, owner-only actions, permissions, exact checks, base movement, revocation, source tampering,
 repository unlink during publication, executable modes, interruption, explicit stop and uncertain
-PR creation without duplicate writes. The owner approved the additional permissions and concrete Portfolio draft. GitHub currently
-requires a fresh two-factor sudo confirmation before its App settings can be changed. Live
-publication remains unverified until that authentication step and the permission update complete.
+PR creation without duplicate writes.
+
+## Live verification — 27 October 2026
+
+The owner completed GitHub's security check and explicitly approved App defaults requesting
+Contents and Pull requests write access for future installations. The existing installation
+remained restricted to the single selected Portfolio repository, and its permission upgrade was
+accepted. Daftar's own durable worker then created the dedicated branch and
+[Portfolio draft PR #3](https://github.com/rupeshhh007/my-portfolio-latest/pull/3).
+GitHub returned one successful tree, commit, reference and PR creation. The retained mission link
+survived a full page refresh. Independent read-only verification confirmed the PR was still draft,
+was not merged, and its complete Git tree exactly matched the approved six-file patch applied to
+base `32c2c3c0cf9d81b86e2d0f3348802a459f51e816`. Published head:
+`dfcdbd99bdd9d5fa1e6b729042c76e425e8de488`.
+
+The proposal still reports 13 unaddressed criteria and 0/32 human-verified criteria. Publishing a
+draft does not change those acceptance states. The repository's existing Vercel Git integration also built a READY branch preview automatically
+(`dpl_iL9YRWEAfi7Q2h5uMZvHRjRFfmjP`, target null). No Vercel deployment or promotion API was
+called by Daftar. The latest production deployment remained on the original main commit
+`32c2c3c0cf9d81b86e2d0f3348802a459f51e816`. Remote Codex execution and shared cloud hosting remain unfinished.
