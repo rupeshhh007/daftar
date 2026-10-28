@@ -113,6 +113,24 @@ describe("OfficeEventAdapter", () => {
     );
   });
 
+  it("restores provider identity from actual state and clears it for an unknown run", () => {
+    const initial = OfficeEventAdapter.reconcileFromSnapshot(mockRoster.map(agent =>
+      agent.id === "agent-1" ? { ...agent, provider_id: "chatgpt_plan", model: "pinned-model" } : agent
+    ));
+    expect(initial["agent-1"].providerId).toBe("chatgpt_plan");
+    expect(initial["agent-1"].model).toBe("pinned-model");
+    const event: EventEnvelope = {
+      schema_version: "1", event_id: "identity-event", run_id: "new-run", run_seq: 1,
+      type: "agent.started", agent_id: "agent-1", occurred_at: "2026-10-28T08:00:00Z",
+      payload: { role: "MANAGER", activity: "outlining", provider_id: "chatgpt_plan", model: "new-model" },
+    };
+    const updated = OfficeEventAdapter.applyEvent(initial, event);
+    expect(updated["agent-1"].model).toBe("new-model");
+    const legacy = OfficeEventAdapter.applyEvent(updated, { ...event, payload: { role: "MANAGER", activity: "outlining" } });
+    expect(legacy["agent-1"].providerId).toBeNull();
+    expect(legacy["agent-1"].model).toBeNull();
+  });
+
   it("moves active planners to approval podium when approval.requested occurs", () => {
     const initial = OfficeEventAdapter.reconcileFromSnapshot(mockRoster);
     const active = OfficeEventAdapter.applyEvent(initial, {

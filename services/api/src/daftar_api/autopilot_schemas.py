@@ -13,6 +13,9 @@ class AutopilotCreate(ApiModel):
     idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     source_transfer_approved: Literal[True]
     max_attempts: int = Field(default=2, ge=1, le=3)
+    provider_id: Literal[
+        "chatgpt_plan", "codex_chatgpt_plan", "gemini_subscription", "claude_subscription"
+    ] = "chatgpt_plan"
 
 
 class AutopilotAttempt(ApiModel):
@@ -37,3 +40,4 @@ class AutopilotStatus(ApiModel):
     configured: bool
     worker_online: bool
     latest: AutopilotResponse | None
+    provider_id: str | None = None

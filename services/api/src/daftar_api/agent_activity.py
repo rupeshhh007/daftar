@@ -15,6 +15,8 @@ from daftar_api.schemas import AgentResponse
 
 def operational_agent(db: Session, agent: Agent) -> AgentResponse | None:
     now = datetime.now(UTC)
+    provider_id: str | None = None
+    model: str | None = None
     if agent.role == AgentRole.ENGINEER.value:
         result = db.execute(
             select(TeamBuild, Plan.run_id)
@@ -24,6 +26,7 @@ def operational_agent(db: Session, agent: Agent) -> AgentResponse | None:
                     TeamBuild.state,
                     TeamBuild.lease_until,
                     TeamBuild.updated_at,
+                    TeamBuild.provider_policy,
                     raiseload=True,
                 )
             )
@@ -41,6 +44,11 @@ def operational_agent(db: Session, agent: Agent) -> AgentResponse | None:
         if result is None:
             return None
         build, run_id = result
+        if build.provider_policy:
+            provider_id, model = (
+                build.provider_policy["provider_id"],
+                build.provider_policy["model"],
+            )
         live = build.state == "GENERATING" and bool(build.lease_until and build.lease_until > now)
         status, activity = {
             "QUEUED": (AgentStatus.IDLE, "Patch queued"),
@@ -140,6 +148,8 @@ def operational_agent(db: Session, agent: Agent) -> AgentResponse | None:
         enabled=True,
         status=status,
         activity=activity,
+        provider_id=provider_id,
+        model=model,
         active_run_id=run_id
         if status in {AgentStatus.ACTIVE, AgentStatus.WAITING_FOR_APPROVAL}
         else None,

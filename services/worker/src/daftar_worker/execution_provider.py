@@ -208,6 +208,13 @@ class VercelExecutor:
                     content=content,
                 ) as response,
             ):
+                if response.status_code in {401, 403}:
+                    raise ApiError(
+                        409,
+                        "EXECUTION_ACCESS_REQUIRED",
+                        "Vercel denied access to the configured team or project. "
+                        "Reconnect the sandbox token and check its scope.",
+                    )
                 if not response.is_success:
                     raise ApiError(
                         502,

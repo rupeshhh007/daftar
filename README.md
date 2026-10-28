@@ -1,7 +1,7 @@
 # Daftar (दफ़्तर)
 
 Daftar is a local-first AI engineering office. Its PostgreSQL-backed worker runs a real Manager and
-Product Manager planning workflow through Gemini and durable LangGraph checkpoints. Plans remain
+Product Manager planning workflow through configured providers and durable LangGraph checkpoints. Plans remain
 human-controlled: generation ends at `AWAITING_APPROVAL`; approval never claims code was written.
 
 Chat and supervised local Codex Build use authorized ChatGPT-plan usage. Normal Chat does not activate mission agents.
@@ -156,6 +156,25 @@ DAFTAR_RUN_LIVE_GEMINI=1 uv run pytest -m live_gemini -q
 ```
 
 Without an API key it reports `NOT RUN`; standard CI never calls Gemini.
+
+## Shared team provider routing
+
+In the configured self-hosted team workspace, open **Team → Agents for new runs**. Manager and
+Product default to direct ChatGPT planning; Engineer can select ChatGPT or the installed official
+Codex app-server using the same explicitly authorized ChatGPT account. Assignments are revisioned
+and pinned to new runs. Changing a selection does not rerun work, alter an existing attempt, or
+publish code. Dashboard and Office use the provider/model recorded on the actual run.
+
+Codex produces bounded, schema-validated source proposals from selected files. Its ephemeral
+runtime disables host commands and connectors and confirms a restricted permission profile before
+receiving source. Repository scripts run only in the separately authorized Vercel sandbox. A
+proposal, passing configured checks and human acceptance remain different states. General cloud
+worker hosting, parallel specialist teams and independent AI review are still unfinished; see
+[`docs/AUTONOMOUS_PRODUCT.md`](docs/AUTONOMOUS_PRODUCT.md) for the current release gates.
+
+Google subscription integration is deferred. No Antigravity OAuth workaround or paid API fallback
+is enabled. Claude's operator adapter is not offered until a native subscription connection passes
+its check; no live Claude account has been verified on this host.
 
 ## Subscription-first Chat and Build
 

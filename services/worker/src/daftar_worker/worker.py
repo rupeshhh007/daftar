@@ -31,6 +31,7 @@ from daftar_api.planning_service import (
     record_agent_started,
     record_agent_stopped,
 )
+from daftar_api.provider_accounts import validate_connection
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
@@ -38,6 +39,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from daftar_worker.graph import ActivityObserver, PlanningState, build_planning_graph
 from daftar_worker.provider import PlanningProvider, ProviderError
+from daftar_worker.provider_factory import RolePlanningProvider
 
 logger = logging.getLogger(__name__)
 
@@ -193,6 +195,8 @@ class PlanningWorker:
             mission = run.request_text
             project = db.get(Project, run.project_id)
             repository = db.get(ProjectRepository, run.project_id)
+            policies = run.provider_policies
+            workspace_id = project.workspace_id if project else None
             project_context = json.dumps(
                 {
                     "project_name": project.name if project else None,
@@ -205,8 +209,19 @@ class PlanningWorker:
         observer = DatabaseActivityObserver(
             self._session_factory, job_id, self.worker_id, lease_token
         )
-        graph = build_planning_graph(self._provider, self._checkpointer, observer=observer)
-        self._provider.start_run()
+
+        def authorize_role(role: str) -> None:
+            assert policies is not None and workspace_id is not None
+            with self._session_factory() as db:
+                validate_connection(db, workspace_id, policies[role])
+
+        provider: PlanningProvider = (
+            RolePlanningProvider(self._settings, policies, authorize_role)
+            if policies
+            else self._provider
+        )
+        graph = build_planning_graph(provider, self._checkpointer, observer=observer)
+        provider.start_run()
         config: RunnableConfig = {"configurable": {"thread_id": str(run_id)}}
         snapshot = graph.get_state(config)
 

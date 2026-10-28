@@ -35,7 +35,7 @@ describe("Team Build", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Generate changes" }));
     expect(await screen.findByText("Proposed responsive chart fix")).toBeVisible();
-    expect(create).toHaveBeenCalledWith(snapshot.run.project_id, planId, expect.any(String));
+    expect(create).toHaveBeenCalledWith(snapshot.run.project_id, planId, expect.any(String), "chatgpt_plan");
     expect(local).not.toHaveBeenCalled();
     expect(screen.getByText("Tests: not run")).toBeVisible();
     expect(screen.getByText("Repository: unchanged")).toBeVisible();
@@ -55,6 +55,14 @@ describe("Team Build", () => {
     vi.mocked(teamBuildApi.list).mockResolvedValue({ items: [{ ...attempt, state: "GENERATING" }] });
     open(attempt.id);
     expect(await screen.findByRole("combobox", { name: "Build attempt" })).toHaveTextContent("Review changes");
+  });
+
+  it("names the actual destination before creating another attempt", async () => {
+    vi.mocked(teamBuildApi.capability).mockResolvedValue({ configured: true, worker_online: true, model: "account-model", provider_id: "codex_chatgpt_plan", execution_available: false });
+    const create = vi.spyOn(teamBuildApi, "create");
+    open(attempt.id);
+    expect(await screen.findByRole("button", { name: "New attempt with OpenAI (Codex with ChatGPT)" })).toBeEnabled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("keeps historical patches reviewable after the mission plan changes", async () => {

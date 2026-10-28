@@ -1275,6 +1275,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/agent-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Providers */
+        get: operations["get_providers_api_v1_workspaces__workspace_id__agent_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agent-providers/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign Provider */
+        put: operations["assign_provider_api_v1_workspaces__workspace_id__agent_providers__role__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/github": {
         parameters: {
             query?: never;
@@ -1399,6 +1433,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AgentProviderResponse */
+        AgentProviderResponse: {
+            /** Revision */
+            revision: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "MANAGER" | "PRODUCT_MANAGER" | "ENGINEER";
+            selection: components["schemas"]["ProviderChoice"] | null;
+        };
         /** AgentResponse */
         AgentResponse: {
             /** Active Run Id */
@@ -1420,6 +1465,8 @@ export interface components {
              */
             id: string;
             last_event?: components["schemas"]["EventEnvelope"] | null;
+            /** Model */
+            model?: string | null;
             /** Persona Version */
             persona_version: string;
             /**
@@ -1427,6 +1474,8 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Provider Id */
+            provider_id?: string | null;
             role: components["schemas"]["AgentRole"];
             status: components["schemas"]["AgentStatus"];
         };
@@ -1499,6 +1548,23 @@ export interface components {
          * @enum {string}
          */
         ApprovalState: "PENDING" | "RESOLVED";
+        /** AssignProvider */
+        AssignProvider: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Model */
+            model: string;
+            /**
+             * Provider Id
+             * @enum {string}
+             */
+            provider_id: "chatgpt_plan" | "codex_chatgpt_plan" | "gemini_subscription" | "claude_subscription";
+        };
         /** AssignmentRequest */
         AssignmentRequest: {
             /** Assigned User Id */
@@ -1585,6 +1651,12 @@ export interface components {
              */
             max_attempts: number;
             /**
+             * Provider Id
+             * @default chatgpt_plan
+             * @enum {string}
+             */
+            provider_id: "chatgpt_plan" | "codex_chatgpt_plan" | "gemini_subscription" | "claude_subscription";
+            /**
              * Source Transfer Approved
              * @constant
              */
@@ -1624,6 +1696,8 @@ export interface components {
             /** Configured */
             configured: boolean;
             latest: components["schemas"]["AutopilotResponse"] | null;
+            /** Provider Id */
+            provider_id?: string | null;
             /** Worker Online */
             worker_online: boolean;
         };
@@ -1967,12 +2041,16 @@ export interface components {
             error_code?: string | null;
             /** Message */
             message?: string | null;
+            /** Model */
+            model?: string | null;
             /** Plan Id */
             plan_id?: string | null;
             /** Plan Version */
             plan_version?: number | null;
             previous_state?: components["schemas"]["RunState"] | null;
             previous_status?: components["schemas"]["AgentStatus"] | null;
+            /** Provider Id */
+            provider_id?: string | null;
             role?: components["schemas"]["AgentRole"] | null;
             state?: components["schemas"]["RunState"] | null;
             status?: components["schemas"]["AgentStatus"] | null;
@@ -2470,6 +2548,40 @@ export interface components {
              */
             workspace_id: string;
         };
+        /** ProviderAccountResponse */
+        ProviderAccountResponse: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string;
+            /**
+             * Provider Id
+             * @enum {string}
+             */
+            provider_id: "chatgpt_plan" | "codex_chatgpt_plan" | "gemini_subscription" | "claude_subscription";
+            /** Verified At */
+            verified_at?: string | null;
+        };
+        /** ProviderChoice */
+        ProviderChoice: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Model */
+            model: string;
+            /**
+             * Provider Id
+             * @enum {string}
+             */
+            provider_id: "chatgpt_plan" | "codex_chatgpt_plan" | "gemini_subscription" | "claude_subscription";
+        };
         /** ProviderRecommendation */
         ProviderRecommendation: {
             /** Compatible */
@@ -2487,6 +2599,13 @@ export interface components {
             repository_authorization_required: boolean;
             /** Usage Information */
             usage_information: string;
+        };
+        /** ProviderSettingsResponse */
+        ProviderSettingsResponse: {
+            /** Accounts */
+            accounts: components["schemas"]["ProviderAccountResponse"][];
+            /** Agents */
+            agents: components["schemas"]["AgentProviderResponse"][];
         };
         /** PublicationCreate */
         PublicationCreate: {
@@ -2886,6 +3005,8 @@ export interface components {
             execution_available: false;
             /** Model */
             model: string | null;
+            /** Provider Id */
+            provider_id?: string | null;
             /** Worker Online */
             worker_online: boolean;
         };
@@ -2898,6 +3019,12 @@ export interface components {
              * Format: uuid
              */
             plan_id: string;
+            /**
+             * Provider Id
+             * @default chatgpt_plan
+             * @enum {string}
+             */
+            provider_id: "chatgpt_plan" | "codex_chatgpt_plan" | "gemini_subscription" | "claude_subscription";
         };
         /** TeamBuildList */
         TeamBuildList: {
@@ -2924,6 +3051,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Model */
+            model?: string | null;
             /** Patch */
             patch: string;
             /**
@@ -2936,6 +3065,8 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Provider Id */
+            provider_id?: string | null;
             /**
              * Published
              * @default false
@@ -6131,6 +6262,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_providers_api_v1_workspaces__workspace_id__agent_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettingsResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    assign_provider_api_v1_workspaces__workspace_id__agent_providers__role__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                role: "MANAGER" | "PRODUCT_MANAGER" | "ENGINEER";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignProvider"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettingsResponse"];
                 };
             };
             /** @description Unprocessable Content */

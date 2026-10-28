@@ -23,6 +23,7 @@ from daftar_api.team_build_schemas import (
 )
 from daftar_worker.chatgpt_provider import ChatGPTPlanningProvider
 from daftar_worker.provider import GeneratedArtifact
+from daftar_worker.subscription_cli import SubscriptionCLIProvider
 from daftar_worker.team_build_worker import TeamBuildWorker, check_source_credentials, patch_for
 from sqlalchemy import select
 from test_github import SHA, authorize, bind
@@ -159,6 +160,99 @@ def test_unapproved_plan_and_offline_worker_cannot_start(build_team: tuple[Any, 
         owner.post(f"/api/v1/projects/{pid}/builds", json=payload).json()["error"]["code"]
         == "PLAN_NOT_APPROVED"
     )
+
+
+@pytest.mark.parametrize("setting", ["PROVIDER", "ACCOUNT_ID", "MODEL"])
+def test_queued_build_retains_its_approved_provider_when_defaults_change(
+    build_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+    setting: str,
+) -> None:
+    build = start(build_team)
+    values = {
+        "PROVIDER": "claude_subscription",
+        "ACCOUNT_ID": str(uuid.uuid4()),
+        "MODEL": "other-model",
+    }
+    monkeypatch.setenv("DAFTAR_PLANNING_" + setting, values[setting])
+    get_settings.cache_clear()
+    assert TeamBuildWorker().run_once()
+    result = build_team[0].get(f"/api/v1/team-builds/{build['id']}").json()
+    assert result["state"] == "REVIEW"
+    assert result["provider_id"] == "chatgpt_plan"
+    assert result["model"] == "test-catalog-model"
+    assert build_team[5]["model_calls"] == ["BuildFileSelection", "GeneratedChanges"]
+
+
+@pytest.mark.parametrize("revoke_between_calls", [False, True])
+def test_claude_source_generation_requires_matching_destination_consent(
+    build_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    revoke_between_calls: bool,
+) -> None:
+    monkeypatch.setenv("DAFTAR_PLANNING_PROVIDER", "claude_subscription")
+    monkeypatch.setenv("DAFTAR_RUNTIME_DATA_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    settings = get_settings()
+    directory = (
+        tmp_path
+        / "subscription-profiles"
+        / "claude_subscription"
+        / str(settings.planning_account_id)
+    )
+    directory.mkdir(parents=True, mode=0o700)
+    from daftar_api.provider_accounts import register_native_account
+
+    with SessionLocal() as db, db.begin():
+        assert settings.planning_account_id and settings.planning_model
+        register_native_account(
+            db,
+            uuid.UUID(build_team[3]),
+            settings.planning_account_id,
+            "claude_subscription",
+            settings.planning_model,
+        )
+    model_calls: list[str] = []
+
+    def execute(self: SubscriptionCLIProvider, prompt: str, schema: Any) -> Any:
+        model_calls.append(schema.__name__)
+        if revoke_between_calls and schema is BuildFileSelection:
+            from daftar_api.models import ProviderConnection
+
+            with SessionLocal() as db, db.begin():
+                connection = db.get(ProviderConnection, settings.planning_account_id)
+                assert connection is not None
+                connection.state = "DISCONNECTED"
+        value = (
+            BuildFileSelection(paths=["src/index.ts"])
+            if schema is BuildFileSelection
+            else GeneratedChanges(
+                summary="Explicit Claude provider fixture; no real inference",
+                files=[{"path": "src/index.ts", "content": "fixture"}],
+            )
+        )
+        return GeneratedArtifact(value=value, usage=ProviderUsage())
+
+    monkeypatch.setattr(SubscriptionCLIProvider, "_execute", execute)
+    owner, _, _, _, pid, _, plan = build_team
+    body = {"plan_id": plan, "idempotency_key": "provider-consent-fixture"}
+    denied = owner.post(f"/api/v1/projects/{pid}/builds", json=body)
+    assert denied.status_code == 409 and denied.json()["error"]["code"] == "BUILD_PROVIDER_CHANGED"
+    assert model_calls == []
+    body["provider_id"] = "claude_subscription"
+    created = owner.post(f"/api/v1/projects/{pid}/builds", json=body)
+    assert created.status_code == 200
+    assert TeamBuildWorker().run_once()
+    result = owner.get(f"/api/v1/team-builds/{created.json()['id']}").json()
+    if revoke_between_calls:
+        assert result["state"] == "FAILED" and result["error_code"] == "PROVIDER_DISCONNECTED"
+        assert model_calls == ["BuildFileSelection"]
+        assert result["changes"] == []
+        return
+    assert result["state"] == "REVIEW" and result["provider_id"] == "claude_subscription"
+    assert result["model"] == settings.planning_model
+    assert model_calls == ["BuildFileSelection", "GeneratedChanges"]
 
 
 def test_office_engineer_uses_durable_work_and_live_lease(build_team: tuple[Any, ...]) -> None:

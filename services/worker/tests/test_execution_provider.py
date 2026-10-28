@@ -279,3 +279,24 @@ def test_executable_source_modes_survive_patch_and_upload() -> None:
         mode="r:gz",
     ) as tar:
         assert tar.getmember("scripts/check.sh").mode == 0o755
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_expired_or_insufficient_vercel_access_explains_reconnection_without_leaking_credentials(
+    status: int,
+) -> None:
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(status, json={"error": {"message": "fixture-token-is-private"}})
+
+    provider = VercelExecutor(
+        "fixture-token-is-private", "team_test", "prj_test", transport=httpx.MockTransport(handler)
+    )
+    with pytest.raises(ApiError) as error:
+        provider.create(uuid.uuid4())
+    assert error.value.code == "EXECUTION_ACCESS_REQUIRED"
+    assert "Reconnect" in error.value.message
+    assert "fixture-token-is-private" not in error.value.message
+    assert calls == ["/v2/teams/team_test"]

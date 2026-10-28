@@ -31,7 +31,7 @@ describe("Mission autopilot", () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
     expect(await screen.findByText("Generating attempt 1 of 2")).toBeVisible();
-    expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2);
+    expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan");
     expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
   });
   it("opens retained changes and switches attempts inside the mission", async () => {
@@ -47,6 +47,19 @@ describe("Mission autopilot", () => {
     fireEvent.click(screen.getByRole("button", { name: "Attempt 1" }));
     expect(await screen.findByText("Explicit diff fixture build-1")).toBeVisible();
     expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("names Google and binds the approved destination when using Gemini", async () => {
+    vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, provider_id: "gemini_subscription" });
+    render(view());
+    fireEvent.click(await screen.findByRole("button", { name: /^Start$/ }));
+    expect(screen.getByText(/Google \(Gemini\)/)).toBeVisible();
+    expect(screen.queryByText(/to OpenAI for changes/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
+    await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith(
+      "plan-1", expect.any(String), 2, "gemini_subscription",
+    ));
   });
   it("lets the owner stop active work", async () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });

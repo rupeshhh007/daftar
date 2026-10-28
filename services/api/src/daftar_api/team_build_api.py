@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from daftar_api.autopilot_service import active_autopilot
 from daftar_api.build_context import approved_build_context
-from daftar_api.config import get_settings
 from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
@@ -37,13 +36,21 @@ from daftar_api.team_build_schemas import (
     TeamBuildResponse,
     TeamBuildSummary,
 )
-from daftar_api.team_build_service import build_event, configured
+from daftar_api.team_build_service import (
+    build_event,
+    configured,
+    provider_policy,
+    require_provider_consent,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["team-builds"])
 
 
 def build_response(db: DbSession, build: TeamBuild) -> TeamBuildResponse:
     response = TeamBuildResponse.model_validate(build)
+    if build.provider_policy:
+        response.provider_id = build.provider_policy["provider_id"]
+        response.model = build.provider_policy["model"]
     latest = db.scalar(
         select(TeamVerification)
         .where(TeamVerification.build_id == build.id)
@@ -70,12 +77,18 @@ def accessible_build(db: DbSession, build_id: uuid.UUID, user_id: uuid.UUID) -> 
 @router.get("/projects/{project_id}/build-capability", response_model=TeamBuildCapability)
 def capability(project_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> TeamBuildCapability:
     project = project_access(db, project_id, identity.user_id)
+    selection = (
+        provider_policy(db=db, workspace_id=project.workspace_id)
+        if configured(project.workspace_id)
+        else None
+    )
     presence = db.get(BuildWorkerPresence, project.workspace_id)
     online = bool(presence and presence.last_seen > datetime.now(UTC) - timedelta(seconds=20))
     return TeamBuildCapability(
         configured=configured(project.workspace_id),
         worker_online=online,
-        model=get_settings().planning_model,
+        model=selection["model"] if selection else None,
+        provider_id=selection["provider_id"] if selection else None,
     )
 
 
@@ -109,7 +122,9 @@ def create_build(
         )
     )
     if prior:
-        if prior.plan_id != payload.plan_id:
+        if prior.plan_id != payload.plan_id or (
+            prior.provider_policy and prior.provider_policy["provider_id"] != payload.provider_id
+        ):
             raise ApiError(409, "IDEMPOTENCY_CONFLICT", "This request key belongs to another plan")
         return build_response(db, prior)
     if active_autopilot(db, project_id):
@@ -154,6 +169,9 @@ def create_build(
         created_at=datetime.now(UTC),
         repository_id=link.repository_id,
         repository_name=link.full_name,
+        provider_policy=require_provider_consent(
+            payload.provider_id, db=db, workspace_id=project.workspace_id
+        ),
     )
     db.add(build)
     db.flush()

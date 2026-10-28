@@ -18,6 +18,7 @@ import {
 } from "@daftar/office-scene";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { OfficeMiniMap } from "../components/OfficeMiniMap";
+import { generationDestination } from "../api/providerIdentity";
 import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
@@ -586,6 +587,9 @@ export const DedicatedOfficePage: React.FC = () => {
                       "{selectedAgent.bubbleText}"
                     </div>
                   )}
+                  {selectedAgent.model && <div className="text-xs text-studio-ink">
+                    {generationDestination(selectedAgent.providerId)} · {selectedAgent.model}
+                  </div>}
                   {(selectedAgent.activeRunId || selectedAgent.lastEvent?.run_id) && (
                     <Link
                       to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId || selectedAgent.lastEvent?.run_id}`}

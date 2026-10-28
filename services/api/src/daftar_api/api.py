@@ -123,6 +123,8 @@ def agent_response(
             "enabled": agent.enabled,
             "status": effective_status,
             "active_run_id": active_run_id,
+            "provider_id": latest_event.payload.get("provider_id") if latest_event else None,
+            "model": latest_event.payload.get("model") if latest_event else None,
             "last_event": event_envelope(latest_event) if latest_event is not None else None,
             "created_at": agent.created_at,
         }

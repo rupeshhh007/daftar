@@ -19,6 +19,7 @@ from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.github_api import linked_repository
 from daftar_api.models import BuildWorkerPresence, Plan, Project, TeamBuild, TeamVerification
+from daftar_api.provider_accounts import validate_connection
 from daftar_api.task_progress import validate_task_results
 from daftar_api.team_access import require_member
 from daftar_api.team_build_schemas import BuildFileSelection, GeneratedChanges, safe_build_path
@@ -26,8 +27,8 @@ from daftar_api.team_build_service import build_event, configured
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from daftar_worker.chatgpt_provider import ChatGPTPlanningProvider
 from daftar_worker.provider import ProviderError
+from daftar_worker.provider_factory import subscription_provider
 
 logger = logging.getLogger(__name__)
 
@@ -319,11 +320,35 @@ class TeamBuildWorker:
         thread = threading.Thread(target=heartbeat, daemon=True)
         thread.start()
         try:
-            provider = ChatGPTPlanningProvider(
+            with SessionLocal() as db:
+                pinned = db.get(TeamBuild, build_id)
+                if pinned is None or pinned.provider_policy is None:
+                    raise ApiError(
+                        409,
+                        "BUILD_PROVIDER_CHANGED",
+                        "Start a newly reviewed attempt with a pinned provider account and model",
+                    )
+                policy = dict(pinned.provider_policy)
+                validate_connection(db, self.workspace_id, policy)
+
+            def authorize_provider() -> None:
+                assert self.workspace_id is not None
+                with SessionLocal() as db:
+                    active = db.get(TeamBuild, build_id)
+                    if (
+                        active is None
+                        or active.state != "GENERATING"
+                        or active.lease_token != lease
+                    ):
+                        raise ApiError(409, "BUILD_CANCELLED", "Generation was stopped")
+                    require_member(db, self.workspace_id, active.requested_by, owner=True)
+                    validate_connection(db, self.workspace_id, policy)
+
+            provider = subscription_provider(
                 self.settings,
                 cancelled=cancelled.is_set,
-                max_response_bytes=16_777_216,
-                timeout_seconds=600,
+                policy=policy,
+                authorize=authorize_provider,
             )
             token, prefix, sha, prompt, paths, existing_paths = self.source_context(build_id)
             prior_changes, feedback = self.continuation(build_id)
@@ -386,7 +411,14 @@ class TeamBuildWorker:
                 + (
                     "\nImplement the change using the actual pinned sources below. Return co"
                     "mplete replacement contents, or null to delete a file. Return only changed "
-                    "files; omit unchanged files. In task_results account for every approved "
+                    "files; omit unchanged files. Make routine product and technical choices "
+                    "delegated to agents within the approved scope. Choose narrow provisional "
+                    "targets based on supplied source, document those decisions and assumptions "
+                    "in the proposal, and continue work that does not require "
+                    "unavailable evidence. "
+                    "A provisional agent choice is not human approval. Respect any explicit "
+                    "requirement for a human decision; do not invent a baseline or checks. "
+                    "In task_results account for every approved "
                     "task ID and every acceptance criterion by its zero-based index. Use "
                     "PROPOSED only with actual changed-file paths. Use NOT_ADDRESSED with "
                     "an empty file list and a concrete reason for remaining criteria, including "

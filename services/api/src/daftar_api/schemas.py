@@ -76,6 +76,8 @@ class AgentResponse(ApiModel):
     status: AgentStatus
     active_run_id: uuid.UUID | None = None
     activity: str | None = None
+    provider_id: str | None = None
+    model: str | None = None
     last_event: EventEnvelope | None = None
     created_at: datetime
 
@@ -171,6 +173,8 @@ class ApprovalDecisionRequest(ApiModel):
 class EventPayload(ApiModel):
     role: AgentRole | None = None
     activity: str | None = None
+    provider_id: str | None = None
+    model: str | None = None
     previous_status: AgentStatus | None = None
     status: AgentStatus | None = None
     previous_state: RunState | None = None

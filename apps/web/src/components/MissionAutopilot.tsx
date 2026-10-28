@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Code2, ShieldCheck, GitPullRequest, ArrowUpRight } from "lucide-react";
 import { autopilotApi, type AutopilotStatus } from "../api/autopilotClient";
+import { generationDestination } from "../api/providerIdentity";
 import { teamBuildApi, type TeamBuild } from "../api/teamBuildClient";
 import { useAuth } from "../context/AuthContext";
 import { StudioDialog } from "./StudioDialog";
@@ -66,7 +67,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
     const request = scope.current;
     setBusy(true); setError(null);
     try {
-      const value = await autopilotApi.start(planId, key.current, budget);
+      const value = await autopilotApi.start(planId, key.current, budget, status?.provider_id || "chatgpt_plan");
       key.current = crypto.randomUUID();
       if (request === scope.current) { setStatus(current => current ? { ...current, latest: value } : current); setDialog(false); setConsent(false); setReload(v => v + 1); }
     } catch (cause) { if (request === scope.current) setError(cause instanceof Error ? cause.message : "Couldn’t start the mission."); }
@@ -103,7 +104,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
       {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
     </div>
     {dialog && <StudioDialog label="Start mission autopilot" busy={busy} onClose={() => setDialog(false)}><form className="task-review-form" onSubmit={event => { event.preventDefault(); void start(); }}>
-      <h2>Start autopilot</h2><p>Send selected repository source and previous check output to OpenAI for changes, then filtered source/assets and each patch to Vercel for isolated checks. Failed checks and uncovered criteria feed the next attempt. The current patch is checked first when available. New generations use your ChatGPT allowance; each check uses a ten-minute Hobby sandbox. GitHub publishing and browser acceptance remain separate review steps.</p>
+      <h2>Start autopilot</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes, then filtered source/assets and each patch to Vercel for isolated checks. Failed checks and uncovered criteria feed the next attempt. The current patch is checked first when available. Generation uses the selected account’s allowance; each check uses a ten-minute Hobby sandbox. GitHub publishing and browser acceptance remain separate review steps.</p>
       <div className="attempt-budget" role="group" aria-label="Attempt limit">{[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value} disabled={busy} onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>{value} {value === 1 ? "attempt" : "attempts"}</button>)}</div>
       <label className="verification-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> Allow generation and isolated checks</label>
       {error && <p role="alert">{error}</p>}<div><button type="button" className="studio-button" disabled={busy} onClick={() => setDialog(false)}>Cancel</button><button className="studio-button studio-button-primary" disabled={!consent || busy}>{busy ? "Starting…" : "Start mission"}</button></div>

@@ -86,11 +86,18 @@ def record_agent_started(
         raise ApiError(409, "RUN_NOT_PLANNING", "Mission is no longer planning")
     agent = _agent_for_role(db, run, role)
     previous_status = _latest_agent_status(db, run.id, agent.id)
+    selection = (run.provider_policies or {}).get(role.value, {})
     append_run_event(
         db,
         run.id,
         EventType.AGENT_STARTED,
-        EventPayload(role=role, activity=activity, status=AgentStatus.ACTIVE),
+        EventPayload(
+            role=role,
+            activity=activity,
+            status=AgentStatus.ACTIVE,
+            provider_id=selection.get("provider_id"),
+            model=selection.get("model"),
+        ),
         agent_id=agent.id,
     )
     append_run_event(
@@ -102,6 +109,8 @@ def record_agent_started(
             activity=activity,
             previous_status=previous_status,
             status=AgentStatus.ACTIVE,
+            provider_id=selection.get("provider_id"),
+            model=selection.get("model"),
         ),
         agent_id=agent.id,
     )
@@ -123,6 +132,7 @@ def record_agent_stopped(
         raise ApiError(409, "RUN_NOT_PLANNING", "Mission is no longer planning")
     agent = _agent_for_role(db, run, role)
     status = AgentStatus.ERROR if failed else AgentStatus.IDLE
+    selection = (run.provider_policies or {}).get(role.value, {})
     append_run_event(
         db,
         run.id,
@@ -132,6 +142,8 @@ def record_agent_stopped(
             activity=activity,
             previous_status=AgentStatus.ACTIVE,
             status=status,
+            provider_id=selection.get("provider_id"),
+            model=selection.get("model"),
         ),
         agent_id=agent.id,
     )
@@ -139,7 +151,13 @@ def record_agent_stopped(
         db,
         run.id,
         EventType.AGENT_STOPPED,
-        EventPayload(role=role, activity=activity, status=status),
+        EventPayload(
+            role=role,
+            activity=activity,
+            status=status,
+            provider_id=selection.get("provider_id"),
+            model=selection.get("model"),
+        ),
         agent_id=agent.id,
     )
 

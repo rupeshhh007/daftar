@@ -35,6 +35,8 @@ export interface AgentVisualState {
   enabled: boolean;
   activeRunId: string | null;
   currentActivity: string | null;
+  providerId?: string | null;
+  model?: string | null;
   lastEvent: EventEnvelope | null;
   targetPosition: { x: number; y: number };
   currentPosition: { x: number; y: number };

@@ -223,6 +223,9 @@ class Run(TimestampMixin, Base):
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
     )
     request_text: Mapped[str] = mapped_column(Text, nullable=False)
+    provider_policies: Mapped[dict[str, dict[str, str]] | None] = mapped_column(
+        JSONB, nullable=True
+    )
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     state: Mapped[str] = mapped_column(String(32), nullable=False, default=RunState.CREATED.value)
     next_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
@@ -718,6 +721,7 @@ class TeamBuild(TimestampMixin, Base):
     autopilot_iteration: Mapped[int | None] = mapped_column(Integer, nullable=True)
     idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
     state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    provider_policy: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
     repository_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     repository_name: Mapped[str] = mapped_column(String(240), nullable=False)
     base_commit: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -748,6 +752,40 @@ class BuildWorkerPresence(Base):
     )
 
 
+class ProviderConnection(TimestampMixin, Base):
+    __tablename__ = "provider_connections"
+    __table_args__ = (
+        CheckConstraint(
+            "provider_id IN ('gemini_subscription','claude_subscription')", name="provider_valid"
+        ),
+        CheckConstraint("state IN ('CONNECTED','DISCONNECTED')", name="state_valid"),
+        Index("ix_provider_connections_owner", "workspace_id", "owner_id"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    provider_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="CONNECTED")
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AgentProviderAssignment(TimestampMixin, Base):
+    __tablename__ = "agent_provider_assignments"
+    __table_args__ = (
+        CheckConstraint("role IN ('MANAGER','PRODUCT_MANAGER','ENGINEER')", name="role_valid"),
+        CheckConstraint("revision >= 1", name="revision_valid"),
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(32), primary_key=True)
+    provider_policy: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False)
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class MissionAutopilot(TimestampMixin, Base):
     __tablename__ = "mission_autopilots"
     __table_args__ = (
@@ -776,6 +814,7 @@ class MissionAutopilot(TimestampMixin, Base):
     state: Mapped[str] = mapped_column(String(24), nullable=False)
     phase: Mapped[str] = mapped_column(String(500), nullable=False)
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider_policy: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
     consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False

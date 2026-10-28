@@ -190,6 +190,8 @@ export class OfficeEventAdapter {
         enabled: agent.enabled,
         activeRunId: agent.active_run_id || null,
         currentActivity,
+        providerId: agent.provider_id ?? null,
+        model: agent.model ?? null,
         lastEvent: agent.last_event || null,
         targetPosition: targetPos,
         currentPosition: currentPos,
@@ -228,6 +230,8 @@ export class OfficeEventAdapter {
           const agent = { ...nextState[targetAgentId] };
           agent.status = "ACTIVE";
           agent.currentActivity = payload.activity || "working";
+          agent.providerId = payload.provider_id ?? null;
+          agent.model = payload.model ?? null;
           agent.lastEvent = event;
           agent.activeRunId = event.run_id;
 

@@ -77,6 +77,9 @@ def queue_build(
         requested_by=row.requested_by,
         idempotency_key=f"autopilot-{row.id}-{iteration}",
         state="QUEUED",
+        provider_policy=deepcopy(
+            parent.provider_policy if reuse and parent else row.provider_policy
+        ),
         repository_id=repository_id,
         repository_name=repository_name,
         parent_build_id=parent.id if parent else None,

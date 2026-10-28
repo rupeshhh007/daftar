@@ -51,6 +51,9 @@ def test_source_continuation_keeps_original_base_and_previous_changes(
 
     def generate(self: ChatGPTPlanningProvider, prompt: str, schema: Any) -> Any:
         assert "PREVIOUS_ATTEMPT_EVIDENCE_JSON" in prompt
+        if schema is GeneratedChanges:
+            assert "Make routine product and technical choices" in prompt
+            assert "A provisional agent choice is not human approval" in prompt
         value: BuildFileSelection | GeneratedChanges
         if schema is BuildFileSelection:
             value = BuildFileSelection(paths=["src/index.ts"])
@@ -226,3 +229,30 @@ def test_uncertain_command_outcomes_are_not_retried_and_cancel_fences_children(
         assert check and check.state == "CANCELLED" and check.lease_token is None
     coordinator.tick()
     assert team[0].get(url).json()["latest"]["state"] == "CANCELLED"
+
+
+def test_rechecking_an_existing_patch_retains_its_original_provider_identity(
+    verification_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from daftar_api.config import get_settings
+    from daftar_api.models import MissionAutopilot
+
+    original = {
+        "provider_id": "chatgpt_plan",
+        "account_id": str(uuid.uuid4()),
+        "model": "original-model",
+    }
+    with SessionLocal() as db, db.begin():
+        parent = db.get(TeamBuild, uuid.UUID(verification_team[7]["id"]))
+        assert parent is not None
+        parent.provider_policy = original
+    monkeypatch.setenv("DAFTAR_PLANNING_MODEL", "future-repair-model")
+    get_settings.cache_clear()
+    run = start(verification_team)
+    with SessionLocal() as db:
+        retained = db.get(TeamBuild, uuid.UUID(run["attempts"][0]["build_id"]))
+        autopilot = db.get(MissionAutopilot, uuid.UUID(run["id"]))
+        assert retained and retained.provider_policy == original
+        assert autopilot and autopilot.provider_policy is not None
+        assert autopilot.provider_policy["model"] == "future-repair-model"

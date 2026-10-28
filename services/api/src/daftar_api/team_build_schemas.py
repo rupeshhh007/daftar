@@ -57,6 +57,9 @@ def safe_build_path(path: str) -> str:
 class TeamBuildCreate(ApiModel):
     plan_id: uuid.UUID
     idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    provider_id: Literal[
+        "chatgpt_plan", "codex_chatgpt_plan", "gemini_subscription", "claude_subscription"
+    ] = "chatgpt_plan"
 
 
 class BuildFileSelection(ApiModel):
@@ -117,6 +120,8 @@ class TeamBuildResponse(ApiModel):
     updated_at: datetime
     tests: Literal["not_run", "not_configured", "passed", "failed"] = "not_run"
     published: Literal[False] = False
+    provider_id: str | None = None
+    model: str | None = None
 
 
 class TeamBuildSummary(ApiModel):
@@ -136,6 +141,7 @@ class TeamBuildCapability(ApiModel):
     worker_online: bool
     model: str | None
     execution_available: Literal[False] = False
+    provider_id: str | None = None
 
 
 class CriterionReviewRequest(ApiModel):

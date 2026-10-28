@@ -1,6 +1,41 @@
 {
   "components": {
     "schemas": {
+      "AgentProviderResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "MANAGER",
+              "PRODUCT_MANAGER",
+              "ENGINEER"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "revision",
+          "selection"
+        ],
+        "title": "AgentProviderResponse",
+        "type": "object"
+      },
       "AgentResponse": {
         "additionalProperties": false,
         "properties": {
@@ -55,6 +90,17 @@
               }
             ]
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "persona_version": {
             "title": "Persona Version",
             "type": "string"
@@ -63,6 +109,17 @@
             "format": "uuid",
             "title": "Project Id",
             "type": "string"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
           },
           "role": {
             "$ref": "#/components/schemas/AgentRole"
@@ -260,6 +317,45 @@
         ],
         "title": "ApprovalState",
         "type": "string"
+      },
+      "AssignProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider_id": {
+            "enum": [
+              "chatgpt_plan",
+              "codex_chatgpt_plan",
+              "gemini_subscription",
+              "claude_subscription"
+            ],
+            "title": "Provider Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "provider_id",
+          "model",
+          "expected_revision"
+        ],
+        "title": "AssignProvider",
+        "type": "object"
       },
       "AssignmentRequest": {
         "additionalProperties": false,
@@ -485,6 +581,17 @@
             "title": "Max Attempts",
             "type": "integer"
           },
+          "provider_id": {
+            "default": "chatgpt_plan",
+            "enum": [
+              "chatgpt_plan",
+              "codex_chatgpt_plan",
+              "gemini_subscription",
+              "claude_subscription"
+            ],
+            "title": "Provider Id",
+            "type": "string"
+          },
           "source_transfer_approved": {
             "const": true,
             "title": "Source Transfer Approved",
@@ -572,6 +679,17 @@
                 "type": "null"
               }
             ]
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
           },
           "worker_online": {
             "title": "Worker Online",
@@ -1565,6 +1683,17 @@
             ],
             "title": "Message"
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "plan_id": {
             "anyOf": [
               {
@@ -1608,6 +1737,17 @@
                 "type": "null"
               }
             ]
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
           },
           "role": {
             "anyOf": [
@@ -3052,6 +3192,89 @@
         "title": "ProjectResponse",
         "type": "object"
       },
+      "ProviderAccountResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider_id": {
+            "enum": [
+              "chatgpt_plan",
+              "codex_chatgpt_plan",
+              "gemini_subscription",
+              "claude_subscription"
+            ],
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          }
+        },
+        "required": [
+          "account_id",
+          "provider_id",
+          "model",
+          "label"
+        ],
+        "title": "ProviderAccountResponse",
+        "type": "object"
+      },
+      "ProviderChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider_id": {
+            "enum": [
+              "chatgpt_plan",
+              "codex_chatgpt_plan",
+              "gemini_subscription",
+              "claude_subscription"
+            ],
+            "title": "Provider Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "provider_id",
+          "model"
+        ],
+        "title": "ProviderChoice",
+        "type": "object"
+      },
       "ProviderRecommendation": {
         "additionalProperties": false,
         "properties": {
@@ -3096,6 +3319,31 @@
           "usage_information"
         ],
         "title": "ProviderRecommendation",
+        "type": "object"
+      },
+      "ProviderSettingsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderAccountResponse"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentProviderResponse"
+            },
+            "title": "Agents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accounts",
+          "agents"
+        ],
+        "title": "ProviderSettingsResponse",
         "type": "object"
       },
       "PublicationCreate": {
@@ -4096,6 +4344,17 @@
             ],
             "title": "Model"
           },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
           "worker_online": {
             "title": "Worker Online",
             "type": "boolean"
@@ -4122,6 +4381,17 @@
           "plan_id": {
             "format": "uuid",
             "title": "Plan Id",
+            "type": "string"
+          },
+          "provider_id": {
+            "default": "chatgpt_plan",
+            "enum": [
+              "chatgpt_plan",
+              "codex_chatgpt_plan",
+              "gemini_subscription",
+              "claude_subscription"
+            ],
+            "title": "Provider Id",
             "type": "string"
           }
         },
@@ -4202,6 +4472,17 @@
             "title": "Id",
             "type": "string"
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
           "patch": {
             "title": "Patch",
             "type": "string"
@@ -4215,6 +4496,17 @@
             "format": "uuid",
             "title": "Project Id",
             "type": "string"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
           },
           "published": {
             "const": false,
@@ -9054,6 +9346,116 @@
         "summary": "Workspace Detail",
         "tags": [
           "team"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/agent-providers": {
+      "get": {
+        "operationId": "get_providers_api_v1_workspaces__workspace_id__agent_providers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Providers",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/agent-providers/{role}": {
+      "put": {
+        "operationId": "assign_provider_api_v1_workspaces__workspace_id__agent_providers__role__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "MANAGER",
+                "PRODUCT_MANAGER",
+                "ENGINEER"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignProvider"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Assign Provider",
+        "tags": [
+          "providers"
         ]
       }
     },

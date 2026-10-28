@@ -13,6 +13,7 @@ from daftar_api.codex_runtime import recover_interrupted_runtime
 from daftar_api.config import get_settings
 from daftar_api.errors import RedactAuthCallbackQuery, RequestIdMiddleware, register_error_handlers
 from daftar_api.github_api import router as github_router
+from daftar_api.provider_api import router as provider_router
 from daftar_api.publication_api import router as publication_router
 from daftar_api.runtime_api import router as runtime_router
 from daftar_api.schemas import ErrorEnvelope
@@ -51,7 +52,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         expose_headers=["Retry-After"],
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=[
             "Content-Type",
             "Idempotency-Key",
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(team_router)
     app.include_router(github_router)
     app.include_router(team_build_router)
+    app.include_router(provider_router)
     app.include_router(task_collaboration_router)
     app.include_router(autopilot_router)
     app.include_router(publication_router)

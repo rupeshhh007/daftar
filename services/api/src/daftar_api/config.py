@@ -121,7 +121,9 @@ class Settings(BaseSettings):
 
     gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
     gemini_model: str = "gemini-3.8-flash"
-    planning_provider: Literal["gemini", "chatgpt"] = "gemini"
+    planning_provider: Literal[
+        "gemini", "chatgpt", "gemini_subscription", "claude_subscription"
+    ] = "gemini"
     planning_account_id: UUID | None = None
     planning_workspace_id: UUID | None = None
     planning_model: str | None = Field(default=None, min_length=1, max_length=200)
@@ -145,14 +147,18 @@ class Settings(BaseSettings):
                 "Team execution requires an authorized workspace and "
                 "server-side Vercel configuration"
             )
-        if self.team_builds_enabled and self.planning_provider != "chatgpt":
+        if self.team_builds_enabled and self.planning_provider == "gemini":
             raise ValueError(
-                "Team change generation requires the explicitly scoped ChatGPT provider"
+                "Team change generation requires an explicitly scoped subscription provider"
             )
-        if self.planning_provider == "chatgpt" and not all(
-            (self.planning_account_id, self.planning_workspace_id, self.planning_model)
-        ):
-            raise ValueError("ChatGPT planning requires an explicit account, workspace, and model")
+        if self.planning_provider in {
+            "chatgpt",
+            "gemini_subscription",
+            "claude_subscription",
+        } and not all((self.planning_account_id, self.planning_workspace_id, self.planning_model)):
+            raise ValueError(
+                "Subscription planning requires an explicit account, workspace, and model"
+            )
         return self
 
     llm_timeout_seconds: float = Field(default=60.0, gt=0, le=600)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Download, GitBranch, Loader2, RefreshCw, Square } from "lucide-react";
 import { api } from "../api/client";
+import { generationDestination } from "../api/providerIdentity";
 import { teamBuildApi, type TeamBuild, type TeamBuildCapability, type TeamBuildSummary } from "../api/teamBuildClient";
 import { useAuth } from "../context/AuthContext";
 import { VerificationPanel } from "../components/VerificationPanel";
@@ -78,7 +79,7 @@ export function TeamBuildPage() {
     if (!projectId || !planId || busy) return;
     setBusy(true); setError(null);
     try {
-      const created = await teamBuildApi.create(projectId, planId, key.current);
+      const created = await teamBuildApi.create(projectId, planId, key.current, capability?.provider_id || "chatgpt_plan");
       key.current = crypto.randomUUID();
       navigate(`/app/build/${created.id}?${new URLSearchParams({ mission: missionId!, plan: planId })}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t start changes."); }
@@ -113,7 +114,7 @@ export function TeamBuildPage() {
       </div>
       {!build && capability && <section className="team-build-start">
         <h2>Generate the changes</h2>
-        <p>Send selected repository source to OpenAI to generate a patch. Tests and publishing are separate steps.</p>
+        <p>Send selected repository source to {generationDestination(capability?.provider_id)} to generate a patch. Tests and publishing are separate steps.</p>
         {!capability.configured && <p role="status">Changes worker needs setup.</p>}
         {capability.configured && !capability.worker_online && <p role="status">Changes worker offline.</p>}
         {owner ? <button className="studio-button" disabled={busy || !capability.configured || !capability.worker_online} onClick={() => void generate()}>{busy ? "Starting…" : "Generate changes"}</button> : <p>A workspace owner can start an attempt.</p>}
@@ -123,7 +124,7 @@ export function TeamBuildPage() {
         {build.error_message && <p role="alert" className="team-build-error">{build.error_message}</p>}
         <div className="team-build-verification"><span>Tests: {testState}</span><span>Repository: unchanged</span></div>
         {build.state === "REVIEW" && <><VerificationPanel key={build.id} buildId={build.id} owner={owner} onChange={setVerification} /><p className="team-build-summary">{build.summary}</p><button className="studio-button" onClick={download}><Download size={16} /> Download patch</button><div className="team-build-diff"><DiffViewer diffText={build.patch} diffStat={null} /></div></>}
-        {!active(build) && owner && missionId && planId && mission?.run.state === "PLAN_APPROVED" && mission.current_plan?.id === planId && <button className="studio-button" disabled={busy || !capability?.worker_online} onClick={() => void generate()}>{busy ? "Starting…" : "New attempt"}</button>}
+        {!active(build) && owner && missionId && planId && mission?.run.state === "PLAN_APPROVED" && mission.current_plan?.id === planId && <button className="studio-button" disabled={busy || !capability?.configured || !capability.worker_online} onClick={() => void generate()}>{busy ? "Starting…" : `New attempt with ${generationDestination(capability?.provider_id)}`}</button>}
       </>}
     </>}
   </section>;

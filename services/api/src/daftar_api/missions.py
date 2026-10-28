@@ -68,8 +68,26 @@ def create_mission(
     payload: RunCreate,
     idempotency_key: str,
 ) -> tuple[Run, bool]:
-    if db.get(Project, project_id) is None:
+    project = db.get(Project, project_id)
+    if project is None:
         raise ApiError(404, "PROJECT_NOT_FOUND", "Project was not found")
+
+    from daftar_api.provider_accounts import planning_policies
+
+    existing = db.scalar(
+        select(Run).where(
+            Run.project_id == project_id,
+            Run.idempotency_key == idempotency_key,
+        )
+    )
+    if existing is not None:
+        if not _same_create_request(existing, payload):
+            raise ApiError(
+                409,
+                "IDEMPOTENCY_KEY_REUSED",
+                "Idempotency key was already used with different mission content",
+            )
+        return existing, False
 
     run_id = uuid.uuid4()
     inserted_id = db.scalar(
@@ -78,6 +96,7 @@ def create_mission(
             id=run_id,
             project_id=project_id,
             request_text=payload.request_text,
+            provider_policies=planning_policies(db, project.workspace_id),
             title=payload.title or None,
             state=RunState.CREATED.value,
             next_seq=1,

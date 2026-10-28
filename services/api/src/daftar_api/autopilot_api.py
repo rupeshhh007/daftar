@@ -36,6 +36,7 @@ from daftar_api.task_collaboration import accessible_plan
 from daftar_api.task_progress import latest_build
 from daftar_api.team_api import CurrentUser, DbSession
 from daftar_api.team_build_service import configured as generation_configured
+from daftar_api.team_build_service import provider_policy, require_provider_consent
 from daftar_api.verification_service import configured as execution_configured
 
 router = APIRouter(prefix="/api/v1", tags=["mission-autopilot"])
@@ -88,6 +89,9 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
             and presence.execution_last_seen > cutoff
         ),
         latest=response(db, latest) if latest else None,
+        provider_id=provider_policy(db=db, workspace_id=project.workspace_id)["provider_id"]
+        if generation_configured(project.workspace_id)
+        else None,
     )
 
 
@@ -107,7 +111,14 @@ def start(
         )
     )
     if prior:
-        if prior.plan_id != plan.id or prior.max_attempts != payload.max_attempts:
+        if (
+            prior.plan_id != plan.id
+            or prior.max_attempts != payload.max_attempts
+            or (
+                prior.provider_policy
+                and prior.provider_policy["provider_id"] != payload.provider_id
+            )
+        ):
             raise ApiError(
                 409,
                 "AUTOPILOT_REQUEST_REUSED",
@@ -151,6 +162,9 @@ def start(
         phase="Queued",
         max_attempts=payload.max_attempts,
         consented_at=datetime.now(UTC),
+        provider_policy=require_provider_consent(
+            payload.provider_id, db=db, workspace_id=project.workspace_id
+        ),
     )
     db.add(row)
     db.flush()

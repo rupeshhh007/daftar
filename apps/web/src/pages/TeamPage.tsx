@@ -5,6 +5,7 @@ import { teamApi, type WorkspaceDetail } from "../api/teamClient";
 import { useAuth } from "../context/AuthContext";
 import { StudioSelect } from "../components/StudioSelect";
 import { GitHubConnectionPanel } from "../components/GitHubConnectionPanel";
+import { AgentProvidersPanel } from "../components/AgentProvidersPanel";
 import { SubsectionArt } from "../components/SubsectionArt";
 
 export function CreateWorkspacePage() {
@@ -229,6 +230,7 @@ export function TeamPage() {
         <div>
           <p className="team-account">{auth.session?.user?.email}</p>
           <GitHubConnectionPanel />
+          <AgentProvidersPanel />
           {error && <p role="alert">{error}</p>}
           {!detail && !error && <p role="status">Loading team…</p>}
           {detail && (
