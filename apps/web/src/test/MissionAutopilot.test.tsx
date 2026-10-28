@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MissionAutopilot } from "../components/MissionAutopilot";
@@ -73,6 +73,19 @@ describe("Mission autopilot", () => {
     await screen.findByText("Ready");
     expect(screen.queryByRole("button", { name: /^Start$/ })).not.toBeInTheDocument();
   });
+  it("reconnects after a temporary network failure without starting a mission", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(autopilotApi.status).mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(ready);
+      await act(async () => { render(view()); await Promise.resolve(); });
+      expect(screen.getByRole("alert")).toHaveTextContent("Failed to fetch");
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(screen.getByText("Ready")).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(autopilotApi.start).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("shows failures without pretending to continue in the background", async () => {
     vi.mocked(autopilotApi.status).mockRejectedValueOnce(new Error("Connection lost"));
     render(view());

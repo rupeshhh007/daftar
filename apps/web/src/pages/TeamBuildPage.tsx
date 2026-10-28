@@ -37,6 +37,7 @@ export function TeamBuildPage() {
   const testState = testCheck?.exit_code === 0 ? "passed" : testCheck?.exit_code != null ? "failed" : verification?.state === "PASSED" && !testCheck ? "not configured" : verification ? "not run" : (build?.tests || "not_run").replace("_", " ");
   useEffect(() => {
     let mounted = true;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     setLoading(true); setError(null); setVerification(null); setBuild(null); setMission(null); setHistory([]); setCapability(null);
     async function load() {
       try {
@@ -54,11 +55,16 @@ export function TeamBuildPage() {
           return;
         }
         setMission(snapshot); setBuild(current); setCapability(status); setHistory(attempts.items);
-      } catch (cause) { if (mounted) setError(cause instanceof Error ? cause.message : "Couldn’t load this build."); }
+      } catch (cause) {
+        if (mounted) {
+          setError(cause instanceof Error ? cause.message : "Couldn’t load this build.");
+          if (cause instanceof TypeError) reconnectTimer = setTimeout(() => setReload(value => value + 1), 5000);
+        }
+      }
       finally { if (mounted) setLoading(false); }
     }
     void load();
-    return () => { mounted = false; };
+    return () => { mounted = false; clearTimeout(reconnectTimer); };
   }, [missionId, planId, sessionId, reload, auth?.workspace?.id, navigate]);
   useEffect(() => {
     if (!build || !active(build)) return;

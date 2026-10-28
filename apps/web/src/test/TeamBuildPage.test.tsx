@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { TeamBuildPage } from "../pages/TeamBuildPage";
 import { verificationApi } from "../api/verificationClient";
@@ -71,6 +71,18 @@ describe("Team Build", () => {
     expect(await screen.findByText("Proposed responsive chart fix")).toBeVisible();
     expect(screen.getByRole("button", { name: "Download patch" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "New attempt" })).not.toBeInTheDocument();
+  });
+
+  it("automatically reconnects after a temporary network failure", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(api.getRun).mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(snapshot);
+      await act(async () => { open(); await Promise.resolve(); });
+      expect(screen.getByRole("alert")).toHaveTextContent("Failed to fetch");
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(screen.getByRole("button", { name: "Generate changes" })).toBeEnabled();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it("shows offline status and prevents unsupported starts", async () => {

@@ -44,7 +44,12 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
         if (!mounted || request !== scope.current) return;
         setStatus(value); setError(null);
         if (active(value.latest?.state)) timer = setTimeout(() => void load(), 2500);
-      } catch (cause) { if (mounted && request === scope.current) setError(cause instanceof Error ? cause.message : "Mission connection lost."); }
+      } catch (cause) {
+        if (mounted && request === scope.current) {
+          setError(cause instanceof Error ? cause.message : "Mission connection lost.");
+          if (cause instanceof TypeError) timer = setTimeout(() => void load(), 5000);
+        }
+      }
     }
     void load();
     return () => { mounted = false; scope.current++; clearTimeout(timer); };
