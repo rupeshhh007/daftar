@@ -16,6 +16,17 @@
             ],
             "title": "Active Run Id"
           },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",

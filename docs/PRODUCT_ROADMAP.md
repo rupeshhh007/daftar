@@ -1,6 +1,11 @@
 # Daftar: path to a usable team release
 
-Updated 27 October 2026. This is an implementation plan, not a claim that the release is ready.
+Updated 28 October 2026. This is an implementation plan, not a claim that the release is ready.
+
+The expanded multi-provider, coordinated-agent release plan is in
+[AUTONOMOUS_PRODUCT.md](AUTONOMOUS_PRODUCT.md). The Office now projects actual engineering and
+automated verification work, with live lease checks and event-triggered/periodic reconciliation.
+Gemini/Claude subscription connections and parallel agent coordination remain pending.
 
 ## Who it serves
 

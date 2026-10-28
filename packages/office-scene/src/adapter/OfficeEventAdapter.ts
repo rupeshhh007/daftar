@@ -123,14 +123,18 @@ export class OfficeEventAdapter {
       };
 
       let status: AgentStatus = agent.status || (agent.enabled ? "IDLE" : "NOT_ACTIVATED");
-      let currentActivity: string | null = null;
-      let bubbleText: string | null = null;
-      let bubbleType: AgentVisualState["bubbleType"] = null;
+      let currentActivity: string | null = agent.activity ?? null;
+      let bubbleText: string | null = currentActivity;
+      let bubbleType: AgentVisualState["bubbleType"] = status === "ACTIVE" ? "working"
+        : status === "ERROR" ? "error" : status === "WAITING_FOR_APPROVAL" ? "waiting"
+        : currentActivity ? "info" : null;
       let targetPos = { ...station.home };
       const currentPos = { ...station.home };
+      if (status === "WAITING_FOR_APPROVAL") targetPos = { ...APPROVAL_PODIUM_POS };
+      else if (status === "ACTIVE") targetPos = { ...station.working };
 
       // Reconcile with run snapshot if present
-      if (runSnapshot && runSnapshot.run) {
+      if (runSnapshot && runSnapshot.run && (agent.role === "MANAGER" || agent.role === "PRODUCT_MANAGER")) {
         const run = runSnapshot.run;
 
         if (run.state === "PLANNING") {
@@ -171,7 +175,7 @@ export class OfficeEventAdapter {
         } else if (run.state === "FAILED") {
           if (agent.status === "ACTIVE" || agent.role === "MANAGER") {
             status = "ERROR";
-            bubbleText = run.error_code ? `Error: ${run.error_code}` : "Planning failed";
+            bubbleText = "Planning needs attention";
             bubbleType = "error";
           }
         }
@@ -184,7 +188,7 @@ export class OfficeEventAdapter {
         displayName: agent.display_name,
         status,
         enabled: agent.enabled,
-        activeRunId: agent.active_run_id || runSnapshot?.run.id || null,
+        activeRunId: agent.active_run_id || null,
         currentActivity,
         lastEvent: agent.last_event || null,
         targetPosition: targetPos,

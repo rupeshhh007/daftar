@@ -14,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from daftar_api import __version__
+from daftar_api.agent_activity import operational_agent
 from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal, get_db
 from daftar_api.domain import AgentRole, AgentStatus, JobState, RunState
@@ -93,7 +94,11 @@ def agent_responses(db: Session, agents: list[Agent]) -> list[AgentResponse]:
             )
         ).all()
     )
-    return [agent_response(agent, event_by_agent.get(agent.id), active_run_ids) for agent in agents]
+    return [
+        operational_agent(db, agent)
+        or agent_response(agent, event_by_agent.get(agent.id), active_run_ids)
+        for agent in agents
+    ]
 
 
 def agent_response(

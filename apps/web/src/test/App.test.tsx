@@ -186,6 +186,9 @@ describe("Daftar App Navigation & Visual Layout", () => {
       ],
       total: 1,
     } as any);
+    const listRunsSpy = vi.spyOn(api, "listRuns").mockResolvedValue({
+      project_id: "10000000-0000-4000-8000-000000000001", items: [],
+    });
     const getAgentsSpy = vi.spyOn(api, "getAgents").mockResolvedValue({
       agents: [
         {
@@ -248,6 +251,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     healthSpy.mockRestore();
     listSpy.mockRestore();
     getAgentsSpy.mockRestore();
+    listRunsSpy.mockRestore();
   });
 
   it("synchronizes preview mode bi-directionally when entering from /app button, preserving across navigation and exiting cleanly", async () => {
@@ -359,6 +363,9 @@ describe("Daftar App Navigation & Visual Layout", () => {
       ],
       total: 1,
     } as any);
+    const listRunsSpy = vi.spyOn(api, "listRuns").mockResolvedValue({
+      project_id: "10000000-0000-4000-8000-000000000001", items: [],
+    });
     const getAgentsSpy = vi.spyOn(api, "getAgents").mockResolvedValue({
       agents: [
         {
@@ -426,5 +433,6 @@ describe("Daftar App Navigation & Visual Layout", () => {
     healthSpy.mockRestore();
     listSpy.mockRestore();
     getAgentsSpy.mockRestore();
+    listRunsSpy.mockRestore();
   });
 });

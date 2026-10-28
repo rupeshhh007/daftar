@@ -75,6 +75,7 @@ class AgentResponse(ApiModel):
     enabled: bool
     status: AgentStatus
     active_run_id: uuid.UUID | None = None
+    activity: str | None = None
     last_event: EventEnvelope | None = None
     created_at: datetime
 

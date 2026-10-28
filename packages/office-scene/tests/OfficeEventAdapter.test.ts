@@ -67,6 +67,26 @@ describe("OfficeEventAdapter", () => {
     expect(states["agent-4"].enabled).toBe(false);
   });
 
+  it("restores real engineering and automated verification activity from the roster", () => {
+    const states = OfficeEventAdapter.reconcileFromSnapshot(mockRoster.map((agent) => {
+      if (agent.role === "ENGINEER") return {
+        ...agent, enabled: true, status: "WAITING_FOR_APPROVAL" as const,
+        activity: "Patch ready for human review", active_run_id: "run-build",
+      };
+      if (agent.role === "REVIEWER") return {
+        ...agent, enabled: true, status: "ACTIVE" as const,
+        activity: "Running lint", active_run_id: "run-check",
+      };
+      return agent;
+    }));
+    expect(states["agent-3"].bubbleText).toBe("Patch ready for human review");
+    expect(states["agent-3"].bubbleType).toBe("waiting");
+    expect(states["agent-3"].activeRunId).toBe("run-build");
+    expect(states["agent-4"].currentActivity).toBe("Running lint");
+    expect(states["agent-4"].bubbleType).toBe("working");
+    expect(states["agent-1"].activeRunId).toBeNull();
+  });
+
   it("transitions Manager to ACTIVE when agent.started(outlining) is received", () => {
     const initial = OfficeEventAdapter.reconcileFromSnapshot(mockRoster);
 

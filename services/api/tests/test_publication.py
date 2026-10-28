@@ -159,6 +159,10 @@ def test_creates_one_draft_pr_preserves_modes_and_retains_exact_evidence(
     assert PublicationWorker(uuid.UUID(team[3])).run_once()
     result = team[1].get(url(team)).json()["latest"]
     assert result["state"] == "PUBLISHED"
+    roster = team[1].get(f"/api/v1/projects/{team[4]}/agents").json()["agents"]
+    engineer = next(agent for agent in roster if agent["role"] == "ENGINEER")
+    assert engineer["status"] == "IDLE"
+    assert engineer["activity"] == "Draft PR created; human review pending"
     assert result["pr_url"] == "https://github.com/octocat/hackathon/pull/23"
     assert "0/2 criteria verified" in result["body"]
     assert team[9]["patch_digest"] in result["body"]

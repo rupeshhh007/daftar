@@ -153,6 +153,7 @@ export const DedicatedOfficePage: React.FC = () => {
     cameraState,
     setCameraState,
     events,
+    connectionStatus,
   } = useOffice();
 
   const [activeScenario, setActiveScenario] = useState<DemoScenario>("idle");
@@ -180,9 +181,12 @@ export const DedicatedOfficePage: React.FC = () => {
     (a) => a.status === "WAITING_FOR_APPROVAL"
   ).length;
 
-  const isConnected = !previewMode && isBackendAvailable;
+  const isConnected = !previewMode && isBackendAvailable && connectionStatus === "connected";
+  const isConnecting = !previewMode && isBackendAvailable &&
+    (connectionStatus === "connecting" || connectionStatus === "reconnecting");
   const statusLabel = previewMode
     ? `Sample Preview (4 agents)`
+    : isConnecting ? "Connecting…"
     : isConnected
     ? `API Connected • ${activeAgentCount} active${
         waitingApprovalCount > 0 ? `, ${waitingApprovalCount} waiting approval` : ""
@@ -191,6 +195,7 @@ export const DedicatedOfficePage: React.FC = () => {
 
   const dotColor = previewMode
     ? "bg-amber-400"
+    : isConnecting ? "bg-amber-400"
     : isConnected
     ? "bg-emerald-400"
     : "bg-zinc-500";
@@ -581,6 +586,12 @@ export const DedicatedOfficePage: React.FC = () => {
                       "{selectedAgent.bubbleText}"
                     </div>
                   )}
+                  {(selectedAgent.activeRunId || selectedAgent.lastEvent?.run_id) && (
+                    <Link
+                      to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId || selectedAgent.lastEvent?.run_id}`}
+                      className="studio-button inline-flex mt-2"
+                    >Open mission <ExternalLink size={12} /></Link>
+                  )}
                 </div>
               </div>
             )}
@@ -590,7 +601,6 @@ export const DedicatedOfficePage: React.FC = () => {
               {agents.map((agent) => {
                 const liveState = agentsState[agent.id];
                 const isSelected = selectedAgentId === agent.id;
-                const isWorking = liveState?.status === "ACTIVE";
 
                 const currentActivity = previewMode
                   ? activeScenario === "engineer" && agent.role === "ENGINEER"
@@ -600,15 +610,16 @@ export const DedicatedOfficePage: React.FC = () => {
                     : activeScenario === "walk" && agent.role === "ENGINEER"
                     ? "Walking to workstation..."
                     : "Standby (Seated Idle)"
-                  : isBackendAvailable
-                  ? isWorking
-                    ? "Executing active task"
+                  : isConnected
+                  ? liveState?.currentActivity
+                    || (liveState?.status === "ACTIVE"
+                    ? "Working"
                     : liveState?.status === "WAITING_FOR_APPROVAL"
-                    ? "Awaiting approval"
+                    ? "Awaiting review"
                     : liveState?.status === "NOT_ACTIVATED"
                     ? "Not activated"
-                    : "Standby (Idle)"
-                  : "Standby (Offline)";
+                    : liveState?.status === "ERROR" ? "Needs attention" : "Idle")
+                  : isConnecting ? "Connecting…" : "Connection lost";
 
                 let statusDot = "bg-zinc-500";
                 if (previewMode) {
@@ -650,7 +661,7 @@ export const DedicatedOfficePage: React.FC = () => {
 
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold text-studio-ink truncate">
-                        {agent.display_name}
+                        {liveState?.displayName || agent.display_name}
                       </div>
 
                       <div className="text-[10px] text-studio-ink truncate font-mono">
@@ -697,14 +708,11 @@ export const DedicatedOfficePage: React.FC = () => {
                   {events.slice(-4).reverse().map((evt) => (
                     <div key={`${evt.run_id}:${evt.run_seq}`} className="flex items-center gap-2.5 text-xs">
                       <div className="w-6 h-6 rounded bg-studio-paper border border-studio-line flex items-center justify-center p-0.5 shrink-0">
-                        <AgentPixelAvatar role={evt.payload?.role || "MANAGER"} variant="face" size={18} />
+                        <AgentPixelAvatar role={evt.payload?.role || (evt.type.startsWith("build.") ? "ENGINEER" : evt.type.startsWith("verification.") ? "REVIEWER" : "MANAGER")} variant="face" size={18} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-bold text-studio-ink text-[11px] truncate font-mono">
-                          {evt.type}
-                        </div>
-                        <div className="text-[10px] text-studio-muted truncate">
-                          Seq #{evt.run_seq}
+                        <div className="text-studio-ink text-[11px]" title={evt.payload.message || evt.type}>
+                          {evt.payload.message || evt.type.replace(/[._]/g, " ")}
                         </div>
                       </div>
                       <span className="text-[10px] text-studio-muted shrink-0 font-mono">

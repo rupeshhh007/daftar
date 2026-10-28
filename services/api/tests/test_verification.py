@@ -99,6 +99,40 @@ def launch(team: tuple[Any, ...]) -> dict[str, Any]:
     return result
 
 
+def test_office_verification_reports_real_phase_and_expired_workers(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    attempt = launch(team)
+
+    def verifier() -> dict[str, Any]:
+        response = team[1].get(f"/api/v1/projects/{team[4]}/agents")
+        assert response.status_code == 200
+        return next(a for a in response.json()["agents"] if a["role"] == "REVIEWER")
+
+    assert verifier()["status"] == "IDLE"
+    assert verifier()["display_name"] == "Verification"
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamVerification, uuid.UUID(attempt["id"]))
+        assert row is not None
+        row.state = "RUNNING"
+        row.phase = "Running lint"
+        row.lease_until = datetime.now(UTC) + timedelta(minutes=1)
+    assert verifier()["status"] == "ACTIVE"
+    assert verifier()["activity"] == "Running lint"
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamVerification, uuid.UUID(attempt["id"]))
+        assert row is not None
+        row.lease_until = datetime.now(UTC) - timedelta(seconds=1)
+    assert verifier()["status"] == "ERROR"
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamVerification, uuid.UUID(attempt["id"]))
+        assert row is not None
+        row.state = "PASSED"
+    assert verifier()["status"] == "IDLE"
+    assert verifier()["activity"] == "Configured checks passed; human review pending"
+
+
 def test_verification_is_consented_scoped_idempotent_and_retains_command_evidence(
     verification_team: tuple[Any, ...],
 ) -> None:

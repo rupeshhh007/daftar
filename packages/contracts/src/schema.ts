@@ -1403,6 +1403,8 @@ export interface components {
         AgentResponse: {
             /** Active Run Id */
             active_run_id?: string | null;
+            /** Activity */
+            activity?: string | null;
             /**
              * Created At
              * Format: date-time

@@ -12,6 +12,7 @@ import {
 } from "../fixtures/contractFixtures";
 import type {
   ConnectionStatus,
+  AgentResponse,
   EventEnvelope,
   RunSnapshotResponse,
 } from "../types";
@@ -64,6 +65,9 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
 
   const [agentsState, setAgentsState] = useState<AgentVisualStateMap>({});
+  const [roster, setRoster] = useState<AgentResponse[] | null>(null);
+  const [rosterRevision, setRosterRevision] = useState(0);
+  const [rosterAvailable, setRosterAvailable] = useState<boolean | null>(null);
   const subscriberRef = useRef<RunEventSubscriber | null>(null);
   const appliedEventKeys = useRef<Set<string>>(new Set());
 
@@ -73,12 +77,44 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setRunSnapshot(null);
     setEvents([]);
     setSelectedAgentId(null);
+    setRoster(null);
+    setRosterAvailable(null);
     appliedEventKeys.current.clear();
     if (subscriberRef.current) {
       subscriberRef.current.disconnect();
       subscriberRef.current = null;
     }
   }, [currentProject?.id]);
+
+  // Roster polling also discovers work started by another teammate/window and expires
+  // abandoned worker leases even when no new mission event arrives.
+  useEffect(() => {
+    if (previewMode || !currentProject?.id || !isBackendAvailable) return;
+    const projectId = currentProject.id;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        const response = await api.getAgents(projectId);
+        if (active) { setRoster(response.agents); setRosterAvailable(true); }
+      } catch {
+        if (active) setRosterAvailable(false);
+      } finally {
+        if (active) timer = setTimeout(refresh, 5000);
+      }
+    };
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [currentProject?.id, previewMode, isBackendAvailable, rosterRevision]);
+
+  useEffect(() => {
+    if (previewMode || activeRunId || !currentProject?.id || !isBackendAvailable) return;
+    let active = true;
+    void api.listRuns(currentProject.id).then(({ items }) => {
+      if (active && items[0]) setActiveRunId(items[0].id);
+    }).catch(() => { if (active) setConnectionStatus("disconnected"); });
+    return () => { active = false; };
+  }, [currentProject?.id, activeRunId, previewMode, isBackendAvailable]);
 
   // Initialize and reconcile visual state from agents and current snapshot
   useEffect(() => {
@@ -95,20 +131,21 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    if (agents.length === 0) {
+    const liveRoster = roster ?? agents;
+    if (liveRoster.length === 0) {
       setAgentsState({});
       setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
       return;
     }
 
-    const initial = OfficeEventAdapter.reconcileFromSnapshot(agents, runSnapshot);
+    const initial = OfficeEventAdapter.reconcileFromSnapshot(liveRoster, runSnapshot);
     setAgentsState(initial);
 
     // If no active run is being streamed, report backend connectivity status truthfully
     if (!activeRunId) {
       setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
     }
-  }, [agents, previewMode, runSnapshot, isBackendAvailable, activeRunId]);
+  }, [agents, roster, previewMode, runSnapshot, isBackendAvailable, activeRunId]);
 
   // Wire live event subscriber lifecycle when activeRunId is set and not in preview mode
   useEffect(() => {
@@ -138,9 +175,15 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       runId: activeRunId,
       onEvent: (event) => {
         applyEvent(event);
+        if (/^(agent\.|build\.|verification\.|publication\.)/.test(event.type)) {
+          setRosterRevision((revision) => revision + 1);
+        }
         if (event.run_id === activeRunId && (
           event.type.startsWith("run.") ||
           event.type === "plan.proposed" ||
+          event.type.startsWith("build.") ||
+          event.type.startsWith("verification.") ||
+          event.type === "publication.updated" ||
           event.type.startsWith("approval.")
         )) refreshSnapshot();
       },
@@ -207,7 +250,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         selectedAgentId,
         events,
         runSnapshot,
-        connectionStatus,
+        connectionStatus: rosterAvailable === false ? "disconnected" : connectionStatus,
         reducedMotion,
         isApprovalPending,
         activeRunId,

@@ -161,6 +161,68 @@ def test_unapproved_plan_and_offline_worker_cannot_start(build_team: tuple[Any, 
     )
 
 
+def test_office_engineer_uses_durable_work_and_live_lease(build_team: tuple[Any, ...]) -> None:
+    owner, member, outsider, _, pid, _, _ = build_team
+    build = start(build_team)
+
+    def engineer() -> dict[str, Any]:
+        response = member.get(f"/api/v1/projects/{pid}/agents")
+        assert response.status_code == 200
+        return next(a for a in response.json()["agents"] if a["role"] == "ENGINEER")
+
+    assert engineer()["status"] == "IDLE"
+    assert engineer()["activity"] == "Patch queued"
+    assert engineer()["enabled"] is True
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamBuild, uuid.UUID(build["id"]))
+        assert row is not None
+        row.state = "GENERATING"
+        row.lease_until = datetime.now(UTC) + timedelta(minutes=1)
+    active = engineer()
+    assert active["status"] == "ACTIVE" and active["active_run_id"] is not None
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamBuild, uuid.UUID(build["id"]))
+        assert row is not None
+        row.lease_until = datetime.now(UTC) - timedelta(seconds=1)
+    assert engineer()["status"] == "ERROR"
+    assert engineer()["active_run_id"] is None
+    assert owner.post(f"/api/v1/team-builds/{build['id']}/cancel").status_code == 200
+    assert engineer()["status"] == "IDLE"
+    assert outsider.get(f"/api/v1/projects/{pid}/agents").status_code == 404
+
+
+def test_office_prioritizes_live_work_over_newer_unleased_attempts(
+    build_team: tuple[Any, ...],
+) -> None:
+    build = start(build_team)
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamBuild, uuid.UUID(build["id"]))
+        assert row is not None
+        row.state = "GENERATING"
+        row.lease_until = datetime.now(UTC) + timedelta(minutes=1)
+        db.add(
+            TeamBuild(
+                project_id=row.project_id,
+                plan_id=row.plan_id,
+                requested_by=row.requested_by,
+                idempotency_key="newer-unleased-office-fixture",
+                state="GENERATING",
+                repository_id=row.repository_id,
+                repository_name=row.repository_name,
+                updated_at=datetime.now(UTC) + timedelta(seconds=1),
+            )
+        )
+    url = f"/api/v1/projects/{build_team[4]}/agents"
+    agents = build_team[0].get(url).json()["agents"]
+    assert next(a for a in agents if a["role"] == "ENGINEER")["status"] == "ACTIVE"
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamBuild, uuid.UUID(build["id"]))
+        assert row is not None
+        row.state = "REVIEW"
+    agents = build_team[0].get(url).json()["agents"]
+    assert next(a for a in agents if a["role"] == "ENGINEER")["status"] == "ERROR"
+
+
 def test_cancelled_attempt_never_claims_or_stores_changes(build_team: tuple[Any, ...]) -> None:
     owner, _, _, _, _, state, _ = build_team
     created = start(build_team)
