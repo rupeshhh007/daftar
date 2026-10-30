@@ -23,7 +23,9 @@ from daftar_api.autopilot_service import (
 )
 from daftar_api.build_context import approved_build_context
 from daftar_api.config import get_settings
+from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
+from daftar_api.events import append_run_event
 from daftar_api.models import (
     BuildAgentReview,
     BuildWorkerPresence,
@@ -36,6 +38,7 @@ from daftar_api.models import (
     TeamVerification,
 )
 from daftar_api.review_schemas import ReviewResponse
+from daftar_api.schemas import EventPayload
 from daftar_api.task_collaboration import accessible_plan
 from daftar_api.task_execution import task_executions
 from daftar_api.task_progress import latest_build
@@ -225,7 +228,7 @@ def start(
 def retry_review(
     plan_id: uuid.UUID, autopilot_id: uuid.UUID, identity: CurrentUser, db: DbSession
 ) -> AutopilotResponse:
-    _, project = accessible_plan(db, plan_id, identity.user_id)
+    plan, project = accessible_plan(db, plan_id, identity.user_id)
     from daftar_api.team_access import require_member
 
     require_member(db, project.workspace_id, identity.user_id, owner=True)
@@ -248,6 +251,12 @@ def retry_review(
         and review.assessment
         and review.assessment.get("verdict") == "PASS"
     )
+    input_review = bool(
+        review
+        and review.state == "COMPLETED"
+        and review.assessment
+        and review.assessment.get("verdict") == "NEEDS_INPUT"
+    )
     if row.state == "CHECKING" and review and (review.state in {"QUEUED", "RUNNING"} or completed):
         return response(db, row)
     if (
@@ -256,14 +265,34 @@ def retry_review(
         or not check
         or check.state != "PASSED"
         or not review
-        or (review.state not in {"FAILED", "INTERRUPTED"} and not completed)
+        or (review.state not in {"FAILED", "INTERRUPTED"} and not completed and not input_review)
         or not current_build
         or current_build.id != build.id
         or active_autopilot(db, project.id)
     ):
-        raise ApiError(409, "REVIEW_RETRY_UNAVAILABLE", "Only the latest failed review can retry")
+        raise ApiError(
+            409, "REVIEW_RETRY_UNAVAILABLE", "Only the latest unresolved review can retry"
+        )
     approved_build_context(db, plan_id, "Retry independent review of the retained patch")
     if not completed:
+        if input_review and review.assessment:
+            append_run_event(
+                db,
+                plan.run_id,
+                EventType.AUTOPILOT_UPDATED,
+                EventPayload(
+                    plan_id=plan.id,
+                    build_id=build.id,
+                    verification_id=check.id,
+                    autopilot_id=row.id,
+                    message=(
+                        "Re-review requested. Previous verdict: NEEDS_INPUT. "
+                        + str(review.assessment.get("summary", ""))
+                        + " Remaining: "
+                        + "; ".join(review.assessment.get("remaining_requirements", []))
+                    )[:4000],
+                ),
+            )
         review.state, review.assessment, review.error_message = "QUEUED", None, None
         review.lease_token, review.lease_until = None, None
     transition(

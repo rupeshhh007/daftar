@@ -133,6 +133,9 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
       {owner && latest?.state === "NEEDS_INPUT" && attempt === latest.attempts.at(-1)
         && attempt.review.state === "COMPLETED" && attempt.review.assessment?.verdict === "PASS"
         && <button className="studio-button" disabled={busy || !status?.worker_online} onClick={() => void retryReview()}>Refresh task evidence</button>}
+      {owner && latest?.state === "NEEDS_INPUT" && attempt === latest.attempts.at(-1)
+        && attempt.review.state === "COMPLETED" && attempt.review.assessment?.verdict === "NEEDS_INPUT"
+        && <button className="studio-button" disabled={busy || !status?.worker_online} onClick={() => void retryReview()}>Review again</button>}
       {attempt.review.assessment && <>
         {!readyForDecision && <p>{attempt.review.assessment.summary}</p>}
         {!!attempt.review.assessment.findings.length && <ol>{attempt.review.assessment.findings.map((finding, index) => <li key={index}><strong>{finding.path}</strong><p>{finding.problem}</p><p>{finding.requested_change}</p></li>)}</ol>}

@@ -11,6 +11,7 @@ from daftar_api.models import (
     BuildTaskExecution,
     BuildWorkerPresence,
     Plan,
+    RunEvent,
     TeamBuild,
     TeamVerification,
 )
@@ -190,6 +191,68 @@ def test_failed_review_can_retry_without_rebuilding_or_rechecking(
     reconciled = team[0].post(url)
     assert reconciled.status_code == 200
     assert reconciled.json()["attempts"][0]["review"]["state"] == "COMPLETED"
+
+
+def test_owner_can_request_fresh_input_review_but_cannot_discard_code_findings(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    run = start(team)
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    coordinator.tick()
+    complete_check(build_id)
+    with SessionLocal() as db, db.begin():
+        review = db.scalar(select(BuildAgentReview).where(BuildAgentReview.build_id == build_id))
+        assert review
+        review.state = "COMPLETED"
+        review.assessment = {
+            "verdict": "NEEDS_INPUT",
+            "summary": "The review needs an exact command record",
+            "criteria": [],
+            "findings": [],
+            "remaining_requirements": ["Provide the retained command and patch identity"],
+        }
+    coordinator.tick()
+    url = f"/api/v1/plans/{team[6]}/autopilot/{run['id']}/retry-review"
+    assert team[1].post(url).status_code == 403
+    response = team[0].post(url)
+    assert response.status_code == 200, response.text
+    attempt = response.json()["attempts"][0]
+    assert attempt["review"]["state"] == "QUEUED"
+    assert attempt["verification_state"] == "PASSED"
+    assert len(response.json()["attempts"]) == 1
+    with SessionLocal() as db:
+        # Inspect the approved plan's own event stream, independent of fixture internals.
+        plan = db.get(Plan, uuid.UUID(team[6]))
+        assert plan
+        audit = db.scalars(select(RunEvent).where(RunEvent.run_id == plan.run_id)).all()
+        assert any(
+            "Previous verdict: NEEDS_INPUT" in str(event.payload.get("message")) for event in audit
+        )
+    with SessionLocal() as db, db.begin():
+        from daftar_api.models import MissionAutopilot
+
+        row = db.get(MissionAutopilot, uuid.UUID(run["id"]))
+        review = db.scalar(select(BuildAgentReview).where(BuildAgentReview.build_id == build_id))
+        assert row and review
+        row.state = "NEEDS_INPUT"
+        review.state = "COMPLETED"
+        review.assessment = {
+            "verdict": "REQUEST_CHANGES",
+            "summary": "Fix the implementation",
+            "criteria": [],
+            "findings": [
+                {
+                    "path": "src/index.ts",
+                    "problem": "Invalid inputs are accepted by the changed function",
+                    "requested_change": "Validate the input before applying changes",
+                }
+            ],
+            "remaining_requirements": [],
+        }
+    assert team[0].post(url).status_code == 409
 
 
 def ready(team: tuple[Any, ...], build_id: str, *, uncovered: bool = False) -> None:
@@ -514,6 +577,19 @@ def test_independent_reviewer_queues_once_and_hands_findings_back_to_engineer(
     complete_check(build_id)
     with SessionLocal() as db, db.begin():
         db.execute(delete(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id)))
+        check = db.scalar(
+            select(TeamVerification).where(TeamVerification.build_id == uuid.UUID(build_id))
+        )
+        assert check
+        check.checks = [
+            {
+                "label": "build",
+                "exit_code": 0,
+                "command": ["npm", "run", "build"],
+                "log": "Explicit passing fixture",
+            }
+        ]
+        expected_digest, check_id = check.patch_digest, str(check.id)
     coordinator.tick()
     coordinator.tick()
     with SessionLocal() as db:
@@ -538,6 +614,11 @@ def test_independent_reviewer_queues_once_and_hands_findings_back_to_engineer(
             supplied, _ = json.JSONDecoder().raw_decode(prompt.split("\nEVIDENCE_JSON:\n", 1)[1])
             review_calls.append(prompt)
             assert supplied["source_inspections"] == [{"path": "src/index.ts", "fixture": True}]
+            assert supplied["verification_record"]["id"] == check_id
+            assert supplied["verification_record"]["build_id"] == build_id
+            assert supplied["verification_record"]["patch_sha256"] == expected_digest
+            assert supplied["verification_record"]["state"] == "PASSED"
+            assert supplied["checks"][0]["command"] == ["npm", "run", "build"]
             assert schema is ReviewAssessment
             return SimpleNamespace(
                 value=ReviewAssessment(

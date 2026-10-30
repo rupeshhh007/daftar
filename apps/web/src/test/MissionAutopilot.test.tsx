@@ -135,3 +135,16 @@ it("retries only a failed reviewer without starting generation or execution agai
   await waitFor(() => expect(retry).toHaveBeenCalledWith("plan-1", "auto-1"));
   expect(start).not.toHaveBeenCalled();
 });
+
+it("lets an owner request another evidence review without bypassing a verdict", async () => {
+  const missing: Autopilot = { ...running, state: "NEEDS_INPUT", attempts: [{ ...running.attempts[0],
+    review: { id: "review-1", state: "COMPLETED", error_message: null,
+      assessment: { verdict: "NEEDS_INPUT", summary: "Exact command evidence is missing",
+        criteria: [], findings: [], remaining_requirements: ["Supply the retained commands"] } } }] };
+  vi.spyOn(autopilotApi, "status").mockResolvedValue({ ...ready, latest: missing });
+  const retry = vi.spyOn(autopilotApi, "retryReview").mockResolvedValue({ ...missing, state: "CHECKING" });
+  render(view());
+  fireEvent.click(await screen.findByRole("button", { name: "Review again" }));
+  await waitFor(() => expect(retry).toHaveBeenCalledWith("plan-1", "auto-1"));
+  expect(screen.queryByRole("button", { name: "Review draft PR" })).not.toBeInTheDocument();
+});

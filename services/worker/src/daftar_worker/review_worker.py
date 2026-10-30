@@ -149,12 +149,22 @@ class ReviewWorker:
                     str(item["label"]) for item in check.checks if item.get("exit_code") == 0
                 ]
                 evidence = {
+                    "verification_record": {
+                        "id": str(check.id),
+                        "build_id": str(build.id),
+                        "base_commit": build.base_commit,
+                        "patch_sha256": check.patch_digest,
+                        "state": check.state,
+                        "execution_backend": check.execution_backend,
+                        "recorded_at": check.updated_at.isoformat(),
+                    },
                     "source_inspections": build.source_inspections,
                     "changes": build.changes,
                     "task_results": build.task_results,
                     "checks": [
                         {
                             "label": c.get("label"),
+                            "command": c.get("command"),
                             "exit_code": c.get("exit_code"),
                             "log": str(c.get("log", ""))[-12000:],
                         }
@@ -191,7 +201,8 @@ class ReviewWorker:
                     "sequence, not the author's internal reasoning. Report concrete defects with a "
                     "changed-file path and an actionable repair. Do not invent tool use or visual"
                     " inspection. Screenshot labels alone do not prove visual acceptance. Do not "
-                    "approve missing human decisions, missing task coverage or unperformed "
+                    "approve missing implementation acceptance decisions, missing task coverage "
+                    "or unperformed "
                     "acceptance checks. PASS requires no remaining requirements. REQUEST_CHANGES "
                     "requires concrete code findings. NEEDS_INPUT lists missing human "
                     "decisions/access/evidence. You cannot mark task criteria verified or publish"
@@ -201,7 +212,17 @@ class ReviewWorker:
                     "passed check labels and a concise explanation of how they support this "
                     "specific criterion. A build passing does not prove accessibility, visual "
                     "acceptance or human approval. Use UNSUPPORTED when evidence is missing. "
-                    "PASS requires every criterion to be SUPPORTED.\nEVIDENCE_JSON:\n"
+                    "PASS requires every criterion to be SUPPORTED. The verification_record "
+                    "identifies the exact retained patch and checks; command arrays are the "
+                    "actual invocations, not inferred from logs. Your verdict concerns readiness "
+                    "for the owner's later publication decision, never permission to publish. "
+                    "The final owner PR decision is a downstream stage: do not require it to "
+                    "complete this review and never claim it happened. A genuinely required "
+                    "human implementation-acceptance action still remains UNSUPPORTED without "
+                    "evidence. Your completed assessment and retained verification are returned "
+                    "through the authenticated mission UI for the owner; this does not establish "
+                    "that the owner read, accepted, or published anything. Do not add approval "
+                    "requirements beyond the approved plan.\nEVIDENCE_JSON:\n"
                 )
                 + json.dumps(evidence)
             )
