@@ -15,20 +15,20 @@ services:
       - key: DAFTAR_DATABASE_URL
         sync: false
       - key: DAFTAR_SUPABASE_URL
-        sync: false
+        value: https://hmdwgqoidvsgzaujhojr.supabase.co
       - key: DAFTAR_SUPABASE_PUBLISHABLE_KEY
         sync: false
       - key: DAFTAR_AUTH_CALLBACK_URL
-        sync: false
+        value: https://daftar-team.onrender.com/api/v1/auth/callback
       - key: DAFTAR_WEB_APP_URL
-        sync: false
+        value: https://daftar-team.onrender.com
       - key: DAFTAR_CORS_ORIGINS
-        sync: false
+        value: '["https://daftar-team.onrender.com"]'
+      - key: DAFTAR_AUTH_GITHUB_ENABLED
+        value: "true"
       - key: DAFTAR_SERVICE_ROLES
         value: api
       - key: DAFTAR_AUTH_COOKIE_SECURE
         value: "true"
       - key: DAFTAR_RUNTIME_CREDENTIAL_BACKEND
-        value: encrypted_database
-      - key: DAFTAR_RUNTIME_PROVIDER_TOKEN_KEY
-        sync: false
+        value: keyring
