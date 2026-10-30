@@ -321,11 +321,12 @@ class DockerExecutor:
             "--ignore-scripts",
             "--ignore-pnpmfile",
         ]
-        if self.online.get(session_id, True):
-            if not (npm_ci or pnpm_ci or command == BROWSER_INSTALL):
-                raise _failure(
-                    "EXECUTION_NETWORK_ACTIVE", "Project commands require an offline sandbox"
-                )
+        if self.online.get(session_id, True) and not (
+            npm_ci or pnpm_ci or command == BROWSER_INSTALL
+        ):
+            raise _failure(
+                "EXECUTION_NETWORK_ACTIVE", "Project commands require an offline sandbox"
+            )
         identity = "cmd_" + uuid.uuid4().hex
         try:
             process = subprocess.Popen(
