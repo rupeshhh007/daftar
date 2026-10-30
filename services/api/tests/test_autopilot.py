@@ -6,7 +6,14 @@ from typing import Any
 
 import pytest
 from daftar_api.db import SessionLocal
-from daftar_api.models import BuildWorkerPresence, TeamBuild, TeamVerification
+from daftar_api.models import (
+    BuildAgentReview,
+    BuildTaskExecution,
+    BuildWorkerPresence,
+    Plan,
+    TeamBuild,
+    TeamVerification,
+)
 from daftar_worker.autopilot_worker import AutopilotCoordinator
 from sqlalchemy import select
 from test_github import github_team as github_team
@@ -97,6 +104,94 @@ def start(team: tuple[Any, ...], budget: int = 2) -> dict[str, Any]:
     return dict(result.json())
 
 
+def test_legacy_patch_without_read_evidence_requires_fresh_generation(
+    verification_team: tuple[Any, ...],
+) -> None:
+    with SessionLocal() as db, db.begin():
+        parent = db.get(TeamBuild, uuid.UUID(verification_team[7]["id"]))
+        assert parent
+        parent.source_inspections = []
+    result = start(verification_team)
+    assert result["attempts"][0]["build_state"] == "QUEUED"
+
+
+def test_cancelling_mission_fences_its_engineering_specialists(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    with SessionLocal() as db, db.begin():
+        previous = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
+        assert previous
+        previous.source_inspections = []
+    run = start(team)
+    build_id = uuid.UUID(run["attempts"][0]["build_id"])
+    with SessionLocal() as db, db.begin():
+        plan = db.get(Plan, uuid.UUID(team[6]))
+        assert plan
+        execution = BuildTaskExecution(
+            build_id=build_id,
+            task_id=plan.tasks[0].id,
+            ordinal=1,
+            title="Explicit queued specialist fixture",
+            state="SELECTING",
+            lease_token=uuid.uuid4(),
+            lease_until=datetime.now(UTC),
+        )
+        db.add(execution)
+        db.flush()
+        execution_id = execution.id
+    response = team[0].post(f"/api/v1/plans/{team[6]}/autopilot/{run['id']}/cancel")
+    assert response.status_code == 200 and response.json()["state"] == "CANCELLED"
+    with SessionLocal() as db:
+        retained = db.get(BuildTaskExecution, execution_id)
+        assert retained and retained.state == "CANCELLED"
+        assert retained.lease_token is None and retained.lease_until is None
+
+
+def test_failed_review_can_retry_without_rebuilding_or_rechecking(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    run = start(team)
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    coordinator.tick()
+    complete_check(build_id)
+    with SessionLocal() as db, db.begin():
+        review = db.scalar(select(BuildAgentReview).where(BuildAgentReview.build_id == build_id))
+        assert review
+        review.state, review.assessment = "FAILED", None
+    coordinator.tick()
+    url = f"/api/v1/plans/{team[6]}/autopilot/{run['id']}/retry-review"
+    assert team[1].post(url).status_code == 403
+    result = team[0].post(url)
+    assert result.status_code == 200, result.text
+    assert result.json()["state"] == "CHECKING"
+    assert len(result.json()["attempts"]) == 1
+    assert result.json()["attempts"][0]["verification_state"] == "PASSED"
+    assert result.json()["attempts"][0]["review"]["state"] == "QUEUED"
+    assert team[0].post(url).json() == result.json()
+    with SessionLocal() as db, db.begin():
+        from daftar_api.models import MissionAutopilot
+
+        row = db.get(MissionAutopilot, uuid.UUID(run["id"]))
+        review = db.scalar(select(BuildAgentReview).where(BuildAgentReview.build_id == build_id))
+        assert row and review
+        row.state = "NEEDS_INPUT"
+        review.state = "COMPLETED"
+        review.assessment = {
+            "verdict": "PASS",
+            "summary": "Explicit completed review fixture",
+            "criteria": [],
+            "findings": [],
+            "remaining_requirements": [],
+        }
+    reconciled = team[0].post(url)
+    assert reconciled.status_code == 200
+    assert reconciled.json()["attempts"][0]["review"]["state"] == "COMPLETED"
+
+
 def ready(team: tuple[Any, ...], build_id: str, *, uncovered: bool = False) -> None:
     with SessionLocal() as db, db.begin():
         parent = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
@@ -108,7 +203,11 @@ def ready(team: tuple[Any, ...], build_id: str, *, uncovered: bool = False) -> N
             {
                 **task,
                 "criteria": [
-                    {**criterion, "status": "NOT_ADDRESSED" if uncovered else "PROPOSED"}
+                    {
+                        **criterion,
+                        "status": "NOT_ADDRESSED" if uncovered else "PROPOSED",
+                        "blocker": "CODE" if uncovered else None,
+                    }
                     for criterion in task["criteria"]
                 ],
             }
@@ -122,6 +221,24 @@ def complete_check(build_id: str, *, failed: bool = False, uncertain: bool = Fal
             select(TeamVerification).where(TeamVerification.build_id == uuid.UUID(build_id))
         )
         assert check
+        if not failed and not uncertain:
+            build = db.get(TeamBuild, uuid.UUID(build_id))
+            assert build
+            db.add(
+                BuildAgentReview(
+                    build_id=build.id,
+                    verification_id=check.id,
+                    patch_digest=check.patch_digest,
+                    provider_policy=build.provider_policy or {},
+                    state="COMPLETED",
+                    assessment={
+                        "verdict": "PASS",
+                        "summary": "Explicit independent review fixture",
+                        "findings": [],
+                        "remaining_requirements": [],
+                    },
+                )
+            )
         check.state = "FAILED" if failed or uncertain else "PASSED"
         check.error_code = (
             "EXECUTION_CONNECTION_LOST"
@@ -256,3 +373,346 @@ def test_rechecking_an_existing_patch_retains_its_original_provider_identity(
         assert retained and retained.provider_policy == original
         assert autopilot and autopilot.provider_policy is not None
         assert autopilot.provider_policy["model"] == "future-repair-model"
+
+
+def test_autopilot_checks_remain_on_consented_backend(
+    verification_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from daftar_api.config import get_settings
+
+    team = verification_team
+    monkeypatch.setenv("DAFTAR_EXECUTION_BACKEND", "local_docker")
+    get_settings.cache_clear()
+    with SessionLocal() as db, db.begin():
+        presence = db.get(BuildWorkerPresence, uuid.UUID(team[3]))
+        assert presence is not None
+        presence.execution_backend = "local_docker"
+        presence.autopilot_last_seen = presence.execution_last_seen = datetime.now(UTC)
+    url = f"/api/v1/plans/{team[6]}/autopilot"
+    payload = {"idempotency_key": "local-auto-fixture", "source_transfer_approved": True}
+    assert team[0].post(url, json=payload).status_code == 409
+    result = team[0].post(url, json={**payload, "execution_backend": "local_docker"})
+    assert result.status_code == 200, result.text
+    run = result.json()
+    assert run["execution_backend"] == "local_docker"
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id)
+    AutopilotCoordinator(uuid.UUID(team[3])).tick()
+    with SessionLocal() as db:
+        check = db.scalar(
+            select(TeamVerification).where(TeamVerification.build_id == uuid.UUID(build_id))
+        )
+        assert check and check.execution_backend == "local_docker"
+    get_settings.cache_clear()
+
+
+@pytest.mark.parametrize("blocker", ["HUMAN", "EXTERNAL", "EVIDENCE", None])
+def test_autopilot_does_not_replay_unresolved_decisions_or_unknown_blockers(
+    verification_team: tuple[Any, ...], blocker: str | None
+) -> None:
+    team = verification_team
+    run = start(team)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id, uncovered=True)
+    with SessionLocal() as db, db.begin():
+        build = db.get(TeamBuild, uuid.UUID(build_id))
+        assert build
+        build.task_results = [
+            {
+                **task,
+                "criteria": [{**criterion, "blocker": blocker} for criterion in task["criteria"]],
+            }
+            for task in build.task_results
+        ]
+    coordinator.tick()
+    complete_check(build_id)
+    coordinator.tick()
+    result = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
+    assert result["state"] == "NEEDS_INPUT"
+    assert len(result["attempts"]) == 1
+    assert "unaddressed" in result["phase"]
+
+
+def test_failed_check_can_be_repaired_even_with_human_blockers(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    run = start(team)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id, uncovered=True)
+    with SessionLocal() as db, db.begin():
+        build = db.get(TeamBuild, uuid.UUID(build_id))
+        assert build
+        build.task_results = [
+            {
+                **task,
+                "criteria": [{**criterion, "blocker": "HUMAN"} for criterion in task["criteria"]],
+            }
+            for task in build.task_results
+        ]
+    coordinator.tick()
+    complete_check(build_id, failed=True)
+    coordinator.tick()
+    result = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
+    assert result["state"] == "BUILDING" and len(result["attempts"]) == 2
+
+
+def test_autopilot_never_treats_missing_legacy_task_coverage_as_complete(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    run = start(team)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id)
+    with SessionLocal() as db, db.begin():
+        build = db.get(TeamBuild, uuid.UUID(build_id))
+        assert build
+        build.task_results = []
+    coordinator.tick()
+    complete_check(build_id)
+    coordinator.tick()
+    result = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
+    assert result["state"] == "NEEDS_INPUT"
+    assert "coverage is incomplete" in result["phase"]
+    assert len(result["attempts"]) == 1
+
+
+def test_task_progress_exposes_blocker_and_keeps_unverified(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    run = start(team)
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id, uncovered=True)
+    progress = team[0].get(f"/api/v1/plans/{team[6]}/task-progress")
+    assert progress.status_code == 200
+    criteria = [criterion for task in progress.json()["tasks"] for criterion in task["criteria"]]
+    assert criteria and all(item["blocker"] == "CODE" for item in criteria)
+    assert all(item["status"] == "NOT_ADDRESSED" for item in criteria)
+
+
+def test_independent_reviewer_queues_once_and_hands_findings_back_to_engineer(
+    verification_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    from types import SimpleNamespace
+
+    from daftar_api.review_schemas import ReviewAssessment
+    from daftar_worker import review_worker as module
+    from daftar_worker.team_build_worker import TeamBuildWorker
+    from sqlalchemy import delete
+
+    team = verification_team
+    run = start(team)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id)
+    coordinator.tick()
+    complete_check(build_id)
+    with SessionLocal() as db, db.begin():
+        db.execute(delete(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id)))
+    coordinator.tick()
+    coordinator.tick()
+    with SessionLocal() as db:
+        reviews = db.scalars(
+            select(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id))
+        ).all()
+        assert len(reviews) == 1 and reviews[0].state == "QUEUED"
+        stored_build = db.get(TeamBuild, uuid.UUID(build_id))
+        assert stored_build
+        review_tasks = stored_build.task_results
+
+    review_calls = []
+
+    class Provider:
+        def start_run(self) -> None:
+            pass
+
+        def _generate(self, prompt: str, schema: Any) -> Any:
+            assert "independent reviewer" in prompt and "EVIDENCE_JSON" in prompt
+            import json
+
+            supplied, _ = json.JSONDecoder().raw_decode(prompt.split("\nEVIDENCE_JSON:\n", 1)[1])
+            review_calls.append(prompt)
+            assert supplied["source_inspections"] == [{"path": "src/index.ts", "fixture": True}]
+            assert schema is ReviewAssessment
+            return SimpleNamespace(
+                value=ReviewAssessment(
+                    criteria=[
+                        {
+                            "task_id": task["task_id"],
+                            "index": criterion["index"],
+                            "status": "UNSUPPORTED",
+                            "evidence": "The invalid input behavior still needs repair",
+                            "files": [],
+                            "checks": [],
+                        }
+                        for task in review_tasks
+                        for criterion in task["criteria"]
+                    ],
+                    verdict="REQUEST_CHANGES",
+                    summary="The changed function still needs error handling",
+                    findings=[
+                        {
+                            "path": "missing.ts" if len(review_calls) == 1 else "src/index.ts",
+                            "problem": "The function does not handle invalid input",
+                            "requested_change": "Validate input and return the documented error",
+                        }
+                    ],
+                    remaining_requirements=[],
+                )
+            )
+
+    monkeypatch.setattr(module, "subscription_provider", lambda *args, **kwargs: Provider())
+    assert module.ReviewWorker(threading.Event()).run_once()
+    assert len(review_calls) == 2
+    coordinator.tick()
+    result = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
+    assert len(result["attempts"]) == 2
+    assert result["attempts"][0]["review"]["assessment"]["verdict"] == "REQUEST_CHANGES"
+    _, feedback = TeamBuildWorker.continuation(uuid.UUID(result["attempts"][1]["build_id"]))
+    assert "Validate input" in feedback
+
+
+def test_cancelling_mission_cancels_queued_independent_review(
+    verification_team: tuple[Any, ...],
+) -> None:
+    from sqlalchemy import delete
+
+    team = verification_team
+    run = start(team)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id)
+    coordinator.tick()
+    complete_check(build_id)
+    with SessionLocal() as db, db.begin():
+        db.execute(delete(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id)))
+    coordinator.tick()
+    response = team[0].post(f"/api/v1/plans/{team[6]}/autopilot/{run['id']}/cancel")
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        review = db.scalar(
+            select(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id))
+        )
+        assert review and review.state == "CANCELLED" and review.lease_token is None
+
+
+def test_review_evidence_ticks_only_current_patch_and_owner_can_reopen(
+    verification_team: tuple[Any, ...],
+) -> None:
+
+    team = verification_team
+    run = start(team)
+    build_id = run["attempts"][0]["build_id"]
+    ready(team, build_id)
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    coordinator.tick()
+    complete_check(build_id)
+    with SessionLocal() as db, db.begin():
+        check = db.scalar(
+            select(TeamVerification).where(TeamVerification.build_id == uuid.UUID(build_id))
+        )
+        review = db.scalar(
+            select(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id))
+        )
+        build = db.get(TeamBuild, uuid.UUID(build_id))
+        assert check and review and build and review.assessment
+        check.checks = [{"label": "build", "exit_code": 0, "command": ["fixture"]}]
+        review.assessment = {
+            **review.assessment,
+            "criteria": [
+                {
+                    "task_id": task["task_id"],
+                    "index": criterion["index"],
+                    "status": "SUPPORTED",
+                    "evidence": "Inspected changed implementation with a passing build",
+                    "files": ["src/index.ts"],
+                    "checks": ["build"],
+                }
+                for task in build.task_results
+                for criterion in task["criteria"]
+            ],
+        }
+    url = f"/api/v1/plans/{team[6]}/task-progress"
+    criteria = [c for t in team[0].get(url).json()["tasks"] for c in t["criteria"]]
+    assert criteria and all(c["status"] == "REVIEWED" and c["agent_review_id"] for c in criteria)
+    with SessionLocal() as db, db.begin():
+        review = db.scalar(
+            select(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id))
+        )
+        assert review and review.assessment
+        valid_assessment = review.assessment
+        review.assessment = {
+            **valid_assessment,
+            "criteria": [{**c, "checks": ["never-ran"]} for c in valid_assessment["criteria"]],
+        }
+    assert all(
+        c["status"] != "REVIEWED" for t in team[0].get(url).json()["tasks"] for c in t["criteria"]
+    )
+    with SessionLocal() as db, db.begin():
+        review = db.scalar(
+            select(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(build_id))
+        )
+        assert review
+        review.assessment = valid_assessment
+    task = team[0].get(url).json()["tasks"][0]
+    reopened = team[0].post(
+        f"/api/v1/team-builds/{build_id}/tasks/{task['task_id']}/criteria/0",
+        json={
+            "verified": False,
+            "expected_revision": 0,
+            "evidence": "Owner found a missing behavior during review",
+        },
+    )
+    assert reopened.status_code == 200
+    assert reopened.json()["tasks"][0]["criteria"][0]["status"] != "REVIEWED"
+    coordinator.tick()
+    current = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
+    assert current["state"] == "NEEDS_INPUT"
+    assert "Owner reopened" in current["phase"]
+    with SessionLocal() as db, db.begin():
+        check = db.scalar(
+            select(TeamVerification).where(TeamVerification.build_id == uuid.UUID(build_id))
+        )
+        assert check
+        check.state = "FAILED"
+    assert all(
+        c["status"] != "REVIEWED" for t in team[0].get(url).json()["tasks"] for c in t["criteria"]
+    )
+
+
+def test_reopened_criteria_trigger_repair_with_owner_feedback(
+    verification_team: tuple[Any, ...],
+) -> None:
+    from daftar_api.models import TaskCriterionReview
+    from daftar_worker.team_build_worker import TeamBuildWorker
+
+    team = verification_team
+    with SessionLocal() as db, db.begin():
+        parent = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
+        assert parent
+        task_id = uuid.UUID(parent.task_results[0]["task_id"])
+        db.add(
+            TaskCriterionReview(
+                build_id=parent.id,
+                task_id=task_id,
+                criterion_index=0,
+                verified=False,
+                evidence="Owner found a missing input validation path",
+                reviewed_by=parent.requested_by,
+                revision=1,
+            )
+        )
+    run = start(team)
+    child_id = uuid.UUID(run["attempts"][0]["build_id"])
+    with SessionLocal() as db:
+        child = db.get(TeamBuild, child_id)
+        assert (
+            child and child.state == "QUEUED" and child.parent_build_id == uuid.UUID(team[7]["id"])
+        )
+    _, feedback = TeamBuildWorker.continuation(child_id)
+    assert "Owner found a missing input validation path" in feedback

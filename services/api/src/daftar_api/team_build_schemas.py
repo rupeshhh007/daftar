@@ -85,6 +85,7 @@ class CriterionProposal(ApiModel):
     status: Literal["PROPOSED", "NOT_ADDRESSED"]
     files: list[str] = Field(max_length=10)
     note: str = Field(min_length=1, max_length=1000)
+    blocker: Literal["CODE", "HUMAN", "EXTERNAL", "EVIDENCE"] | None = None
 
 
 class TaskProposal(ApiModel):
@@ -159,10 +160,12 @@ class CriterionReviewRequest(ApiModel):
 
 
 class CriterionProgress(ApiModel):
+    agent_review_id: uuid.UUID | None = None
     index: int
-    status: Literal["UNASSESSED", "PROPOSED", "NOT_ADDRESSED", "VERIFIED"]
+    status: Literal["UNASSESSED", "PROPOSED", "NOT_ADDRESSED", "REVIEWED", "VERIFIED"]
     files: list[str] = Field(default_factory=list)
     note: str | None = None
+    blocker: Literal["CODE", "HUMAN", "EXTERNAL", "EVIDENCE"] | None = None
     evidence: str | None = None
     reviewed_by: uuid.UUID | None = None
     reviewed_at: datetime | None = None

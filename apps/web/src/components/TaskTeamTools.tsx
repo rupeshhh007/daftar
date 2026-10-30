@@ -87,8 +87,8 @@ function TaskTeamTools({ task, data, change, refresh }: { task: PlanTaskResponse
   }
   return <section className="task-team-tools" aria-label={`Team: ${task.title}`}>
     <div className="task-owner">
-      {owner ? <StudioSelect aria-label={`Owner: ${task.title}`} disabled={busy} value={assignment?.assigned_user_id || ""} onValueChange={id => void assign(id || null)}><option value="">Unassigned</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.email}</option>)}</StudioSelect> : <>
-        <span>{assigned?.email || "Unassigned"}</span>
+      {owner ? <StudioSelect aria-label={`Teammate: ${task.title}`} disabled={busy} value={assignment?.assigned_user_id || ""} onValueChange={id => void assign(id || null)}><option value="">No teammate</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.email}</option>)}</StudioSelect> : <>
+        <span>{assigned?.email || "No teammate"}</span>
         {userId && (!assignment?.assigned_user_id || assignment.assigned_user_id === userId) && <button className="studio-button" disabled={busy} onClick={() => void assign(assignment?.assigned_user_id ? null : userId)}>{assignment?.assigned_user_id ? "Release task" : "Claim task"}</button>}
       </>}
     </div>

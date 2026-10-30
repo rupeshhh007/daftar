@@ -24,6 +24,7 @@ from daftar_api.models import (
     TeamVerification,
 )
 from daftar_api.schemas import EventPayload
+from daftar_api.task_execution import BuildTaskResponse, stop_task_executions, task_executions
 from daftar_api.task_progress import latest_build, task_progress
 from daftar_api.team_access import require_member
 from daftar_api.team_api import CurrentUser, DbSession
@@ -72,6 +73,30 @@ def accessible_build(db: DbSession, build_id: uuid.UUID, user_id: uuid.UUID) -> 
         raise ApiError(404, "BUILD_NOT_FOUND", "Build was not found")
     project_access(db, build.project_id, user_id)
     return build
+
+
+@router.get("/team-builds/{build_id}/tasks", response_model=list[BuildTaskResponse])
+def build_tasks(
+    build_id: uuid.UUID, identity: CurrentUser, db: DbSession
+) -> list[BuildTaskResponse]:
+    accessible_build(db, build_id, identity.user_id)
+    return task_executions(db, build_id)
+
+
+@router.get("/projects/{project_id}/engineering-team", response_model=list[BuildTaskResponse])
+def engineering_team(
+    project_id: uuid.UUID,
+    identity: CurrentUser,
+    db: DbSession,
+) -> list[BuildTaskResponse]:
+    project_access(db, project_id, identity.user_id)
+    build = db.scalar(
+        select(TeamBuild)
+        .where(TeamBuild.project_id == project_id)
+        .order_by(TeamBuild.created_at.desc(), TeamBuild.id.desc())
+        .limit(1)
+    )
+    return task_executions(db, build.id) if build else []
 
 
 @router.get("/projects/{project_id}/build-capability", response_model=TeamBuildCapability)
@@ -201,6 +226,7 @@ def cancel_build(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> T
     build = locked
     if build.state in {"QUEUED", "GENERATING"}:
         build.state = "CANCELLED"
+        stop_task_executions(db, build.id)
         build.lease_token = None
         build.lease_until = None
         build_event(

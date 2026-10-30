@@ -22,7 +22,7 @@ function open(id = "") {
 describe("Team Build", () => {
   beforeEach(() => {
     vi.restoreAllMocks(); account.role = "owner";
-    vi.spyOn(verificationApi, "status").mockResolvedValue({ configured: false, worker_online: false, latest: null, history: [] });
+    vi.spyOn(verificationApi, "status").mockResolvedValue({ execution_backend: "vercel", configured: false, worker_online: false, latest: null, history: [] });
     vi.spyOn(api, "getRun").mockResolvedValue(snapshot);
     vi.spyOn(teamBuildApi, "capability").mockResolvedValue({ configured: true, worker_online: true, model: "account-model", execution_available: false });
     vi.spyOn(teamBuildApi, "list").mockResolvedValue({ items: [] });

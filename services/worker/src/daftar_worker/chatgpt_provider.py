@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
@@ -18,6 +19,7 @@ from daftar_worker.provider import GeneratedArtifact, ProviderError, StructuredP
 
 RESPONSES_URL = "https://api.openai.com/v1/responses"
 MAX_RESPONSE_BYTES = 1_048_576
+_credential_lock = threading.Lock()
 
 
 class ChatGPTPlanningProvider(StructuredPlanningPrompts):
@@ -64,7 +66,10 @@ class ChatGPTPlanningProvider(StructuredPlanningPrompts):
                 return token
 
         try:
-            return asyncio.run(load())
+            # Two specialists can share one account. Keep its short credential/refresh
+            # transaction serial while allowing their model requests to overlap.
+            with _credential_lock:
+                return asyncio.run(load())
         except ApiError as exc:
             raise ProviderError(
                 exc.code,

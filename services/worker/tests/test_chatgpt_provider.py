@@ -1,14 +1,59 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from typing import Any
 
 import httpx
 import pytest
 from daftar_api.config import Settings
+from daftar_api.oauth import oauth_manager
 from daftar_api.planning import ManagerOutline
 from daftar_worker.chatgpt_provider import ChatGPTPlanningProvider
 from daftar_worker.provider import ProviderError
+
+
+def test_specialists_serialize_shared_account_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real concurrent calls, with explicitly fake credentials and no network or DB."""
+    from daftar_worker import chatgpt_provider
+
+    active = 0
+    peak = 0
+    calls = 0
+    guard = threading.Lock()
+    start = threading.Barrier(2)
+
+    class SessionFixture:
+        def begin(self) -> Any:
+            return nullcontext()
+
+    async def access_token(_db: Any, _account: Any) -> tuple[None, str]:
+        nonlocal active, peak, calls
+        with guard:
+            active += 1
+            peak = max(peak, active)
+            calls += 1
+        time.sleep(0.03)
+        with guard:
+            active -= 1
+        return None, "explicit-token-fixture"
+
+    monkeypatch.setattr(chatgpt_provider, "SessionLocal", lambda: nullcontext(SessionFixture()))
+    monkeypatch.setattr(oauth_manager, "access_token", access_token)
+
+    def load() -> str:
+        start.wait(timeout=3)
+        return ChatGPTPlanningProvider(settings())._load_token()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(load) for _ in range(2)]
+        assert [future.result(timeout=5) for future in futures] == ["explicit-token-fixture"] * 2
+    assert calls == 2 and peak == 1
+
 
 OUTLINE = {
     "problem_statement": "Fix the chart layout",

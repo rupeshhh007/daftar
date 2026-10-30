@@ -20,7 +20,7 @@ export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; m
   const [busy, setBusy] = useState(false);
   const version = useRef(0);
   const lastChange = [...events].reverse().find(event =>
-    event.run_id === missionId && (event.type.startsWith("build.") || event.type.startsWith("verification.") || event.type === "task.updated"),
+    event.run_id === missionId && (event.type.startsWith("build.") || event.type.startsWith("verification.") || event.type === "task.updated" || event.type === "autopilot.updated"),
   )?.event_id;
   useEffect(() => {
     const request = ++version.current;
@@ -48,7 +48,7 @@ export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; m
     setBusy(true); setError(null);
     try {
       const value = await teamBuildApi.review(current.build_id, selection.task.id, selection.criterion.index, {
-        verified: selection.criterion.status !== "VERIFIED", evidence,
+        verified: !["VERIFIED", "REVIEWED"].includes(selection.criterion.status), evidence,
         expected_revision: selection.criterion.revision,
       });
       if (request === version.current) setProgress(value);
@@ -65,11 +65,11 @@ export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; m
     </div>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => { setSelection(null); setReload(value => value + 1); }}>Refresh progress</button></p>}
     <PlanTeamTasks key={plan.id} planId={plan.id} change={lastChange}>{footer => <PlannedTaskList tasks={plan.tasks} progress={current?.tasks} canReview={Boolean(canReview)} onReview={(task, criterion) => { setEvidence(""); setSelection({ task, criterion }); }} renderTaskFooter={footer} />}</PlanTeamTasks>
-    {selection && <StudioDialog label={selection.criterion.status === "VERIFIED" ? "Reopen criterion" : "Verify criterion"} busy={busy} onClose={() => setSelection(null)}>
+    {selection && <StudioDialog label={["VERIFIED", "REVIEWED"].includes(selection.criterion.status) ? "Reopen criterion" : "Verify criterion"} busy={busy} onClose={() => setSelection(null)}>
       <form className="task-review-form" onSubmit={event => { event.preventDefault(); void save(); }}>
-        <h2>{selection.criterion.status === "VERIFIED" ? "Reopen criterion" : "Verify criterion"}</h2>
+        <h2>{["VERIFIED", "REVIEWED"].includes(selection.criterion.status) ? "Reopen criterion" : "Verify criterion"}</h2>
         <p>{selection.task.acceptance_criteria[selection.criterion.index]}</p>
-        <label htmlFor="criterion-evidence">{selection.criterion.status === "VERIFIED" ? "Reason for reopening" : "Verification evidence"}</label>
+        <label htmlFor="criterion-evidence">{["VERIFIED", "REVIEWED"].includes(selection.criterion.status) ? "Reason for reopening" : "Verification evidence"}</label>
         <textarea id="criterion-evidence" required minLength={10} maxLength={2000} value={evidence} onChange={event => setEvidence(event.target.value)} disabled={busy} />
         <div><button type="button" className="studio-button" disabled={busy} onClick={() => setSelection(null)}>Cancel</button><button className="studio-button studio-button-primary" disabled={busy || evidence.trim().length < 10}>{busy ? "Saving…" : "Save review"}</button></div>
       </form>

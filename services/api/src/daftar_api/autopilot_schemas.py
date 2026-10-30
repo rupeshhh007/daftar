@@ -6,12 +6,16 @@ from typing import Literal
 
 from pydantic import Field
 
+from daftar_api.review_schemas import ReviewResponse
 from daftar_api.schemas import ApiModel
+from daftar_api.task_execution import BuildTaskResponse
 
 
 class AutopilotCreate(ApiModel):
+    parallel_tasks: bool = False
     idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     source_transfer_approved: Literal[True]
+    execution_backend: Literal["vercel", "local_docker"] = "vercel"
     max_attempts: int = Field(default=2, ge=1, le=3)
     provider_id: Literal[
         "chatgpt_plan", "codex_chatgpt_plan", "gemini_subscription", "claude_subscription"
@@ -19,6 +23,8 @@ class AutopilotCreate(ApiModel):
 
 
 class AutopilotAttempt(ApiModel):
+    tasks: list[BuildTaskResponse] = Field(default_factory=list)
+    review: ReviewResponse | None = None
     build_id: uuid.UUID
     iteration: int
     build_state: str
@@ -27,6 +33,8 @@ class AutopilotAttempt(ApiModel):
 
 
 class AutopilotResponse(ApiModel):
+    parallel_tasks: bool = False
+    execution_backend: Literal["vercel", "local_docker"] = "vercel"
     id: uuid.UUID
     plan_id: uuid.UUID
     state: Literal["BUILDING", "CHECKING", "REVIEW", "NEEDS_INPUT", "CANCELLED", "FAILED"]
@@ -37,6 +45,7 @@ class AutopilotResponse(ApiModel):
 
 
 class AutopilotStatus(ApiModel):
+    execution_backend: Literal["vercel", "local_docker"] = "vercel"
     configured: bool
     worker_online: bool
     latest: AutopilotResponse | None

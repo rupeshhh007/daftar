@@ -99,6 +99,8 @@ class Settings(BaseSettings):
         return self
 
     runtime_cookie_secure: bool = False
+    runtime_credential_backend: Literal["keyring", "encrypted_database"] = "keyring"
+    runtime_provider_token_key: SecretStr | None = None
     runtime_session_ttl_seconds: int = Field(default=43_200, ge=300, le=86_400)
     runtime_oauth_callback_url: str = "http://127.0.0.1:8000/api/v1/runtime/auth/callback"
     runtime_data_dir: Path = Path.home() / ".local" / "share" / "daftar"
@@ -129,24 +131,27 @@ class Settings(BaseSettings):
     planning_model: str | None = Field(default=None, min_length=1, max_length=200)
     team_builds_enabled: bool = False
     team_execution_enabled: bool = False
+    execution_backend: Literal["vercel", "local_docker"] = "vercel"
     execution_vercel_token: SecretStr | None = None
     execution_vercel_team_id: str | None = None
     execution_vercel_project_id: str | None = None
 
     @model_validator(mode="after")
     def validate_planning_provider(self) -> Settings:
-        if self.team_execution_enabled and not all(
-            (
-                self.planning_workspace_id,
-                self.execution_vercel_token,
-                self.execution_vercel_team_id,
-                self.execution_vercel_project_id,
+        if self.team_execution_enabled and not self.planning_workspace_id:
+            raise ValueError("Team execution requires an authorized workspace")
+        if (
+            self.team_execution_enabled
+            and self.execution_backend == "vercel"
+            and not all(
+                (
+                    self.execution_vercel_token,
+                    self.execution_vercel_team_id,
+                    self.execution_vercel_project_id,
+                )
             )
         ):
-            raise ValueError(
-                "Team execution requires an authorized workspace and "
-                "server-side Vercel configuration"
-            )
+            raise ValueError("Vercel execution requires server-side Vercel configuration")
         if self.team_builds_enabled and self.planning_provider == "gemini":
             raise ValueError(
                 "Team change generation requires an explicitly scoped subscription provider"

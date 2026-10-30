@@ -22,17 +22,22 @@ from daftar_api.autopilot_service import (
     transition,
 )
 from daftar_api.build_context import approved_build_context
+from daftar_api.config import get_settings
 from daftar_api.errors import ApiError
 from daftar_api.models import (
+    BuildAgentReview,
     BuildWorkerPresence,
     GitHubConnection,
     MissionAutopilot,
     Project,
     ProjectRepository,
+    TaskCriterionReview,
     TeamBuild,
     TeamVerification,
 )
+from daftar_api.review_schemas import ReviewResponse
 from daftar_api.task_collaboration import accessible_plan
+from daftar_api.task_execution import task_executions
 from daftar_api.task_progress import latest_build
 from daftar_api.team_api import CurrentUser, DbSession
 from daftar_api.team_build_service import configured as generation_configured
@@ -46,8 +51,15 @@ def response(db: DbSession, row: MissionAutopilot) -> AutopilotResponse:
     children = []
     for build in attempts(db, row.id):
         check = latest_check(db, build.id)
+        review = (
+            db.scalar(select(BuildAgentReview).where(BuildAgentReview.verification_id == check.id))
+            if check
+            else None
+        )
         children.append(
             AutopilotAttempt(
+                tasks=task_executions(db, build.id),
+                review=ReviewResponse.model_validate(review) if review else None,
                 build_id=build.id,
                 iteration=build.autopilot_iteration or 1,
                 build_state=build.state,
@@ -56,6 +68,8 @@ def response(db: DbSession, row: MissionAutopilot) -> AutopilotResponse:
             )
         )
     return AutopilotResponse(
+        parallel_tasks=row.parallel_tasks,
+        execution_backend=row.execution_backend,
         id=row.id,
         plan_id=row.plan_id,
         state=row.state,
@@ -78,10 +92,12 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
         .limit(1)
     )
     return AutopilotStatus(
+        execution_backend=get_settings().execution_backend,
         configured=generation_configured(project.workspace_id)
         and execution_configured(project.workspace_id),
         worker_online=bool(
             presence
+            and presence.execution_backend == get_settings().execution_backend
             and presence.autopilot_last_seen
             and presence.autopilot_last_seen > cutoff
             and presence.last_seen > cutoff
@@ -112,7 +128,9 @@ def start(
     )
     if prior:
         if (
-            prior.plan_id != plan.id
+            prior.parallel_tasks != payload.parallel_tasks
+            or prior.execution_backend != payload.execution_backend
+            or prior.plan_id != plan.id
             or prior.max_attempts != payload.max_attempts
             or (
                 prior.provider_policy
@@ -125,6 +143,12 @@ def start(
                 "This request belongs to a different autopilot launch",
             )
         return response(db, prior)
+    if payload.execution_backend != get_settings().execution_backend:
+        raise ApiError(
+            409,
+            "EXECUTION_BACKEND_CHANGED",
+            "Execution backend changed; refresh and review the destination",
+        )
     approved_build_context(db, plan.id, "Build and check this approved mission")
     availability = status(plan_id, identity, db)
     if not availability.configured or not availability.worker_online:
@@ -161,6 +185,8 @@ def start(
         state="BUILDING",
         phase="Queued",
         max_attempts=payload.max_attempts,
+        parallel_tasks=payload.parallel_tasks,
+        execution_backend=payload.execution_backend,
         consented_at=datetime.now(UTC),
         provider_policy=require_provider_consent(
             payload.provider_id, db=db, workspace_id=project.workspace_id
@@ -171,7 +197,83 @@ def start(
     parent = latest_build(db, plan.id)
     if parent and (parent.state != "REVIEW" or parent.repository_id != link.repository_id):
         parent = None
-    queue_build(db, row, parent, link.repository_id, link.full_name, reuse=parent is not None)
+    reopened = bool(
+        parent
+        and db.scalar(
+            select(TaskCriterionReview.build_id)
+            .where(
+                TaskCriterionReview.build_id == parent.id, TaskCriterionReview.verified.is_(False)
+            )
+            .limit(1)
+        )
+    )
+    queue_build(
+        db,
+        row,
+        parent,
+        link.repository_id,
+        link.full_name,
+        reuse=parent is not None and bool(parent.source_inspections) and not reopened,
+    )
+    db.commit()
+    return response(db, row)
+
+
+@router.post(
+    "/plans/{plan_id}/autopilot/{autopilot_id}/retry-review", response_model=AutopilotResponse
+)
+def retry_review(
+    plan_id: uuid.UUID, autopilot_id: uuid.UUID, identity: CurrentUser, db: DbSession
+) -> AutopilotResponse:
+    _, project = accessible_plan(db, plan_id, identity.user_id)
+    from daftar_api.team_access import require_member
+
+    require_member(db, project.workspace_id, identity.user_id, owner=True)
+    db.scalar(select(Project).where(Project.id == project.id).with_for_update())
+    row = db.get(MissionAutopilot, autopilot_id)
+    if row is None or row.plan_id != plan_id:
+        raise ApiError(404, "AUTOPILOT_NOT_FOUND", "Mission attempt was not found")
+    children = attempts(db, row.id)
+    build = children[-1] if children else None
+    check = latest_check(db, build.id) if build else None
+    review = (
+        db.scalar(select(BuildAgentReview).where(BuildAgentReview.verification_id == check.id))
+        if check
+        else None
+    )
+    current_build = latest_build(db, plan_id)
+    completed = bool(
+        review
+        and review.state == "COMPLETED"
+        and review.assessment
+        and review.assessment.get("verdict") == "PASS"
+    )
+    if row.state == "CHECKING" and review and (review.state in {"QUEUED", "RUNNING"} or completed):
+        return response(db, row)
+    if (
+        row.state != "NEEDS_INPUT"
+        or not build
+        or not check
+        or check.state != "PASSED"
+        or not review
+        or (review.state not in {"FAILED", "INTERRUPTED"} and not completed)
+        or not current_build
+        or current_build.id != build.id
+        or active_autopilot(db, project.id)
+    ):
+        raise ApiError(409, "REVIEW_RETRY_UNAVAILABLE", "Only the latest failed review can retry")
+    approved_build_context(db, plan_id, "Retry independent review of the retained patch")
+    if not completed:
+        review.state, review.assessment, review.error_message = "QUEUED", None, None
+        review.lease_token, review.lease_until = None, None
+    transition(
+        db,
+        row,
+        "CHECKING",
+        "Refreshing task evidence from completed review"
+        if completed
+        else "Retrying independent review with retained check evidence",
+    )
     db.commit()
     return response(db, row)
 

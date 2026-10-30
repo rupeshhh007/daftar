@@ -1,9 +1,8 @@
 # Isolated project checks
 
 The verification worker applies an immutable source proposal to the pinned repository archive and
-runs the project's configured checks in Vercel Sandbox. It never runs repository commands on the
-API/worker host. This is a Node verification path; it does not publish, deploy, create a PR, or
-prove browser/product acceptance. Codex implementation remains a separate execution provider to add.
+runs the project's configured checks in Vercel Sandbox or an isolated local Docker Desktop VM.
+This Node verification path does not publish, deploy, create a PR, or prove product acceptance.
 
 ## Activation
 
@@ -26,12 +25,26 @@ The selected pilot project is `daftar`, ID `prj_iw43QJh1fIfgSZsq4K6rc1GMf6Dx`, u
 .venv/bin/python scripts/run-team-verification.py
 ```
 
-Each sandbox creation rechecks free-tier team metadata and fails closed if the plan is paid
+Each Vercel sandbox creation rechecks free-tier team metadata and fails closed if the plan is paid
 or cannot be established. No plan upgrade or paid-overage fallback is implemented. Hobby quota
 exhaustion is a provider failure, not permission to spend. A new code proposal does not automatically
 launch verification: an owner must explicitly consent to transferring the pinned source/assets and
 patch to Vercel, then click Run checks. Members can inspect retained evidence. Source-transfer
 consent is recorded with the requesting user, timestamp, patch digest and attempt.
+
+## Local Docker alternative
+
+On a Mac with Docker Desktop running, the operator may select `DAFTAR_EXECUTION_BACKEND=local_docker`
+in the ignored server environment, apply migrations, and restart the team API and verification
+worker. The worker uses only the local Docker Desktop socket and a pinned Node image. If the image
+is missing, it pulls that fixed official digest before creating the sandbox. It does not mount
+host files or the Docker socket into the sandbox. The image
+runs in Docker Desktop's VM with a read-only root, an unprivileged user, bounded CPU, memory, PID
+count and lifetime. Only manifests enter while a private registry-only proxy is available. The
+worker disconnects and verifies all sandbox networks before uploading source or executing project
+scripts. Local checks require this Mac and Docker Desktop to stay running; they do not provide
+shared hosted execution. Mission and check records pin the execution backend displayed at consent,
+and a worker will not pick up attempts authorized for another backend.
 
 ## Source and network boundaries
 
@@ -45,7 +58,12 @@ before-text fail. Executable file permissions are preserved, and the changed tex
 the exact retained patch. Secret/generated paths are excluded and recognized credential patterns rejected;
 this is not an exhaustive secret scanner. Keep credentials out of committed source.
 
-A sandbox has two vCPUs/4 GB, a fixed ten-minute lifetime, no published ports and no persistence.
+A Vercel sandbox has two vCPUs/4 GB; the local Docker sandbox has four vCPUs/3 GB.
+Local project commands have a five-minute deadline. Frozen dependency installation may use
+up to 7.5 minutes of the same ten-minute sandbox lifetime; the remaining total lifetime still
+caps every command. Timed-out commands retain bounded, redacted output and never imply that
+later checks ran.
+Both backends have no published ports and no persistence.
 Vercel and GitHub tokens remain outside the VM. First only package manifests/lockfiles are uploaded.
 Dependency installation has npm-registry-only outbound access, disabled package lifecycle scripts,
 and disabled pnpmfile hooks. Then outbound access is denied before the full patched source is

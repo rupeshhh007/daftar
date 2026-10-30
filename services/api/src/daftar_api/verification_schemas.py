@@ -12,6 +12,7 @@ from daftar_api.schemas import ApiModel
 class VerificationCreate(ApiModel):
     idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     source_transfer_approved: Literal[True]
+    execution_backend: Literal["vercel", "local_docker"] = "vercel"
 
 
 class VerificationCheck(ApiModel):
@@ -35,6 +36,7 @@ class VerificationResponse(ApiModel):
     state: Literal["QUEUED", "RUNNING", "PASSED", "FAILED", "CANCELLED", "INTERRUPTED"]
     phase: str
     patch_digest: str
+    execution_backend: Literal["vercel", "local_docker"] = "vercel"
     checks: list[VerificationCheck]
     artifacts: list[VerificationArtifactSummary] = Field(default_factory=list)
     error_code: str | None
@@ -50,6 +52,7 @@ class VerificationSummary(ApiModel):
 
 
 class VerificationStatus(ApiModel):
+    execution_backend: Literal["vercel", "local_docker"] = "vercel"
     configured: bool
     worker_online: bool
     latest: VerificationResponse | None

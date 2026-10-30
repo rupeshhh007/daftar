@@ -39,6 +39,18 @@ describe("Mission task evidence", () => {
     expect(teamBuildApi.review).toHaveBeenCalledWith("build-1", plan.tasks[0].id, 0, { verified: true, evidence: "Checked responsive rendering in a browser", expected_revision: 0 });
     expect(screen.getByText("1/1 verified")).toBeVisible();
   });
+  it("ticks agent-supported evidence with distinct provenance and permits reopening", async () => {
+    vi.mocked(teamBuildApi.progress).mockResolvedValue({ ...progress, tasks: [{ ...progress.tasks[0], criteria: [{ ...progress.tasks[0].criteria[0], status: "REVIEWED", agent_review_id: "agent-review-1", evidence: "Inspected changed implementation and passing checks" }] }] });
+    render(view());
+    const checkbox = await screen.findByRole("checkbox", { name: "Reopen: Chart remains readable" });
+    expect(checkbox).toBeChecked();
+    expect(screen.getByText("1/1 reviewed")).toBeVisible();
+    expect(screen.getByText("Reviewed by agent")).toBeVisible();
+    fireEvent.click(checkbox);
+    fireEvent.change(screen.getByLabelText("Reason for reopening"), { target: { value: "The reviewed change misses a required behavior" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+    await waitFor(() => expect(teamBuildApi.review).toHaveBeenCalledWith("build-1", plan.tasks[0].id, 0, expect.objectContaining({ verified: false })));
+  });
   it("does not offer owner verification to a member", async () => {
     state.role = "member"; render(view());
     expect(await screen.findByRole("checkbox")).toBeDisabled();

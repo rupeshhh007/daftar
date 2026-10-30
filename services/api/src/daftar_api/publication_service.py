@@ -5,6 +5,7 @@ import json
 import uuid
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from daftar_api import github_provider as github
@@ -15,7 +16,15 @@ from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
 from daftar_api.github_api import linked_repository
-from daftar_api.models import BuildPublication, Plan, Project, ProjectRepository, Run, TeamBuild
+from daftar_api.models import (
+    BuildAgentReview,
+    BuildPublication,
+    Plan,
+    Project,
+    ProjectRepository,
+    Run,
+    TeamBuild,
+)
 from daftar_api.publication_schemas import PublicationPreview, PublicationResponse
 from daftar_api.schemas import EventPayload
 from daftar_api.task_progress import latest_build, task_progress
@@ -89,6 +98,39 @@ def write_access(db: Session, project: Project, token: str) -> tuple[Any, str]:
     )
 
 
+def require_task_acceptance(db: Session, build: TeamBuild) -> None:
+    plan = db.get(Plan, build.plan_id)
+    assert plan is not None
+    check = latest_check(db, build.id)
+    review = (
+        db.scalar(select(BuildAgentReview).where(BuildAgentReview.verification_id == check.id))
+        if check
+        else None
+    )
+    if (
+        not review
+        or review.state != "COMPLETED"
+        or not review.assessment
+        or review.assessment.get("verdict") != "PASS"
+        or review.patch_digest != hashlib.sha256(build.patch.encode()).hexdigest()
+    ):
+        raise ApiError(
+            409,
+            "PUBLICATION_AGENT_REVIEW_REQUIRED",
+            "Independent reviewer approval is required before creating a draft PR",
+        )
+    progress = task_progress(db, plan)
+    criteria = [criterion for task in progress.tasks for criterion in task.criteria]
+    if not criteria or any(
+        criterion.status not in {"VERIFIED", "REVIEWED"} for criterion in criteria
+    ):
+        raise ApiError(
+            409,
+            "PUBLICATION_REVIEW_REQUIRED",
+            "Review all task criteria before creating a draft PR",
+        )
+
+
 def preview(db: Session, build: TeamBuild, user_id: uuid.UUID) -> PublicationPreview:
     approved_build_context(db, build.plan_id, "Review this patch for publication")
     current = latest_build(db, build.plan_id)
@@ -116,16 +158,33 @@ def preview(db: Session, build: TeamBuild, user_id: uuid.UUID) -> PublicationPre
     progress = task_progress(db, plan)
     total = sum(len(task.criteria) for task in progress.tasks)
     verified = sum(c.status == "VERIFIED" for task in progress.tasks for c in task.criteria)
+    agent_reviewed = sum(c.status == "REVIEWED" for task in progress.tasks for c in task.criteria)
     checks = ", ".join(str(c["label"]) for c in check.checks)
     run = db.get(Run, plan.run_id)
     assert run
     title = (run.title or project.name)[:120]
+    review = db.scalar(select(BuildAgentReview).where(BuildAgentReview.verification_id == check.id))
+    reviewed = bool(
+        review
+        and review.state == "COMPLETED"
+        and review.patch_digest == digest
+        and review.assessment
+        and review.assessment.get("verdict") == "PASS"
+    )
+    summary = (
+        str(review.assessment.get("summary", ""))
+        if reviewed and review and review.assessment
+        else build.summary or ""
+    )
+    report_label = "Independent review" if reviewed else "Source proposal before verification"
     body = (
-        f"Source proposal before verification:\n{(build.summary or '')[:3000]}\n\n"
+        f"{report_label}:\n{summary[:3000]}\n\n"
         f"Mission: `{plan.run_id}`\nPlan: `{plan.id}`\n"
         f"Base: `{build.base_commit}`\nPatch SHA-256: `{digest}`\n\n"
         f"Isolated checks passed: {checks}.\n"
-        f"Human acceptance: {verified}/{total} criteria verified.\n\n"
+        f"Human acceptance: {verified}/{total} criteria verified.\n"
+        f"Agent review: {agent_reviewed}/{total} criteria supported by source "
+        "and check evidence.\n\n"
         "Draft for review. Passing scripts and isolated root-route screenshots do not establish "
         "all product acceptance criteria. Daftar does not merge or directly deploy this PR. "
         "Existing repository CI and preview deployments may run when the branch or PR is created."

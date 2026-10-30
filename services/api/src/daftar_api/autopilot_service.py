@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 
 from daftar_api.domain import EventType
 from daftar_api.events import append_run_event
-from daftar_api.models import MissionAutopilot, Plan, TeamBuild, TeamVerification
+from daftar_api.models import BuildAgentReview, MissionAutopilot, Plan, TeamBuild, TeamVerification
 from daftar_api.schemas import EventPayload
+from daftar_api.task_execution import stop_task_executions
 from daftar_api.team_build_service import build_event
 from daftar_api.verification_service import verification_event
 
@@ -77,6 +78,7 @@ def queue_build(
         requested_by=row.requested_by,
         idempotency_key=f"autopilot-{row.id}-{iteration}",
         state="QUEUED",
+        parallel_tasks=row.parallel_tasks,
         provider_policy=deepcopy(
             parent.provider_policy if reuse and parent else row.provider_policy
         ),
@@ -96,6 +98,7 @@ def queue_build(
             parent.summary,
         )
         build.changes, build.task_results = deepcopy(parent.changes), deepcopy(parent.task_results)
+        build.source_inspections = deepcopy(parent.source_inspections)
     db.flush()
     build_event(
         db,
@@ -118,6 +121,17 @@ def queue_build(
 
 def stop_children(db: Session, row: MissionAutopilot) -> None:
     for child in attempts(db, row.id):
+        reviews = db.scalars(
+            select(BuildAgentReview)
+            .where(
+                BuildAgentReview.build_id == child.id,
+                BuildAgentReview.state.in_(["QUEUED", "RUNNING"]),
+            )
+            .with_for_update()
+        ).all()
+        for review in reviews:
+            review.state, review.lease_token, review.lease_until = "CANCELLED", None, None
+
         # Child workers lock their row when committing; fences prevent late results.
         build = db.scalar(
             select(TeamBuild)
@@ -128,6 +142,7 @@ def stop_children(db: Session, row: MissionAutopilot) -> None:
         assert build is not None
         if build.state in {"QUEUED", "GENERATING"}:
             build.state, build.lease_token, build.lease_until = "CANCELLED", None, None
+            stop_task_executions(db, build.id)
             build_event(
                 db, build, EventType.BUILD_CANCELLED, "Autopilot stopped this source attempt."
             )

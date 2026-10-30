@@ -66,6 +66,37 @@ def failure(code: str, message: str) -> ProviderError:
 def response_failure(error: Any) -> ProviderError:
     """Classify documented protocol codes without exposing provider messages or source."""
     info = error.get("codexErrorInfo") if isinstance(error, dict) else None
+    if isinstance(info, dict):
+        for kind in (
+            "httpConnectionFailed",
+            "responseStreamConnectionFailed",
+            "responseStreamDisconnected",
+            "responseTooManyFailedAttempts",
+        ):
+            detail = info.get(kind)
+            if not isinstance(detail, dict):
+                continue
+            status = detail.get("httpStatusCode")
+            if status in (401, 403):
+                return failure(
+                    "REAUTHENTICATION_REQUIRED", "Reconnect the selected ChatGPT account"
+                )
+            if status == 429:
+                return ProviderError(
+                    "CODEX_RATE_LIMITED", "Codex is temporarily rate limited", transient=True
+                )
+            if isinstance(status, int) and 500 <= status <= 599:
+                return ProviderError(
+                    "CODEX_SERVICE_UNAVAILABLE",
+                    "Codex is temporarily unavailable; retry this attempt later",
+                    transient=True,
+                )
+            if kind != "httpConnectionFailed":
+                return ProviderError(
+                    "CODEX_STREAM_INTERRUPTED",
+                    "Codex response was interrupted; the incomplete proposal was discarded",
+                    transient=True,
+                )
     if info in ("usageLimitExceeded", "sessionBudgetExceeded"):
         return failure(
             "CODEX_USAGE_UNAVAILABLE", "The selected ChatGPT account has reached its usage limit"

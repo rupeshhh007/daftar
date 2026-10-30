@@ -9,8 +9,8 @@ const state = vi.hoisted(() => ({ role: "owner" }));
 vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ workspace: { id: "workspace-1", role: state.role } }) }));
 vi.mock("../components/VerificationPanel", () => ({ VerificationPanel: () => <div>Check evidence fixture</div> }));
 vi.mock("../components/DiffViewer", () => ({ DiffViewer: ({ diffText }: { diffText: string }) => <pre>{diffText}</pre> }));
-const running: Autopilot = { id: "auto-1", plan_id: "plan-1", state: "BUILDING", phase: "Generating attempt 1 of 2", max_attempts: 2, created_at: "2026-10-26T12:00:00Z", attempts: [{ build_id: "build-1", iteration: 1, build_state: "GENERATING", verification_id: null, verification_state: null }] };
-const ready: AutopilotStatus = { configured: true, worker_online: true, latest: null };
+const running: Autopilot = { parallel_tasks: true, execution_backend: "vercel", id: "auto-1", plan_id: "plan-1", state: "BUILDING", phase: "Generating attempt 1 of 2", max_attempts: 2, created_at: "2026-10-26T12:00:00Z", attempts: [{ build_id: "build-1", iteration: 1, build_state: "GENERATING", verification_id: null, verification_state: null }] };
+const ready: AutopilotStatus = { execution_backend: "vercel", configured: true, worker_online: true, latest: null };
 function view() { return <MemoryRouter><MissionAutopilot planId="plan-1" missionId="mission-1" /></MemoryRouter>; }
 
 describe("Mission autopilot", () => {
@@ -31,7 +31,7 @@ describe("Mission autopilot", () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
     expect(await screen.findByText("Generating attempt 1 of 2")).toBeVisible();
-    expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan");
+    expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan", "vercel", true);
     expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
   });
   it("opens retained changes and switches attempts inside the mission", async () => {
@@ -58,8 +58,17 @@ describe("Mission autopilot", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
     await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith(
-      "plan-1", expect.any(String), 2, "gemini_subscription",
+      "plan-1", expect.any(String), 2, "gemini_subscription", "vercel", true,
     ));
+  });
+  it("shows and binds local Docker before starting", async () => {
+    vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, execution_backend: "local_docker" });
+    render(view());
+    fireEvent.click(await screen.findByRole("button", { name: /^Start$/ }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Docker on this Mac");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
+    await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan", "local_docker", true));
   });
   it("lets the owner stop active work", async () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });
@@ -94,4 +103,35 @@ describe("Mission autopilot", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh mission" }));
     expect(await screen.findByText("Ready")).toBeVisible();
   });
+});
+
+it("shows the independent reviewer findings for the selected attempt", async () => {
+  vi.spyOn(autopilotApi, "status").mockResolvedValue({ ...ready, latest: { ...running, state: "NEEDS_INPUT", attempts: [{ ...running.attempts[0], review: { id: "review-1", state: "COMPLETED", error_message: null, assessment: { verdict: "REQUEST_CHANGES", summary: "The submitted implementation misses input validation", findings: [{ path: "src/index.ts", problem: "Invalid input is accepted without validation", requested_change: "Validate input before applying the operation" }], remaining_requirements: [] } } }] } });
+  render(view());
+  expect(await screen.findByText("The submitted implementation misses input validation")).toBeVisible();
+  expect(screen.getByText("Validate input before applying the operation")).toBeVisible();
+});
+
+it("shows the reviewed delivery summary before the owner's final PR decision", async () => {
+  vi.spyOn(autopilotApi, "status").mockResolvedValue({ ...ready, latest: { ...running, state: "REVIEW", phase: "Ready for owner decision", attempts: [{ ...running.attempts[0], build_state: "REVIEW", verification_state: "PASSED", review: { id: "review-1", state: "COMPLETED", error_message: null, assessment: { verdict: "PASS", summary: "Independent fixture review passed", findings: [], remaining_requirements: [], criteria: [] } } }] } });
+  vi.spyOn(teamBuildApi, "get").mockResolvedValue({ id: "build-1", summary: "Escaped the apostrophe while preserving the rendered wording.", changes: [{ path: "app/page.tsx", before: "old", after: "new" }] } as TeamBuild);
+  render(view());
+  expect(await screen.findByRole("region", { name: "Delivery summary" })).toHaveTextContent("Independent fixture review passed");
+  expect(screen.queryByText("Escaped the apostrophe while preserving the rendered wording.")).not.toBeInTheDocument();
+  expect(screen.getByText("app/page.tsx")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Review draft PR" })).toBeVisible();
+  expect(autopilotApi.start).not.toHaveBeenCalled();
+});
+
+it("retries only a failed reviewer without starting generation or execution again", async () => {
+  state.role = "owner";
+  const failed: Autopilot = { ...running, state: "NEEDS_INPUT", phase: "Review could not complete", attempts: [{ ...running.attempts[0], build_state: "REVIEW", verification_state: "PASSED", review: { id: "review-1", state: "FAILED", assessment: null, error_message: "Independent review could not complete" } }] };
+  vi.spyOn(autopilotApi, "status").mockResolvedValue({ ...ready, latest: failed });
+  const retry = vi.spyOn(autopilotApi, "retryReview").mockResolvedValue({ ...failed, state: "CHECKING" });
+  const start = vi.spyOn(autopilotApi, "start").mockResolvedValue(running);
+  start.mockClear();
+  render(view());
+  fireEvent.click(await screen.findByRole("button", { name: "Retry review" }));
+  await waitFor(() => expect(retry).toHaveBeenCalledWith("plan-1", "auto-1"));
+  expect(start).not.toHaveBeenCalled();
 });

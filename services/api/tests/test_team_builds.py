@@ -84,6 +84,16 @@ def build_team(github_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch) ->
         if schema is BuildFileSelection:
             value = BuildFileSelection(paths=["src/index.ts"])
         else:
+            with SessionLocal() as db:
+                active = db.scalar(select(TeamBuild).where(TeamBuild.state == "GENERATING"))
+                assert active and active.source_inspections
+                inspection = active.source_inspections[0]
+                assert inspection["path"] == "src/index.ts"
+                assert inspection["commit"] == SHA
+                assert inspection["content"] == "<script>alert('escaped')</script>"
+                assert inspection["supplied_content"] == inspection["content"]
+                read_at = datetime.fromisoformat(inspection["read_before_generation_at"])
+                assert read_at <= datetime.now(UTC)
             value = GeneratedChanges(
                 summary="Actual proposed source changes; tests not run.",
                 files=[{"path": "src/index.ts", "content": "export const corrected = true;\n"}],
@@ -123,6 +133,7 @@ def test_real_persisted_changes_pinned_source_and_tenant_controls(
     assert result["changes"][0]["before"] == "<script>alert('escaped')</script>"
     assert result["changes"][0]["after"] == "export const corrected = true;\n"
     assert result["tests"] == "not_run" and result["published"] is False
+    assert "source_inspections" not in result
     assert "diff --git" in result["patch"]
     assert "patch" not in owner.get(f"/api/v1/projects/{pid}/builds").json()["items"][0]
     assert state["model_calls"] == ["BuildFileSelection", "GeneratedChanges"]

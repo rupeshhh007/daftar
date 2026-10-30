@@ -9,8 +9,17 @@ import pytest
 from daftar_api import github_provider as github
 from daftar_api.db import SessionLocal
 from daftar_api.errors import ApiError
-from daftar_api.models import BuildPublication, ProjectRepository, TeamBuild, TeamVerification
+from daftar_api.models import (
+    BuildAgentReview,
+    BuildPublication,
+    Plan,
+    ProjectRepository,
+    TaskCriterionReview,
+    TeamBuild,
+    TeamVerification,
+)
 from daftar_worker.publication_worker import PublicationWorker
+from sqlalchemy import select
 from test_github import github_team as github_team
 from test_team import team_clients as team_clients
 from test_team_builds import build_team as build_team
@@ -36,6 +45,37 @@ def publishing(
             checks=[{"label": "build", "command": ["fixture"], "exit_code": 0}],
         )
         db.add(check)
+        plan = db.get(Plan, build.plan_id)
+        assert plan is not None
+        for task in plan.tasks:
+            for index in range(len(task.acceptance_criteria)):
+                db.add(
+                    TaskCriterionReview(
+                        build_id=build.id,
+                        task_id=task.id,
+                        criterion_index=index,
+                        verified=True,
+                        evidence="Explicit verified test evidence",
+                        reviewed_by=build.requested_by,
+                        revision=1,
+                    )
+                )
+        db.flush()
+        db.add(
+            BuildAgentReview(
+                build_id=build.id,
+                verification_id=check.id,
+                patch_digest=check.patch_digest,
+                provider_policy=build.provider_policy or {},
+                state="COMPLETED",
+                assessment={
+                    "verdict": "PASS",
+                    "summary": "Explicit independent review fixture",
+                    "findings": [],
+                    "remaining_requirements": [],
+                },
+            )
+        )
         db.flush()
         payload = {
             "patch_digest": check.patch_digest,
@@ -164,7 +204,7 @@ def test_creates_one_draft_pr_preserves_modes_and_retains_exact_evidence(
     assert engineer["status"] == "IDLE"
     assert engineer["activity"] == "Draft PR created; human review pending"
     assert result["pr_url"] == "https://github.com/octocat/hackathon/pull/23"
-    assert "0/2 criteria verified" in result["body"]
+    assert "2/2 criteria verified" in result["body"]
     assert team[9]["patch_digest"] in result["body"]
     assert len(team[10]["writes"]) == 4
     assert not PublicationWorker(uuid.UUID(team[3])).run_once()
@@ -238,9 +278,11 @@ def test_owner_can_stop_queued_publication_without_repository_writes(
 def test_stale_publication_description_cannot_be_approved(publishing: tuple[Any, ...]) -> None:
     team = publishing
     with SessionLocal() as db, db.begin():
-        build = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
-        assert build
-        build.summary = "Changed generation report fixture"
+        review = db.scalar(
+            select(BuildAgentReview).where(BuildAgentReview.build_id == uuid.UUID(team[7]["id"]))
+        )
+        assert review and review.assessment
+        review.assessment = {**review.assessment, "summary": "Changed final review report fixture"}
     response = team[0].post(url(team), json=team[9])
     assert response.status_code == 409 and team[10]["writes"] == []
 
@@ -264,4 +306,80 @@ def test_publication_keeps_lease_and_worker_presence_alive_during_provider_calls
 
     monkeypatch.setattr(github, "write", write)
     assert PublicationWorker(uuid.UUID(team[3]), presence=seen.set).run_once()
+    assert team[0].get(url(team)).json()["latest"]["state"] == "PUBLISHED"
+
+
+def test_publication_requires_review_and_stops_if_a_review_is_reopened(
+    publishing: tuple[Any, ...],
+) -> None:
+    from sqlalchemy import select
+
+    team = publishing
+    with SessionLocal() as db, db.begin():
+        review = db.scalar(
+            select(TaskCriterionReview)
+            .where(TaskCriterionReview.build_id == uuid.UUID(team[7]["id"]))
+            .order_by(TaskCriterionReview.task_id, TaskCriterionReview.criterion_index)
+        )
+        assert review
+        key = (review.build_id, review.task_id, review.criterion_index)
+        review.verified = False
+    status = team[0].get(url(team)).json()
+    assert status["preview"] is not None
+    assert not status["writable"] and "Review all task criteria" in status["reason"]
+    response = team[0].post(url(team), json=team[9])
+    assert response.status_code == 409
+    assert not team[10]["writes"]
+    with SessionLocal() as db, db.begin():
+        review = db.get(TaskCriterionReview, key)
+        assert review
+        review.verified = True
+    team[9]["approval_digest"] = team[0].get(url(team)).json()["preview"]["approval_digest"]
+    queue(team)
+    with SessionLocal() as db, db.begin():
+        review = db.get(TaskCriterionReview, key)
+        assert review
+        review.verified = False
+    assert PublicationWorker(uuid.UUID(team[3])).run_once()
+    result = team[0].get(url(team)).json()["latest"]
+    assert result["state"] == "NEEDS_INPUT" and not team[10]["writes"]
+    assert team[0].post(url(team) + "/resume", json=team[9]).status_code == 409
+    assert not team[10]["writes"]
+
+
+def test_agent_supported_acceptance_enables_final_owner_pr_decision(
+    publishing: tuple[Any, ...],
+) -> None:
+    from sqlalchemy import delete, select
+
+    team = publishing
+    with SessionLocal() as db, db.begin():
+        build = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
+        assert build
+        db.execute(delete(TaskCriterionReview).where(TaskCriterionReview.build_id == build.id))
+        review = db.scalar(select(BuildAgentReview).where(BuildAgentReview.build_id == build.id))
+        assert review and review.assessment
+        review.assessment = {
+            **review.assessment,
+            "criteria": [
+                {
+                    "task_id": task["task_id"],
+                    "index": item["index"],
+                    "status": "SUPPORTED",
+                    "evidence": "Inspected implementation against the passing build evidence",
+                    "files": ["src/index.ts"],
+                    "checks": ["build"],
+                }
+                for task in build.task_results
+                for item in task["criteria"]
+            ],
+        }
+    status = team[0].get(url(team)).json()
+    assert status["writable"] is True
+    assert "Agent review: 2/2" in status["preview"]["body"]
+    assert "Human acceptance: 0/2" in status["preview"]["body"]
+    assert not team[10]["writes"]
+    team[9]["approval_digest"] = status["preview"]["approval_digest"]
+    queue(team)
+    assert PublicationWorker(uuid.UUID(team[3])).run_once()
     assert team[0].get(url(team)).json()["latest"]["state"] == "PUBLISHED"

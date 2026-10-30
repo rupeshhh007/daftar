@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VerificationPanel } from "../components/VerificationPanel";
 import { verificationApi, type Verification, type VerificationStatus } from "../api/verificationClient";
 
-const queued: Verification = { id: "verification-1", build_id: "build-1", state: "QUEUED", phase: "Queued", patch_digest: "a".repeat(64), checks: [], error_code: null, error_message: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
-const ready: VerificationStatus = { configured: true, worker_online: true, latest: null, history: [] };
+const queued: Verification = { execution_backend: "vercel", id: "verification-1", build_id: "build-1", state: "QUEUED", phase: "Queued", patch_digest: "a".repeat(64), checks: [], error_code: null, error_message: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+const ready: VerificationStatus = { execution_backend: "vercel", configured: true, worker_online: true, latest: null, history: [] };
 const onChange = vi.fn();
 
 describe("Isolated checks", () => {
@@ -12,6 +12,15 @@ describe("Isolated checks", () => {
     vi.restoreAllMocks(); onChange.mockClear();
     vi.spyOn(verificationApi, "status").mockResolvedValue(ready);
     vi.spyOn(verificationApi, "launch").mockResolvedValue(queued);
+  });
+  it("distinguishes a timed-out command from one that never started", async () => {
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: { ...queued, state: "FAILED", checks: [
+      { label: "build", command: ["npm", "run", "build"], command_id: "command-1", exit_code: null, log: "" },
+      { label: "browser", command: ["node", "audit.mjs"], command_id: null, exit_code: null, log: "" },
+    ] } });
+    render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} />);
+    expect(await screen.findByText("Stopped")).toBeVisible();
+    expect(screen.getByText("Not run")).toBeVisible();
   });
   it("requires explicit source-transfer consent before starting actual execution", async () => {
     render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);
@@ -23,7 +32,16 @@ describe("Isolated checks", () => {
     expect(verificationApi.launch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("checkbox", { name: "Allow source transfer and execution" }));
     fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() => expect(verificationApi.launch).toHaveBeenCalledWith("build-1", expect.any(String)));
+    await waitFor(() => expect(verificationApi.launch).toHaveBeenCalledWith("build-1", expect.any(String), "vercel"));
+  });
+  it("names and binds the local execution destination", async () => {
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, execution_backend: "local_docker" });
+    render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Run checks" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Docker container on this Mac");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow source transfer and execution" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Run checks" }).at(-1)!);
+    await waitFor(() => expect(verificationApi.launch).toHaveBeenCalledWith("build-1", expect.any(String), "local_docker"));
   });
   it("opens retained viewport evidence with bounded zoom and returns to the mission", async () => {
     vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: { ...queued, state: "PASSED", artifacts: [{ id: "image-1", label: "Mobile", width: 390, height: 2000 }] } });

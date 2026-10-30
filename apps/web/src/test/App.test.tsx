@@ -139,6 +139,20 @@ describe("Daftar App Navigation & Visual Layout", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not declare the Office offline while its first connection is pending", async () => {
+    const { api } = await import("../api/client");
+    const health = vi.spyOn(api, "health").mockImplementation(() => new Promise(() => {}));
+    try {
+      window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office");
+      render(<App />);
+      await screen.findByRole("button", { name: "Open in new window" });
+      expect(screen.queryByText(/API Offline/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Backend offline/i)).not.toBeInTheDocument();
+    } finally {
+      health.mockRestore();
+    }
+  });
+
   it("exits preview cleanly from office route without fixture reentry across rerender", async () => {
     window.history.pushState(
       {},
@@ -165,7 +179,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     rerender(<App />);
     expect(screen.queryByText(/SAMPLE PREVIEW MODE/i)).not.toBeInTheDocument();
     expect(window.location.search).not.toContain("preview=true");
-    expect(screen.getByText(/API Offline \(0 active\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/API Offline \(0 active\)/i)).toBeInTheDocument();
   });
 
   it("distinguishes API connected, 2 agent roles enabled, 0 active when backend has no active run", async () => {

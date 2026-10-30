@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ArrowRight, ArrowLeft, RefreshCw, Github } from "lucide-react";
 import { teamApi, TeamRequestError } from "../api/teamClient";
+import { markOAuthDeparture } from "../api/authNavigation";
 import { useAuth } from "../context/AuthContext";
 import { SubsectionArt } from "../components/SubsectionArt";
 
@@ -33,7 +34,9 @@ export function SignInPage({ initialError }: { initialError?: string }) {
     return () => window.removeEventListener("pageshow", restored);
   }, []);
   const returnTo =
-    location.pathname === "/join" ? `/join${location.hash}` : "/app";
+    location.pathname === "/join" ? `/join${location.hash}`
+      : location.pathname.startsWith("/app")
+        ? `${location.pathname}${location.search}${location.hash}` : "/app";
   useEffect(() => {
     let active = true;
     void teamApi
@@ -60,6 +63,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
         !target.pathname.endsWith("/auth/v1/authorize")
       )
         throw new Error("Couldn’t start GitHub sign-in.");
+      markOAuthDeparture();
       window.location.assign(target.href);
     } catch (cause) {
       setError(

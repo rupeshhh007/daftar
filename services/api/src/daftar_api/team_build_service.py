@@ -46,7 +46,14 @@ def configured(workspace_id: uuid.UUID) -> bool:
     )
 
 
-def build_event(db: Session, build: TeamBuild, kind: EventType, message: str) -> None:
+def build_event(
+    db: Session,
+    build: TeamBuild,
+    kind: EventType,
+    message: str,
+    *,
+    task_id: uuid.UUID | None = None,
+) -> None:
     plan = db.get(Plan, build.plan_id)
     if plan:
         append_run_event(
@@ -56,6 +63,7 @@ def build_event(db: Session, build: TeamBuild, kind: EventType, message: str) ->
             EventPayload(
                 plan_id=plan.id,
                 build_id=build.id,
+                task_id=task_id,
                 message=message,
                 role=AgentRole.ENGINEER,
                 provider_id=(build.provider_policy or {}).get("provider_id"),

@@ -29,6 +29,7 @@ def test_browser_evidence_is_private_and_runtime_installs_before_source_upload(
         "src/index.ts": b"new",
     }
     monkeypatch.setattr(VerificationWorker, "source", lambda *_: SourceBundle(files, set()))
+
     class BrowserExecutor(module.VercelExecutor):
         def upload(
             self,
@@ -94,8 +95,12 @@ def test_browser_runtime_failure_does_not_trigger_a_source_repair(
 
     class FailedBrowser(module.VercelExecutor):
         def upload(
-            self, session: str, files: dict[str, bytes], *,
-            executable_paths: set[str] | None = None, cwd: str = "/vercel",
+            self,
+            session: str,
+            files: dict[str, bytes],
+            *,
+            executable_paths: set[str] | None = None,
+            cwd: str = "/vercel",
         ) -> None:
             pass
 

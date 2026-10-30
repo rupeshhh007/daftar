@@ -37,6 +37,7 @@ def verification_team(
         stored = db.get(TeamBuild, uuid.UUID(build["id"]))
         assert stored is not None
         stored.patch = patch_for(stored.changes)
+        stored.source_inspections = [{"path": "src/index.ts", "fixture": True}]
     state: dict[str, Any] = {"calls": [], "failure": False, "cancel": False}
     files = {
         "package.json": json.dumps(
@@ -68,6 +69,10 @@ def verification_team(
             return "cmd_fixture"
 
         def wait(self, session: str, command: str, cancelled: Any) -> int:
+            if state.get("timeout"):
+                from daftar_worker.docker_executor import DockerCommandTimeout
+
+                raise DockerCommandTimeout(b"Dependency fixture timeout. bearer fixture-private")
             if state.get("revoke"):
                 build_team[5]["selected"] = False
             if state["cancel"]:
@@ -112,6 +117,10 @@ def test_office_verification_reports_real_phase_and_expired_workers(
 
     assert verifier()["status"] == "IDLE"
     assert verifier()["display_name"] == "Verification"
+    roster = team[1].get(f"/api/v1/projects/{team[4]}/agents").json()["agents"]
+    engineer = next(item for item in roster if item["role"] == "ENGINEER")
+    assert engineer["status"] == "IDLE"
+    assert engineer["activity"] == "Patch handed to verification"
     with SessionLocal() as db, db.begin():
         row = db.get(TeamVerification, uuid.UUID(attempt["id"]))
         assert row is not None
@@ -188,6 +197,20 @@ def test_failed_command_stops_remaining_checks_and_releases_sandbox(
     assert verification_team[8]["calls"][-1][0] == "stop"
 
 
+def test_command_timeout_retains_diagnostics_without_claiming_check_completion(
+    verification_team: tuple[Any, ...],
+) -> None:
+    created = launch(verification_team)
+    verification_team[8]["timeout"] = True
+    assert VerificationWorker().run_once()
+    result = verification_team[0].get(f"/api/v1/team-verifications/{created['id']}").json()
+    assert result["state"] == "FAILED" and result["error_code"] == "EXECUTION_COMMAND_TIMEOUT"
+    assert result["checks"][0]["exit_code"] is None
+    assert result["checks"][0]["log"] == "Dependency fixture timeout. bearer [REDACTED]"
+    assert result["checks"][1]["exit_code"] is None
+    assert verification_team[8]["calls"][-1] == ("stop", "sbx_fixture")
+
+
 def test_cancel_fences_inflight_results_and_stops_the_sandbox(
     verification_team: tuple[Any, ...],
 ) -> None:
@@ -227,3 +250,38 @@ def test_revoked_github_access_blocks_full_source_upload(
     uploads = [value for kind, value in verification_team[8]["calls"] if kind == "upload"]
     assert len(uploads) == 1 and "src/index.ts" not in uploads[0]
     assert verification_team[8]["calls"][-1] == ("stop", "sbx_fixture")
+
+
+def test_execution_destination_is_bound_to_consent(
+    verification_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    team = verification_team
+    url = f"/api/v1/team-builds/{team[7]['id']}/verification"
+    monkeypatch.setenv("DAFTAR_EXECUTION_BACKEND", "local_docker")
+    get_settings.cache_clear()
+    assert team[0].get(url).json()["worker_online"] is False
+    payload = {"idempotency_key": "destination-fixture", "source_transfer_approved": True}
+    response = team[0].post(url, json=payload)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EXECUTION_BACKEND_CHANGED"
+    with SessionLocal() as db, db.begin():
+        presence = db.get(BuildWorkerPresence, uuid.UUID(team[3]))
+        assert presence is not None
+        presence.execution_backend = "local_docker"
+    response = team[0].post(url, json={**payload, "execution_backend": "local_docker"})
+    assert response.status_code == 200, response.text
+    assert response.json()["execution_backend"] == "local_docker"
+    assert team[0].post(url, json=payload).status_code == 409
+    get_settings.cache_clear()
+
+
+def test_worker_does_not_claim_attempt_for_another_backend(
+    verification_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    team = verification_team
+    launch(team)
+    monkeypatch.setenv("DAFTAR_EXECUTION_BACKEND", "local_docker")
+    get_settings.cache_clear()
+    worker = VerificationWorker()
+    assert worker.claim() is None
+    get_settings.cache_clear()

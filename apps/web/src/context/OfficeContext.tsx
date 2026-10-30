@@ -30,6 +30,7 @@ interface OfficeContextValue {
   reducedMotion: boolean;
   isApprovalPending: boolean;
   activeRunId: string | null;
+  liveRunId: string | null;
   cameraState: CameraState | null;
   setCameraState: (camera: CameraState) => void;
   selectAgent: (agentId: string | null) => void;
@@ -254,6 +255,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         reducedMotion,
         isApprovalPending,
         activeRunId,
+        liveRunId: roster?.find(agent => agent.status === "ACTIVE" && agent.active_run_id)?.active_run_id ?? null,
         cameraState,
         setCameraState,
         selectAgent,

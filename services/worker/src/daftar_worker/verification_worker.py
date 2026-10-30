@@ -34,6 +34,7 @@ from daftar_worker.browser_verification import (
     browser_command,
     validate_report,
 )
+from daftar_worker.docker_executor import DockerCommandTimeout, DockerExecutor
 from daftar_worker.execution_provider import (
     SourceBundle,
     archive_sources,
@@ -52,16 +53,20 @@ class VerificationWorker:
         self.workspace_id = self.settings.planning_workspace_id
         if self.workspace_id is None or not configured(self.workspace_id):
             raise RuntimeError("Configure isolated execution for one authorized workspace")
-        assert (
-            self.settings.execution_vercel_token
-            and self.settings.execution_vercel_team_id
-            and self.settings.execution_vercel_project_id
-        )
-        self.executor = VercelExecutor(
-            self.settings.execution_vercel_token.get_secret_value(),
-            self.settings.execution_vercel_team_id,
-            self.settings.execution_vercel_project_id,
-        )
+        self.executor: DockerExecutor | VercelExecutor
+        if self.settings.execution_backend == "local_docker":
+            self.executor = DockerExecutor()
+        else:
+            assert (
+                self.settings.execution_vercel_token
+                and self.settings.execution_vercel_team_id
+                and self.settings.execution_vercel_project_id
+            )
+            self.executor = VercelExecutor(
+                self.settings.execution_vercel_token.get_secret_value(),
+                self.settings.execution_vercel_team_id,
+                self.settings.execution_vercel_project_id,
+            )
         self.stop = threading.Event()
         self.coordinator_enabled = False
 
@@ -72,12 +77,14 @@ class VerificationWorker:
                 workspace_id=self.workspace_id,
                 last_seen=datetime(1970, 1, 1, tzinfo=UTC),
                 execution_last_seen=now,
+                execution_backend=self.settings.execution_backend,
             )
             db.execute(
                 statement.on_conflict_do_update(
                     index_elements=[BuildWorkerPresence.workspace_id],
                     set_={
                         "execution_last_seen": now,
+                        "execution_backend": self.settings.execution_backend,
                         **({"autopilot_last_seen": now} if self.coordinator_enabled else {}),
                     },
                 )
@@ -93,6 +100,7 @@ class VerificationWorker:
                 .where(
                     Project.workspace_id == self.workspace_id,
                     TeamVerification.state == "RUNNING",
+                    TeamVerification.execution_backend == self.settings.execution_backend,
                     TeamVerification.lease_until < datetime.now(UTC),
                 )
                 .with_for_update(of=TeamVerification, skip_locked=True)
@@ -108,6 +116,8 @@ class VerificationWorker:
                 attempt.lease_until = None
                 if attempt.sandbox_id:
                     sessions.append(attempt.sandbox_id)
+                elif self.settings.execution_backend == "local_docker":
+                    sessions.append("local_" + attempt.id.hex)
                 verification_event(
                     db,
                     attempt,
@@ -130,7 +140,9 @@ class VerificationWorker:
                 .join(TeamBuild)
                 .join(Project)
                 .where(
-                    Project.workspace_id == self.workspace_id, TeamVerification.state == "QUEUED"
+                    Project.workspace_id == self.workspace_id,
+                    TeamVerification.state == "QUEUED",
+                    TeamVerification.execution_backend == self.settings.execution_backend,
                 )
                 .order_by(TeamVerification.created_at)
                 .with_for_update(of=TeamVerification, skip_locked=True)
@@ -211,6 +223,7 @@ class VerificationWorker:
         cancelled = threading.Event()
         finished = threading.Event()
         session_id: str | None = None
+        active_check: dict[str, Any] | None = None
         checks: list[dict[str, Any]] = []
 
         def heartbeat() -> None:
@@ -261,6 +274,7 @@ class VerificationWorker:
             }
             self.executor.upload(session_id, manifests)
             for index, check in enumerate(checks):
+                active_check = check
                 if cancelled.is_set() or self.stop.is_set():
                     raise ApiError(409, "EXECUTION_CANCELLED", "Execution was cancelled")
                 if index == 0:
@@ -368,6 +382,9 @@ class VerificationWorker:
                     .with_for_update()
                 )
                 if row and row.state == "RUNNING" and row.lease_token == lease:
+                    if isinstance(exc, DockerCommandTimeout) and active_check is not None:
+                        active_check["log"] = exc.command_log
+                        row.checks = checks
                     row.state = "INTERRUPTED" if cancelled.is_set() else "FAILED"
                     row.phase = "Stopped"
                     row.error_code = code

@@ -3398,7 +3398,7 @@ body {
 .task-body .task-criterion{align-items:flex-start;gap:.75rem}.task-criterion>div{flex:1;min-width:0}
 .criterion-check{display:flex;align-items:center;justify-content:center;width:23px;height:23px;flex:0 0 23px;border:1.5px solid var(--ink);border-radius:5px;background:var(--paper);margin-top:2px}
 .criterion-check[aria-checked=true]{background:var(--yellow)}.criterion-check:disabled{cursor:default}.criterion-check:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-.criterion-status{display:block;font:600 11px/1.5 Inter,sans-serif;margin-top:5px}.criterion-verified{color:#256245}.criterion-not_addressed{color:#9d253c}
+.criterion-status{display:block;font:600 11px/1.5 Inter,sans-serif;margin-top:5px}.criterion-reviewed{color:#2451a4}.criterion-verified{color:#256245}.criterion-not_addressed{color:#9d253c}
 .task-criterion p{font-size:13px;margin:8px 0}.task-criterion code{font-size:12px;overflow-wrap:anywhere}.criterion-evidence{border-left:3px solid #256245;padding-left:10px}
 .task-review-form{display:grid;gap:16px;max-width:600px;padding:28px}.task-review-form h2{font:600 26px Georgia,serif}.task-review-form textarea{min-height:130px;border:1.5px solid var(--ink);padding:12px;border-radius:8px;background:var(--paper);resize:vertical}.task-review-form>div{display:flex;justify-content:flex-end;gap:12px}
 
@@ -3505,3 +3505,16 @@ body {
 .task-body details > summary > svg { transition:transform 160ms ease; }
 .task-body details[open] > summary > svg { transform:rotate(180deg); }
 @media(prefers-reduced-motion:reduce) { .task-body details > summary > svg { transition:none; } }
+
+.engineering-team { margin: 1rem 0; min-width: 0; }
+.engineering-team h3 { font-size: .9rem; margin: 0 0 .65rem; }
+.engineering-team > ol { display: grid; gap: .5rem; list-style: none; padding: 0; }
+.engineering-team details { border: 1px solid var(--studio-line, #38352d); border-radius: .6rem; padding: .65rem; }
+.engineering-team summary { display: flex; align-items: center; gap: .65rem; cursor: pointer; }
+.engineering-team summary > span:first-of-type { flex: 1; min-width: 0; }
+.engineering-team summary strong, .engineering-team summary > span:first-of-type > span { display: block; }
+.engineering-team summary strong { font-size: .78rem; }
+.engineering-team summary > span:first-of-type > span { font-size: .75rem; overflow-wrap: anywhere; }
+.engineering-team summary [role=status] { font-size: .72rem; flex-shrink: 0; }
+.engineering-team .specialist-active { color: #2451a4; font-weight: 700; }
+.engineering-team details > p, .engineering-team code { font-size: .75rem; overflow-wrap: anywhere; }

@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: daftar-team
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: codex/reference-ui-redesign
+    dockerfilePath: ./infrastructure/Dockerfile
+    dockerContext: .
+    autoDeploy: false
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DAFTAR_DEPLOYMENT_MODE
+        value: hosted
+      - key: DAFTAR_DATABASE_URL
+        sync: false
+      - key: DAFTAR_SUPABASE_URL
+        sync: false
+      - key: DAFTAR_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: DAFTAR_AUTH_CALLBACK_URL
+        sync: false
+      - key: DAFTAR_WEB_APP_URL
+        sync: false
+      - key: DAFTAR_CORS_ORIGINS
+        sync: false
+      - key: DAFTAR_SERVICE_ROLES
+        value: api
+      - key: DAFTAR_AUTH_COOKIE_SECURE
+        value: "true"
+      - key: DAFTAR_RUNTIME_CREDENTIAL_BACKEND
+        value: encrypted_database
+      - key: DAFTAR_RUNTIME_PROVIDER_TOKEN_KEY
+        sync: false

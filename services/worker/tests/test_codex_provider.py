@@ -116,7 +116,9 @@ def test_tools_partial_results_and_timeout_fail_closed(
 ) -> None:
     settings, _ = harness
     provider = CodexSourceProvider(
-        settings, token_loader=lambda: "fixture-token", timeout_seconds=0.5
+        settings,
+        token_loader=lambda: "fixture-token",
+        timeout_seconds=0.5 if prompt == "timeout" else 5,
     )
     with pytest.raises(ProviderError) as raised:
         provider._generate(prompt, Result)
@@ -145,6 +147,10 @@ def test_cancellation_does_not_load_credentials(harness: tuple[Settings, Path]) 
         ("unauthorized", "REAUTHENTICATION_REQUIRED"),
         ("contextWindowExceeded", "CODEX_CONTEXT_LIMIT"),
         ({"other": {}}, "CODEX_RESPONSE_FAILED"),
+        ({"httpConnectionFailed": {"httpStatusCode": 403}}, "REAUTHENTICATION_REQUIRED"),
+        ({"httpConnectionFailed": {"httpStatusCode": 429}}, "CODEX_RATE_LIMITED"),
+        ({"httpConnectionFailed": {"httpStatusCode": 503}}, "CODEX_SERVICE_UNAVAILABLE"),
+        ({"responseStreamDisconnected": {"httpStatusCode": None}}, "CODEX_STREAM_INTERRUPTED"),
     ],
 )
 def test_codex_failures_are_actionable_and_do_not_expose_raw_provider_errors(

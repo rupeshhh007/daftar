@@ -13,6 +13,7 @@ const server = spawn(command[0], command.slice(1), {
   env: { ...process.env, PORT: "3000", HOSTNAME: "127.0.0.1" },
 });
 let browser;
+let viewportLabel = "Browser startup";
 const report = [];
 try {
   let ready = false;
@@ -39,6 +40,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(String(error.message).slice(0, 500)));
   for (const [label, width, height] of [["Mobile", 390, 844], ["Tablet", 768, 1024], ["Desktop", 1440, 1000]]) {
+    viewportLabel = label;
     errors.length = 0;
     await page.setViewportSize({ width, height });
     const response = await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle", timeout: 30000 });
@@ -48,7 +50,8 @@ try {
       height: Math.max(document.documentElement.scrollHeight, innerHeight),
     }));
     if (metrics.height > 20000) throw new Error("Page exceeds the screenshot height limit");
-    await page.screenshot({ path: `${root}/screens/${label}.jpg`, type: "jpeg", quality: 80, fullPage: true, timeout: 15000 });
+    await page.screenshot({ path: `${root}/screens/${label}.jpg`, type: "jpeg", quality: 80,
+      fullPage: true, animations: "disabled", caret: "hide", timeout: 45000 });
     report.push({ label, width, height: metrics.height, status: response?.status() ?? 0,
       overflow: metrics.document > metrics.viewport + 1, errors: [...errors] });
   }
@@ -56,7 +59,7 @@ try {
   console.log(JSON.stringify({ route: "/", network: "External services blocked", viewports: report }));
   if (report.some(row => row.status < 200 || row.status >= 400 || row.overflow || row.errors.length)) process.exitCode = 1;
 } catch (error) {
-  console.error(String(error.message).slice(-6000));
+  console.error(`${viewportLabel}: ${String(error.message).slice(-6000)}`);
   try { console.error((await readFile(root + "/server.log", "utf8")).slice(-2000)); } catch {}
   process.exitCode = 1;
 } finally {

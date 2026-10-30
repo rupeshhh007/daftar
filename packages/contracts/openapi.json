@@ -530,6 +530,23 @@
             "title": "Iteration",
             "type": "integer"
           },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/BuildTaskResponse"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
           "verification_id": {
             "anyOf": [
               {
@@ -567,6 +584,15 @@
       "AutopilotCreate": {
         "additionalProperties": false,
         "properties": {
+          "execution_backend": {
+            "default": "vercel",
+            "enum": [
+              "vercel",
+              "local_docker"
+            ],
+            "title": "Execution Backend",
+            "type": "string"
+          },
           "idempotency_key": {
             "maxLength": 100,
             "minLength": 8,
@@ -580,6 +606,11 @@
             "minimum": 1.0,
             "title": "Max Attempts",
             "type": "integer"
+          },
+          "parallel_tasks": {
+            "default": false,
+            "title": "Parallel Tasks",
+            "type": "boolean"
           },
           "provider_id": {
             "default": "chatgpt_plan",
@@ -620,6 +651,15 @@
             "title": "Created At",
             "type": "string"
           },
+          "execution_backend": {
+            "default": "vercel",
+            "enum": [
+              "vercel",
+              "local_docker"
+            ],
+            "title": "Execution Backend",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -628,6 +668,11 @@
           "max_attempts": {
             "title": "Max Attempts",
             "type": "integer"
+          },
+          "parallel_tasks": {
+            "default": false,
+            "title": "Parallel Tasks",
+            "type": "boolean"
           },
           "phase": {
             "title": "Phase",
@@ -669,6 +714,15 @@
           "configured": {
             "title": "Configured",
             "type": "boolean"
+          },
+          "execution_backend": {
+            "default": "vercel",
+            "enum": [
+              "vercel",
+              "local_docker"
+            ],
+            "title": "Execution Backend",
+            "type": "string"
           },
           "latest": {
             "anyOf": [
@@ -740,6 +794,95 @@
           "after"
         ],
         "title": "BuildChange",
+        "type": "object"
+      },
+      "BuildTaskResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "dependencies": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "read_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Read Paths",
+            "type": "array"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "write_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Write Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "ordinal",
+          "title",
+          "state",
+          "active",
+          "dependencies",
+          "read_paths",
+          "write_paths",
+          "summary",
+          "error_message"
+        ],
+        "title": "BuildTaskResponse",
         "type": "object"
       },
       "CapabilityItem": {
@@ -1369,6 +1512,35 @@
       "CriterionProgress": {
         "additionalProperties": false,
         "properties": {
+          "agent_review_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Review Id"
+          },
+          "blocker": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CODE",
+                  "HUMAN",
+                  "EXTERNAL",
+                  "EVIDENCE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocker"
+          },
           "evidence": {
             "anyOf": [
               {
@@ -1436,6 +1608,7 @@
               "UNASSESSED",
               "PROPOSED",
               "NOT_ADDRESSED",
+              "REVIEWED",
               "VERIFIED"
             ],
             "title": "Status",
@@ -3798,6 +3971,188 @@
         "title": "RepositoryResponse",
         "type": "object"
       },
+      "ReviewAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewCriterion"
+            },
+            "maxItems": 3000,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewFinding"
+            },
+            "maxItems": 20,
+            "title": "Findings",
+            "type": "array"
+          },
+          "remaining_requirements": {
+            "items": {
+              "maxLength": 2000,
+              "minLength": 10,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Remaining Requirements",
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 3000,
+            "minLength": 10,
+            "title": "Summary",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "PASS",
+              "REQUEST_CHANGES",
+              "NEEDS_INPUT"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "summary",
+          "findings",
+          "remaining_requirements"
+        ],
+        "title": "ReviewAssessment",
+        "type": "object"
+      },
+      "ReviewCriterion": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Checks",
+            "type": "array"
+          },
+          "evidence": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Evidence",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Files",
+            "type": "array"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "SUPPORTED",
+              "UNSUPPORTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "index",
+          "status",
+          "evidence",
+          "files",
+          "checks"
+        ],
+        "title": "ReviewCriterion",
+        "type": "object"
+      },
+      "ReviewFinding": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "problem": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Problem",
+            "type": "string"
+          },
+          "requested_change": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Requested Change",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "problem",
+          "requested_change"
+        ],
+        "title": "ReviewFinding",
+        "type": "object"
+      },
+      "ReviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "assessment",
+          "error_message"
+        ],
+        "title": "ReviewResponse",
+        "type": "object"
+      },
       "RunCreate": {
         "additionalProperties": false,
         "properties": {
@@ -4977,6 +5332,15 @@
       "VerificationCreate": {
         "additionalProperties": false,
         "properties": {
+          "execution_backend": {
+            "default": "vercel",
+            "enum": [
+              "vercel",
+              "local_docker"
+            ],
+            "title": "Execution Backend",
+            "type": "string"
+          },
           "idempotency_key": {
             "maxLength": 100,
             "minLength": 8,
@@ -5046,6 +5410,15 @@
             ],
             "title": "Error Message"
           },
+          "execution_backend": {
+            "default": "vercel",
+            "enum": [
+              "vercel",
+              "local_docker"
+            ],
+            "title": "Execution Backend",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5098,6 +5471,15 @@
           "configured": {
             "title": "Configured",
             "type": "boolean"
+          },
+          "execution_backend": {
+            "default": "vercel",
+            "enum": [
+              "vercel",
+              "local_docker"
+            ],
+            "title": "Execution Backend",
+            "type": "string"
           },
           "history": {
             "items": {
@@ -5948,6 +6330,59 @@
         ]
       }
     },
+    "/api/v1/plans/{plan_id}/autopilot/{autopilot_id}/retry-review": {
+      "post": {
+        "operationId": "retry_review_api_v1_plans__plan_id__autopilot__autopilot_id__retry_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "autopilot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Autopilot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Retry Review",
+        "tags": [
+          "mission-autopilot"
+        ]
+      }
+    },
     "/api/v1/plans/{plan_id}/collaboration": {
       "get": {
         "operationId": "collaboration_api_v1_plans__plan_id__collaboration_get",
@@ -6342,6 +6777,53 @@
           }
         },
         "summary": "Create Build",
+        "tags": [
+          "team-builds"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/engineering-team": {
+      "get": {
+        "operationId": "engineering_team_api_v1_projects__project_id__engineering_team_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildTaskResponse"
+                  },
+                  "title": "Response Engineering Team Api V1 Projects  Project Id  Engineering Team Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Engineering Team",
         "tags": [
           "team-builds"
         ]
@@ -8964,6 +9446,53 @@
         "summary": "Stop",
         "tags": [
           "publication"
+        ]
+      }
+    },
+    "/api/v1/team-builds/{build_id}/tasks": {
+      "get": {
+        "operationId": "build_tasks_api_v1_team_builds__build_id__tasks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildTaskResponse"
+                  },
+                  "title": "Response Build Tasks Api V1 Team Builds  Build Id  Tasks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Build Tasks",
+        "tags": [
+          "team-builds"
         ]
       }
     },

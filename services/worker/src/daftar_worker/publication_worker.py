@@ -21,7 +21,7 @@ from daftar_api.models import (
     ProjectRepository,
     TeamBuild,
 )
-from daftar_api.publication_service import publication_event, write_access
+from daftar_api.publication_service import publication_event, require_task_acceptance, write_access
 from daftar_api.task_progress import latest_build
 from daftar_api.team_access import require_member
 from daftar_api.team_build_schemas import safe_build_path
@@ -65,6 +65,7 @@ class PublicationWorker:
                 raise ApiError(404, "PUBLICATION_NOT_FOUND", "Publication was not found")
             require_member(db, project.workspace_id, row.requested_by, owner=True)
             approved_build_context(db, build.plan_id, "Publish the approved immutable patch")
+            require_task_acceptance(db, build)
             current = latest_build(db, build.plan_id)
             if not current or current.id != build.id:
                 raise ApiError(

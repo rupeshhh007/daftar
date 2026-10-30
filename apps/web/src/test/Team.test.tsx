@@ -13,6 +13,7 @@ import { AuthProvider } from "../context/AuthContext";
 import { AuthGate } from "../components/AuthGate";
 import { githubApi } from "../api/githubClient";
 import { TeamPage } from "../pages/TeamPage";
+import { consumeOAuthReturn, markOAuthDeparture } from "../api/authNavigation";
 
 const signed: AuthSession = {
   mode: "hosted",
@@ -58,6 +59,7 @@ describe("Team accounts", () => {
     vi.stubGlobal("sessionStorage", {
       getItem: (key: string) => retryValues.get(key) ?? null,
       setItem: (key: string, value: string) => retryValues.set(key, value),
+      removeItem: (key: string) => retryValues.delete(key),
     });
     vi.spyOn(teamApi, "signInOptions").mockResolvedValue({ github: false });
     vi.spyOn(githubApi, "status").mockResolvedValue({
@@ -68,6 +70,30 @@ describe("Team accounts", () => {
     vi.spyOn(teamApi, "workspace").mockResolvedValue(detail);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("consumes the non-secret OAuth navigation marker once without a reload loop", () => {
+    expect(consumeOAuthReturn()).toBe(false);
+    markOAuthDeparture();
+    expect(consumeOAuthReturn()).toBe(true);
+    expect(consumeOAuthReturn()).toBe(false);
+    expect(teamHeaders()).toEqual({});
+  });
+
+  it("recovers a temporary network loss without signing in or clicking Retry", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(teamApi.session).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      open();
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByText("Connection unavailable.")).toBeVisible();
+      expect(screen.queryByText("Private project data")).not.toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(screen.getByText("Private project data")).toBeVisible();
+      expect(teamApi.session).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("does not trap an authenticated user behind a stale failed callback URL", async () => {
     open(undefined, "/app?signin=failed");

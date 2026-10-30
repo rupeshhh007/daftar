@@ -133,7 +133,19 @@ def load_or_create_host_id() -> str:
 
 class OAuthManager:
     def __init__(self, store: CredentialStore | None = None) -> None:
-        self.store = store or KeyringCredentialStore()
+        if store is not None:
+            self.store = store
+        elif get_settings().runtime_credential_backend == "encrypted_database":
+            from daftar_api.provider_credentials import EncryptedDatabaseCredentialStore
+
+            key = get_settings().runtime_provider_token_key
+            if key is None:
+                raise ApiError(
+                    503, "SECURE_STORAGE_UNAVAILABLE", "Configure the provider vault key"
+                )
+            self.store = EncryptedDatabaseCredentialStore(key.get_secret_value())
+        else:
+            self.store = KeyringCredentialStore()
         self._attempts: dict[str, AuthorizationAttempt] = {}
         self._attempt_lock = asyncio.Lock()
         self._refresh_locks: dict[uuid.UUID, asyncio.Lock] = {}

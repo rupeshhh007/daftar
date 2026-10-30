@@ -18,6 +18,9 @@ import {
 } from "@daftar/office-scene";
 import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { OfficeMiniMap } from "../components/OfficeMiniMap";
+import { OfficeEngineeringTeam } from "../components/EngineeringTeam";
+import { useOfficeMission } from "../components/useOfficeMission";
+import { isTeamMode } from "../api/teamClient";
 import { generationDestination } from "../api/providerIdentity";
 import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import { useOffice } from "../context/OfficeContext";
@@ -138,6 +141,7 @@ export const DedicatedOfficePage: React.FC = () => {
     agents,
     isBackendAvailable,
     previewMode,
+    isLoading,
     enablePreviewMode,
     disablePreviewMode,
   } = useProjects();
@@ -150,6 +154,7 @@ export const DedicatedOfficePage: React.FC = () => {
     toggleReducedMotion,
     isApprovalPending,
     setActiveRunId,
+    liveRunId,
     setAgentsState,
     cameraState,
     setCameraState,
@@ -183,8 +188,8 @@ export const DedicatedOfficePage: React.FC = () => {
   ).length;
 
   const isConnected = !previewMode && isBackendAvailable && connectionStatus === "connected";
-  const isConnecting = !previewMode && isBackendAvailable &&
-    (connectionStatus === "connecting" || connectionStatus === "reconnecting");
+  const isConnecting = !previewMode && (isLoading || (isBackendAvailable &&
+    (connectionStatus === "connecting" || connectionStatus === "reconnecting")));
   const statusLabel = previewMode
     ? `Sample Preview (4 agents)`
     : isConnecting ? "Connecting…"
@@ -294,18 +299,10 @@ export const DedicatedOfficePage: React.FC = () => {
     setScenarioApproval(null);
   }, [setSearchParams, disablePreviewMode]);
 
-  // URL scenario activation & cross-window parameter sync
+  useOfficeMission(projectId || currentProject?.id, searchParams.get("runId"), previewMode ? null : liveRunId, setActiveRunId);
+
+  // URL fixture scenarios are explicitly separate from live worker state.
   useEffect(() => {
-    const urlRunId = searchParams.get("runId");
-    const pId = projectId || currentProject?.id;
-    let storedRunId: string | null = null;
-    try { storedRunId = pId ? window.localStorage?.getItem(`daftar_active_run_${pId}`) ?? null : null; } catch { /* Office remains usable when browser storage is unavailable. */ }
-    const effectiveRunId = urlRunId || storedRunId;
-
-    if (effectiveRunId) {
-      setActiveRunId(effectiveRunId);
-    }
-
     if (searchParams.get("preview") === "true") {
       if (!previewMode) enablePreviewMode();
       const scenario = searchParams.get("scenario");
@@ -496,7 +493,7 @@ export const DedicatedOfficePage: React.FC = () => {
         {/* Living Pixel Art Canvas Surface */}
         <div className="office-stage relative flex-1 h-full overflow-hidden bg-studio-paper">
           {/* Offline notice when backend is disconnected and not in preview mode */}
-          {!previewMode && !isBackendAvailable && (
+          {!previewMode && !isBackendAvailable && !isLoading && (
             <div className="absolute top-6 left-1/2 -translate-x-1/2 z-20 bg-studio-paper/95 border border-studio-line p-4 rounded-xl shadow-2xl max-w-sm text-center backdrop-blur-md">
               <div className="text-[11px] font-mono uppercase tracking-wider text-amber-700 font-bold mb-1">
                 Backend offline
@@ -678,6 +675,7 @@ export const DedicatedOfficePage: React.FC = () => {
             </div>
 
             {/* Live Activity Feed strictly matching current active scenario */}
+            {!previewMode && isTeamMode() && <OfficeEngineeringTeam projectId={effectiveProjectId} />}
             <div className="pt-2 border-t border-studio-line space-y-2.5">
               <div className="flex items-center justify-between">
                 <h4 className="font-bold text-xs text-studio-ink">Live Activity</h4>
@@ -727,7 +725,7 @@ export const DedicatedOfficePage: React.FC = () => {
                 </div>
               ) : (
                 <div className="p-3 text-center text-xs text-studio-muted bg-studio-paper/50 border border-studio-line rounded-lg">
-                  {isBackendAvailable ? (
+                  {isConnecting ? <span>Connecting…</span> : isBackendAvailable ? (
                     <span>No activity yet.</span>
                   ) : (
                     <span>No activity while offline.</span>

@@ -28,8 +28,12 @@ write or already-created branch/PR can remain and is reconciled on resume. No au
 deletion is attempted. PR links are constructed from the validated repository and returned number.
 State changes and mission events commit together.
 
-Acceptance progress is reported separately from passed scripts. A draft may contain incomplete
-criteria; the description preserves that fact. Creating a PR does not verify a task or ship the app.
+Acceptance progress is reported separately from passed scripts. New draft PRs require every
+criterion to have either validated independent-agent evidence or an explicit owner review; the
+preview remains visible while review is pending.
+The worker rechecks this requirement before repository writes, including when resuming work.
+An independent model review of the exact checked patch must also pass before publication. Creating a PR does not itself verify a task
+or ship the app.
 Remote Codex implementation, merge/deploy review and shared cloud hosting remain release work.
 
 Automated tests use explicit provider fixtures. They cover consent and description identity,
@@ -37,7 +41,9 @@ tenancy, owner-only actions, permissions, exact checks, base movement, revocatio
 repository unlink during publication, executable modes, interruption, explicit stop and uncertain
 PR creation without duplicate writes.
 
-## Live verification — 27 October 2026
+## Historical live verification — 27 October 2026
+
+This run predates the task-review gate described above.
 
 The owner completed GitHub's security check and explicitly approved App defaults requesting
 Contents and Pull requests write access for future installations. The existing installation

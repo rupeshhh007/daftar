@@ -22,6 +22,7 @@ from daftar_api.publication_service import (
     preview,
     publication_event,
     publication_response,
+    require_task_acceptance,
     write_access,
 )
 from daftar_api.team_api import CurrentUser, DbSession
@@ -44,6 +45,7 @@ def status(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Publica
     try:
         project_access(db, build.project_id, identity.user_id, owner=True)
         value.preview = preview(db, build, identity.user_id)
+        require_task_acceptance(db, build)
         presence = db.get(BuildWorkerPresence, project.workspace_id)
         if (
             not presence
@@ -86,6 +88,7 @@ def create(
             )
         return publication_response(db, row)
     value = preview(db, build, identity.user_id)
+    require_task_acceptance(db, build)
     if (value.patch_digest, value.verification_id) != (
         payload.patch_digest,
         payload.verification_id,
@@ -150,6 +153,7 @@ def resume(
         )
     if row.state == "NEEDS_INPUT":
         value = preview(db, build, identity.user_id)
+        require_task_acceptance(db, build)
         if value.verification_id != row.verification_id:
             raise ApiError(
                 409,

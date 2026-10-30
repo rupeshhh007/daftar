@@ -107,3 +107,13 @@ passed check/application round-trip against the retained before/after text. This
 coverage, not proof that those 19 criteria work. Full verification for this slice: 218 backend tests,
 116 frontend tests, strict types, lint, production build, OpenAPI consistency and isolated migration
 rollback/re-upgrade/drift checks passed; subsequent build-entry navigation passed 14 focused UI tests.
+
+## Unfinished work and retry decisions
+
+New proposals may classify an unaddressed criterion as `CODE`, `HUMAN`, `EXTERNAL`, or `EVIDENCE`.
+These are model-reported handoff reasons, not independent proof. After passing checks, the
+coordinator retries only when at least one criterion is classified as code work and the attempt
+budget remains. Human decisions, external access, missing evidence, and older unclassified items
+remain visible for review. A concrete failed check may still trigger a bounded repair. Missing
+or incomplete task coverage never counts as a completed mission. These rules do not automatically verify criteria. A separate model request now reviews checked
+patches, persists findings and can request a bounded repair. Human acceptance remains separate.

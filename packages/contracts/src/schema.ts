@@ -243,6 +243,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans/{plan_id}/autopilot/{autopilot_id}/retry-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Review */
+        post: operations["retry_review_api_v1_plans__plan_id__autopilot__autopilot_id__retry_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans/{plan_id}/collaboration": {
         parameters: {
             query?: never;
@@ -358,6 +375,23 @@ export interface paths {
         put?: never;
         /** Create Build */
         post: operations["create_build_api_v1_projects__project_id__builds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/engineering-team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Engineering Team */
+        get: operations["engineering_team_api_v1_projects__project_id__engineering_team_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1155,6 +1189,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-builds/{build_id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Build Tasks */
+        get: operations["build_tasks_api_v1_team_builds__build_id__tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team-builds/{build_id}/tasks/{task_id}/criteria/{criterion_index}": {
         parameters: {
             query?: never;
@@ -1636,6 +1687,9 @@ export interface components {
             build_state: string;
             /** Iteration */
             iteration: number;
+            review?: components["schemas"]["ReviewResponse"] | null;
+            /** Tasks */
+            tasks?: components["schemas"]["BuildTaskResponse"][];
             /** Verification Id */
             verification_id: string | null;
             /** Verification State */
@@ -1643,6 +1697,12 @@ export interface components {
         };
         /** AutopilotCreate */
         AutopilotCreate: {
+            /**
+             * Execution Backend
+             * @default vercel
+             * @enum {string}
+             */
+            execution_backend: "vercel" | "local_docker";
             /** Idempotency Key */
             idempotency_key: string;
             /**
@@ -1650,6 +1710,11 @@ export interface components {
              * @default 2
              */
             max_attempts: number;
+            /**
+             * Parallel Tasks
+             * @default false
+             */
+            parallel_tasks: boolean;
             /**
              * Provider Id
              * @default chatgpt_plan
@@ -1672,12 +1737,23 @@ export interface components {
              */
             created_at: string;
             /**
+             * Execution Backend
+             * @default vercel
+             * @enum {string}
+             */
+            execution_backend: "vercel" | "local_docker";
+            /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Max Attempts */
             max_attempts: number;
+            /**
+             * Parallel Tasks
+             * @default false
+             */
+            parallel_tasks: boolean;
             /** Phase */
             phase: string;
             /**
@@ -1695,6 +1771,12 @@ export interface components {
         AutopilotStatus: {
             /** Configured */
             configured: boolean;
+            /**
+             * Execution Backend
+             * @default vercel
+             * @enum {string}
+             */
+            execution_backend: "vercel" | "local_docker";
             latest: components["schemas"]["AutopilotResponse"] | null;
             /** Provider Id */
             provider_id?: string | null;
@@ -1709,6 +1791,37 @@ export interface components {
             before: string | null;
             /** Path */
             path: string;
+        };
+        /** BuildTaskResponse */
+        BuildTaskResponse: {
+            /** Active */
+            active: boolean;
+            /** Dependencies */
+            dependencies: number[];
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ordinal */
+            ordinal: number;
+            /** Read Paths */
+            read_paths: string[];
+            /** State */
+            state: string;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Title */
+            title: string;
+            /** Write Paths */
+            write_paths: string[];
         };
         /** CapabilityItem */
         CapabilityItem: {
@@ -1944,6 +2057,10 @@ export interface components {
         };
         /** CriterionProgress */
         CriterionProgress: {
+            /** Agent Review Id */
+            agent_review_id?: string | null;
+            /** Blocker */
+            blocker?: ("CODE" | "HUMAN" | "EXTERNAL" | "EVIDENCE") | null;
             /** Evidence */
             evidence?: string | null;
             /** Files */
@@ -1965,7 +2082,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "UNASSESSED" | "PROPOSED" | "NOT_ADDRESSED" | "VERIFIED";
+            status: "UNASSESSED" | "PROPOSED" | "NOT_ADDRESSED" | "REVIEWED" | "VERIFIED";
         };
         /** CriterionReviewRequest */
         CriterionReviewRequest: {
@@ -2779,6 +2896,65 @@ export interface components {
             /** Write Approved */
             write_approved: boolean;
         };
+        /** ReviewAssessment */
+        ReviewAssessment: {
+            /** Criteria */
+            criteria?: components["schemas"]["ReviewCriterion"][];
+            /** Findings */
+            findings: components["schemas"]["ReviewFinding"][];
+            /** Remaining Requirements */
+            remaining_requirements: string[];
+            /** Summary */
+            summary: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "REQUEST_CHANGES" | "NEEDS_INPUT";
+        };
+        /** ReviewCriterion */
+        ReviewCriterion: {
+            /** Checks */
+            checks: string[];
+            /** Evidence */
+            evidence: string;
+            /** Files */
+            files: string[];
+            /** Index */
+            index: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "SUPPORTED" | "UNSUPPORTED";
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+        };
+        /** ReviewFinding */
+        ReviewFinding: {
+            /** Path */
+            path: string;
+            /** Problem */
+            problem: string;
+            /** Requested Change */
+            requested_change: string;
+        };
+        /** ReviewResponse */
+        ReviewResponse: {
+            assessment: components["schemas"]["ReviewAssessment"] | null;
+            /** Error Message */
+            error_message: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** State */
+            state: string;
+        };
         /** RunCreate */
         RunCreate: {
             /** Request Text */
@@ -3259,6 +3435,12 @@ export interface components {
         };
         /** VerificationCreate */
         VerificationCreate: {
+            /**
+             * Execution Backend
+             * @default vercel
+             * @enum {string}
+             */
+            execution_backend: "vercel" | "local_docker";
             /** Idempotency Key */
             idempotency_key: string;
             /**
@@ -3288,6 +3470,12 @@ export interface components {
             /** Error Message */
             error_message: string | null;
             /**
+             * Execution Backend
+             * @default vercel
+             * @enum {string}
+             */
+            execution_backend: "vercel" | "local_docker";
+            /**
              * Id
              * Format: uuid
              */
@@ -3311,6 +3499,12 @@ export interface components {
         VerificationStatus: {
             /** Configured */
             configured: boolean;
+            /**
+             * Execution Backend
+             * @default vercel
+             * @enum {string}
+             */
+            execution_backend: "vercel" | "local_docker";
             /** History */
             history?: components["schemas"]["VerificationSummary"][];
             latest: components["schemas"]["VerificationResponse"] | null;
@@ -3874,6 +4068,38 @@ export interface operations {
             };
         };
     };
+    retry_review_api_v1_plans__plan_id__autopilot__autopilot_id__retry_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+                autopilot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     collaboration_api_v1_plans__plan_id__collaboration_get: {
         parameters: {
             query?: never;
@@ -4162,6 +4388,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamBuildResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    engineering_team_api_v1_projects__project_id__engineering_team_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildTaskResponse"][];
                 };
             };
             /** @description Unprocessable Content */
@@ -6003,6 +6260,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    build_tasks_api_v1_team_builds__build_id__tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildTaskResponse"][];
                 };
             };
             /** @description Unprocessable Content */

@@ -25,6 +25,7 @@ def test_browser_runtime_only_selects_supported_local_preview_commands() -> None
     assert b"__START_COMMAND__" not in script
     assert b"External services blocked" in script
     assert b"al2023.tar.br" in script and b"setupLambdaEnvironment" in script
+    assert b'animations: "disabled"' in script and b"timeout: 45000" in script
     assert browser_command({"package.json": b'{"scripts":{"start":"custom-server"}}'}) is None
 
 

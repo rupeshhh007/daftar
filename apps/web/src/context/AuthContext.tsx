@@ -14,6 +14,7 @@ import {
   type AuthSession,
   type TeamWorkspace,
 } from "../api/teamClient";
+import { consumeOAuthReturn } from "../api/authNavigation";
 
 const workspaceKey = "daftar_workspace";
 const changedKey = "daftar_auth_changed";
@@ -59,6 +60,7 @@ export function AuthProvider({
   const [selected, setSelected] = useState<string | null>(storedWorkspace);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
+  const [connectionLost, setConnectionLost] = useState(false);
   const version = useRef(0);
   const currentWorkspace =
     session?.workspaces?.find((w) => w.id === selected) ||
@@ -75,6 +77,7 @@ export function AuthProvider({
     setSession(next);
     setSelected(nextWorkspace?.id || null);
     setError(null);
+    setConnectionLost(false);
     setLoading(false);
   }, []);
   const refresh = useCallback(async () => {
@@ -92,6 +95,7 @@ export function AuthProvider({
       if (requestVersion !== version.current) return;
       setTeamCredentials(null, null);
       setSession(null);
+      setConnectionLost(cause instanceof TypeError);
       setError(
         cause instanceof Error ? cause.message : "Couldn’t reach sign-in.",
       );
@@ -100,6 +104,12 @@ export function AuthProvider({
   }, [enabled, apply]);
 
   useEffect(() => {
+    // Finish the cross-site OAuth navigation before fetching a SameSite=Strict
+    // session. The consumed marker permits exactly one first-party navigation.
+    if (enabled && consumeOAuthReturn()) {
+      window.location.replace(window.location.href);
+      return;
+    }
     void refresh();
     const expire = () => {
       version.current++;
@@ -107,6 +117,7 @@ export function AuthProvider({
       setSession(null);
       setLoading(false);
       setError(null);
+      setConnectionLost(false);
     };
     const storage = (event: StorageEvent) => {
       if (event.key === changedKey || event.key === workspaceKey)
@@ -118,13 +129,31 @@ export function AuthProvider({
     window.addEventListener("daftar:session-expired", expire);
     window.addEventListener("storage", storage);
     window.addEventListener("focus", focus);
+    window.addEventListener("online", focus);
     return () => {
       version.current++;
       window.removeEventListener("daftar:session-expired", expire);
       window.removeEventListener("storage", storage);
       window.removeEventListener("focus", focus);
+      window.removeEventListener("online", focus);
     };
   }, [refresh]);
+
+  useEffect(() => {
+    if (!enabled || !connectionLost) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 5000;
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        await refresh();
+        delay = Math.min(delay * 2, 30000);
+        if (!stopped) schedule();
+      }, delay);
+    };
+    schedule();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [enabled, connectionLost, refresh]);
 
   useEffect(() => {
     if (!enabled || !session?.user || !session.expires_at) return;
@@ -152,6 +181,7 @@ export function AuthProvider({
     version.current++;
     setTeamCredentials(null, null);
     setSession(null);
+    setConnectionLost(false);
     remember(changedKey, String(Date.now()));
   };
 

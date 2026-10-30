@@ -9,7 +9,15 @@ from sqlalchemy.orm import Session, load_only, raiseload
 
 from daftar_api.domain import AgentRole, AgentStatus
 from daftar_api.events import event_envelope
-from daftar_api.models import Agent, BuildPublication, Plan, RunEvent, TeamBuild, TeamVerification
+from daftar_api.models import (
+    Agent,
+    BuildAgentReview,
+    BuildPublication,
+    Plan,
+    RunEvent,
+    TeamBuild,
+    TeamVerification,
+)
 from daftar_api.schemas import AgentResponse
 
 
@@ -62,6 +70,23 @@ def operational_agent(db: Session, agent: Agent) -> AgentResponse | None:
             "INTERRUPTED": (AgentStatus.ERROR, "Patch generation interrupted"),
             "CANCELLED": (AgentStatus.IDLE, "Patch generation stopped"),
         }[build.state]
+        if build.state == "REVIEW":
+            checking = db.scalar(
+                select(TeamVerification.state)
+                .where(TeamVerification.build_id == build.id)
+                .order_by(TeamVerification.created_at.desc())
+                .limit(1)
+            )
+            reviewing = db.scalar(
+                select(BuildAgentReview.state)
+                .where(BuildAgentReview.build_id == build.id)
+                .order_by(BuildAgentReview.created_at.desc())
+                .limit(1)
+            )
+            if checking in {"QUEUED", "RUNNING"}:
+                status, activity = AgentStatus.IDLE, "Patch handed to verification"
+            elif reviewing in {"QUEUED", "RUNNING"}:
+                status, activity = AgentStatus.IDLE, "Patch handed to reviewer"
         publication = (
             db.scalar(select(BuildPublication).where(BuildPublication.build_id == build.id))
             if build.state == "REVIEW"
@@ -84,6 +109,60 @@ def operational_agent(db: Session, agent: Agent) -> AgentResponse | None:
             RunEvent.payload["build_id"].astext == str(build.id),
         )
     elif agent.role == AgentRole.REVIEWER.value:
+        review_result = db.execute(
+            select(BuildAgentReview, Plan.run_id)
+            .join(TeamBuild, TeamBuild.id == BuildAgentReview.build_id)
+            .join(Plan, Plan.id == TeamBuild.plan_id)
+            .where(TeamBuild.project_id == agent.project_id)
+            .order_by(BuildAgentReview.created_at.desc())
+            .limit(1)
+        ).first()
+        latest_verification_time = db.scalar(
+            select(TeamVerification.updated_at)
+            .join(TeamBuild, TeamBuild.id == TeamVerification.build_id)
+            .where(TeamBuild.project_id == agent.project_id)
+            .order_by(TeamVerification.updated_at.desc())
+            .limit(1)
+        )
+        if review_result and (
+            latest_verification_time is None
+            or review_result[0].created_at >= latest_verification_time
+        ):
+            review, review_run_id = review_result
+            live = review.state == "RUNNING" and bool(
+                review.lease_until and review.lease_until > now
+            )
+            review_status = (
+                AgentStatus.ACTIVE
+                if live
+                else AgentStatus.ERROR
+                if review.state in {"FAILED", "INTERRUPTED", "RUNNING"}
+                else AgentStatus.IDLE
+            )
+            activity = (
+                "Review queued"
+                if review.state == "QUEUED"
+                else "Inspecting source and check evidence"
+                if live
+                else "Review complete: "
+                + str((review.assessment or {}).get("verdict", "unknown")).lower().replace("_", " ")
+                if review.state == "COMPLETED"
+                else "Review stopped"
+            )
+            return AgentResponse(
+                id=agent.id,
+                project_id=agent.project_id,
+                role=AgentRole.REVIEWER,
+                display_name="Reviewer",
+                persona_version=agent.persona_version,
+                enabled=True,
+                status=review_status,
+                activity=activity,
+                provider_id=review.provider_policy.get("provider_id"),
+                model=review.provider_policy.get("model"),
+                active_run_id=review_run_id if live else None,
+                created_at=agent.created_at,
+            )
         verification_result = db.execute(
             select(TeamVerification, Plan.run_id)
             .options(

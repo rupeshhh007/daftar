@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from daftar_api.autopilot_service import active_autopilot
 from daftar_api.build_context import approved_build_context
+from daftar_api.config import get_settings
 from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.github_api import project_access
@@ -69,9 +70,11 @@ def status(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Verific
         .limit(1)
     )
     return VerificationStatus(
+        execution_backend=get_settings().execution_backend,
         configured=configured(project.workspace_id),
         worker_online=bool(
             presence
+            and presence.execution_backend == get_settings().execution_backend
             and presence.execution_last_seen
             and presence.execution_last_seen > datetime.now(UTC) - timedelta(seconds=20)
         ),
@@ -102,7 +105,17 @@ def launch(
         )
     )
     if prior:
+        if prior.execution_backend != payload.execution_backend:
+            raise ApiError(
+                409, "EXECUTION_BACKEND_CHANGED", "This request used another execution backend"
+            )
         return VerificationResponse.model_validate(prior)
+    if payload.execution_backend != get_settings().execution_backend:
+        raise ApiError(
+            409,
+            "EXECUTION_BACKEND_CHANGED",
+            "Execution backend changed; refresh and review the destination",
+        )
     if active_autopilot(db, project.id):
         raise ApiError(409, "AUTOPILOT_ACTIVE", "The mission worker manages this project's checks")
     if not configured(project.workspace_id):
@@ -112,6 +125,7 @@ def launch(
     presence = db.get(BuildWorkerPresence, project.workspace_id)
     if (
         not presence
+        or presence.execution_backend != payload.execution_backend
         or not presence.execution_last_seen
         or presence.execution_last_seen < datetime.now(UTC) - timedelta(seconds=20)
     ):
@@ -139,6 +153,7 @@ def launch(
         phase="Queued",
         created_at=now,
         source_transfer_consented_at=now,
+        execution_backend=payload.execution_backend,
         patch_digest=hashlib.sha256(build.patch.encode()).hexdigest(),
     )
     db.add(attempt)
