@@ -3,7 +3,8 @@
 After isolated checks pass, a mission queues one durable review for that exact verification and
 patch digest. The engineering worker performs a separate model request using the mission's
 consented provider policy. It receives approved task context, complete changed-file before/after
-text, bounded check logs and source-read snapshots persisted before implementation generation.
+text, bounded check logs, actual command arrays, exact build/check IDs and patch digest, and
+source-read snapshots persisted before implementation generation.
 Snapshots contain actual pinned source, its digest and the text supplied to the engineer; they
 establish source availability and ordering, not internal reasoning. Legacy patches without these
 records require fresh generation on rerun. Snapshots are not exposed in browser API responses.
@@ -22,14 +23,18 @@ REVIEWED or VERIFIED. The final GitHub action remains explicitly owner-approved.
 
 Queue claims, renewable leases and cancellation fence late results. Interrupted or failed reviews
 stop for input rather than replaying model calls. The dashboard reports review findings, and the
-Reviewer in the office derives its activity from these same saved records. Execution is currently
-serial per worker; dynamic agent creation and parallel task execution are not implemented here.
+Reviewer in the office derives its activity from these same saved records. A worker leases one
+build at a time; opt-in [parallel specialists](parallel-specialists.md) run up to two independent
+engineering contexts inside that build while preserving task dependencies and file boundaries.
 
 A completed but invalid evidence report gets at most one correction request against the same
 source and check evidence. Provider/network failures are not replayed automatically. Owners can
-retry the latest failed/interrupted reviewer without generating another patch or rerunning the
-sandbox. Stale patches, other active missions, non-passing checks and non-owner requests cannot
-start that recovery action.
+retry the latest failed/interrupted reviewer, or explicitly request another NEEDS_INPUT evidence
+review, without generating another patch or rerunning the sandbox. The previous input-review
+summary and requirements are retained in the mission activity log. Code findings still require
+repair rather than this retry. Stale patches, other active missions, non-passing checks and
+non-owner requests cannot start that recovery action. Review readiness precedes the owner's
+publication decision; PASS never means that the owner approved, read or published a PR.
 
 ## Live rehearsal — 30 October 2026
 
@@ -47,4 +52,5 @@ approval. No GitHub publication was requested for this rehearsal.
 The rehearsal also exposed and fixed missing image setup, bounded local build/capture timing,
 missing unchanged-source evidence, review-only recovery, stale task-evidence reconciliation and
 proposal text incorrectly presented as a final delivery summary. This validates this narrow
-mission, not arbitrary app generation, parallel subagents or hosted team execution.
+mission. A later two-specialist rehearsal is recorded in [parallel-specialists.md](parallel-specialists.md).
+Neither rehearsal establishes arbitrary app generation or hosted team execution.

@@ -76,8 +76,10 @@ strict Python/TypeScript checks, OpenAPI consistency and production build passed
 bundle still has the existing Vite large-chunk warning. Migration rollback/re-upgrade and schema
 drift checks passed against the isolated test database before retaining real build events.
 
-Shared cloud API/database/worker hosting, per-user provider onboarding, isolated application execution,
-verified test evidence, previews, publication approval and deployment remain separate release work.
+Isolated local execution, retained check/browser evidence, independent review and draft-PR approval
+are now implemented; see [team-verification.md](team-verification.md) and
+[independent-review.md](independent-review.md). Shared cloud hosting, per-user hosted provider
+onboarding and full deployment remain release work.
 
 ## Task coverage and review
 
@@ -89,15 +91,16 @@ UNASSESSED; their history is not backfilled with invented results.
 
 The mission Tasks tab displays per-criterion status, changed files, and verified counts, with a link
 to the exact patch. Owners can verify or reopen a criterion after recording evidence. Those are
-explicit human review decisions, not automated test results: the build's tests field stays not_run.
+explicit human review decisions. They never replace actual isolated check results or model review.
 Reviews retain the reviewer, timestamp and revision and emit task.updated in the same transaction.
 Other surfaces refresh from that persisted event. Members can read; only owners can review.
 Concurrent conflicting decisions return 409, retries are idempotent, and a new attempt cannot
 inherit ticks from an older diff. Reviews against an outdated attempt are rejected.
 
-The task-aware worker remains a proposal generator, not a sequential autonomous executor. Automated
-completion requires isolated execution plus evidence mapped to each criterion. Browser acceptance
-checks and product decisions may still need a human even after command execution is available.
+The source worker proposes changes; the coordinator runs isolated checks and hands their evidence
+to independent review. [Parallel specialists](parallel-specialists.md) can divide approved
+engineering tasks into bounded independent contexts. Criteria become REVIEWED only with matching
+source/check evidence. Browser acceptance and the final publication decision remain separate.
 
 
 Live task-coverage rehearsal on 26 October 2026: attempt

@@ -1,11 +1,12 @@
 # Daftar: path to a usable team release
 
-Updated 28 October 2026. This is an implementation plan, not a claim that the release is ready.
+Updated 30 October 2026. This is an implementation plan, not a claim that the release is ready.
 
 The expanded multi-provider, coordinated-agent release plan is in
 [AUTONOMOUS_PRODUCT.md](AUTONOMOUS_PRODUCT.md). The Office now projects actual engineering and
 automated verification work, with live lease checks and event-triggered/periodic reconciliation.
-Gemini/Claude subscription connections and parallel agent coordination remain pending.
+Parallel engineering specialists are implemented and live verified. Google is deferred; Claude
+account verification and hosted provider onboarding remain pending.
 
 ## Who it serves
 
@@ -32,7 +33,17 @@ provider capacity the product cannot verify.
   The approved Portfolio patch passed real isolated dependency installation, lint and build.
   The owner-approved six-file patch was published by Daftar as Portfolio draft PR #3;
   its full tree matched the approved patch and it remains unmerged.
-  Remote Codex implementation, shared deployment, and the release rehearsal remain incomplete. This is not a public production release.
+  Shared deployment and the two-account release rehearsal remain incomplete. This is not a public
+  production release.
+- A real two-task Portfolio mission ran independent Codex specialists concurrently, integrated
+  their separate file scopes, passed lint/build and three-width root-route browser checks, and
+  received an independent PASS. All seven criteria show reviewed by agent. Its owner-only final
+  draft-PR screen is ready; no PR was created for that rehearsal. See
+  [parallel-specialists.md](parallel-specialists.md) for exact retained IDs and limits.
+- The headless hosting image passes local startup smoke tests; supervisor role/lifecycle tests pass.
+  A dedicated empty Neon Free project exists. Public API deployment, online provider connections,
+  migration of the local workspace and hosted multi-user validation remain unfinished. Current
+  real execution uses the running workers and Docker Desktop on the owner's Mac.
 
 ## Release infrastructure constraint
 
@@ -41,7 +52,8 @@ usage billing. The connected Vercel account can be evaluated for a separate Daft
 quota-limited Sandbox execution; current Hobby Sandbox quotas pause creation rather than billing
 overage. Verify account eligibility and quota before provisioning. A free deployment is a bounded
 team pilot, not a promise of always-on service or unlimited builds. Keep the existing portfolio and
-Recall deployments independent. Cloud database and API/worker hosting remain unprovisioned. Publication permissions are
+Recall deployments independent. The new Neon Free database is empty; no local workspaces or
+credentials have been moved to it. Cloud API/worker hosting remains unprovisioned. Publication permissions are
 configured only on the selected Portfolio installation. The local team's independent Sandbox credential is configured securely.
 
 ## Direct ChatGPT planning — implemented and live verified
