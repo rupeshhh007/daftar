@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased, load_only
 
 from daftar_api.models import BuildTaskExecution, TeamBuild
 from daftar_api.schemas import ApiModel
@@ -33,33 +33,54 @@ def task_executions(
         return []
     rows = db.scalars(
         select(BuildTaskExecution)
+        .options(
+            load_only(
+                BuildTaskExecution.id,
+                BuildTaskExecution.task_id,
+                BuildTaskExecution.ordinal,
+                BuildTaskExecution.title,
+                BuildTaskExecution.state,
+                BuildTaskExecution.lease_until,
+                BuildTaskExecution.dependencies,
+                BuildTaskExecution.read_paths,
+                BuildTaskExecution.write_paths,
+                BuildTaskExecution.summary,
+                BuildTaskExecution.error_message,
+                raiseload=True,
+            )
+        )
         .where(BuildTaskExecution.build_id == build_id)
         .order_by(BuildTaskExecution.ordinal)
     ).all()
     if not rows:
-        build = db.get(TeamBuild, build_id)
-        parent = (
-            db.get(TeamBuild, build.parent_build_id) if build and build.parent_build_id else None
+        parent = aliased(TeamBuild)
+        origin_id = db.scalar(
+            select(parent.id)
+            .select_from(TeamBuild)
+            .join(parent, parent.id == TeamBuild.parent_build_id)
+            .where(
+                TeamBuild.id == build_id,
+                TeamBuild.state == "REVIEW",
+                parent.state == "REVIEW",
+                TeamBuild.source_inspections != [],
+                TeamBuild.plan_id == parent.plan_id,
+                TeamBuild.project_id == parent.project_id,
+                TeamBuild.repository_id == parent.repository_id,
+                TeamBuild.base_commit == parent.base_commit,
+                TeamBuild.patch == parent.patch,
+                TeamBuild.source_inspections == parent.source_inspections,
+            )
         )
-        if (
-            build
-            and parent
-            and build.state == "REVIEW"
-            and build.source_inspections
-            and build.plan_id == parent.plan_id
-            and build.project_id == parent.project_id
-            and build.repository_id == parent.repository_id
-            and build.base_commit == parent.base_commit
-            and build.patch == parent.patch
-            and build.source_inspections == parent.source_inspections
-        ):
+        if origin_id:
             # Fresh checks of an unchanged retained patch are not fresh agent work.
-            retained = task_executions(db, parent.id, _visited=_visited | {build_id})
+            retained = task_executions(db, origin_id, _visited=_visited | {build_id})
             return [
                 task.model_copy(
                     update={
                         "active": False,
-                        "summary": "Retained proposal. " + (task.summary or ""),
+                        "summary": task.summary
+                        if (task.summary or "").startswith("Retained proposal.")
+                        else "Retained proposal. " + (task.summary or ""),
                     }
                 )
                 for task in retained

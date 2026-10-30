@@ -79,7 +79,10 @@ def accessible_build(db: DbSession, build_id: uuid.UUID, user_id: uuid.UUID) -> 
 def build_tasks(
     build_id: uuid.UUID, identity: CurrentUser, db: DbSession
 ) -> list[BuildTaskResponse]:
-    accessible_build(db, build_id, identity.user_id)
+    project_id = db.scalar(select(TeamBuild.project_id).where(TeamBuild.id == build_id))
+    if project_id is None:
+        raise ApiError(404, "BUILD_NOT_FOUND", "Build was not found")
+    project_access(db, project_id, identity.user_id)
     return task_executions(db, build_id)
 
 
@@ -90,13 +93,13 @@ def engineering_team(
     db: DbSession,
 ) -> list[BuildTaskResponse]:
     project_access(db, project_id, identity.user_id)
-    build = db.scalar(
-        select(TeamBuild)
+    build_id = db.scalar(
+        select(TeamBuild.id)
         .where(TeamBuild.project_id == project_id)
         .order_by(TeamBuild.created_at.desc(), TeamBuild.id.desc())
         .limit(1)
     )
-    return task_executions(db, build.id) if build else []
+    return task_executions(db, build_id) if build_id else []
 
 
 @router.get("/projects/{project_id}/build-capability", response_model=TeamBuildCapability)
