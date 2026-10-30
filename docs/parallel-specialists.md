@@ -44,6 +44,15 @@ and task-coverage validators and was handed to isolated verification.
 The first live generation exposed incomplete criterion coverage and was rejected;
 the specialist prompt now supplies the exact assigned task and zero-based criterion
 indices. A live plan revision also removed contradictory global file restrictions.
-The first verification then hit its dependency-install deadline under concurrent
-local test load. A fresh check of the retained patch was requested; neither that
-timeout nor source generation counts as an end-to-end pass or owner approval.
+Cold dependency installation exceeded the original five-minute stage window.
+Its stage budget now permits 7.5 minutes while preserving the ten-minute sandbox
+expiry. Timeout output is retained and redacted. The retained patch was rechecked
+without new source generation.
+
+Final retained build `a9dd8ca8-467f-4797-8215-dcf5e0f8abd1` passed dependency setup,
+browser runtime setup, lint, production build and root-route browser checks at
+390, 768 and 1440 pixels. Independent review returned PASS after its evidence
+payload was corrected to include the actual command arrays and exact patch/check
+identifiers. The owner-facing Tasks view shows 2/2 and 2/2 engineering criteria
+and 3/3 reviewer criteria **reviewed by agent**. No human acceptance was fabricated,
+and no draft PR was published. The final owner publication decision remains open.
