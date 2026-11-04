@@ -167,6 +167,7 @@ class ReviewWorker:
                             "command": c.get("command"),
                             "exit_code": c.get("exit_code"),
                             "log": str(c.get("log", ""))[-12000:],
+                            "browser_results": c.get("browser_results", []),
                         }
                         for c in check.checks
                     ],
@@ -222,7 +223,15 @@ class ReviewWorker:
                     "evidence. Your completed assessment and retained verification are returned "
                     "through the authenticated mission UI for the owner; this does not establish "
                     "that the owner read, accepted, or published anything. Do not add approval "
-                    "requirements beyond the approved plan.\nEVIDENCE_JSON:\n"
+                    "requirements beyond the approved plan. browser_results are retained runner "
+                    "observations, bound to task_id and criterion_index. PASSED visible probes "
+                    "establish visibility and an exact accessible-name/role match. PASSED keyboard "
+                    "probes additionally establish actual Tab and Shift+Tab reachability. They "
+                    "do not establish absence of focus traps elsewhere, contrast, clipping, "
+                    "unfocused visual equivalence or screen-reader announcements. Theme denotes "
+                    "the emulated prefers-color-scheme, not proof that an app-specific theme "
+                    "toggle changed. Focus CSS values are measurements, not visual approval. "
+                    "Use only the evidence relevant to each criterion.\nEVIDENCE_JSON:\n"
                 )
                 + json.dumps(evidence)
             )

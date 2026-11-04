@@ -231,7 +231,8 @@ class AutopilotCoordinator:
             uncovered = len(outstanding)
             code_blockers = sum(criterion.get("blocker") == "CODE" for criterion in outstanding)
             can_repair = (check.state == "PASSED" and code_blockers > 0) or (
-                check.state == "FAILED" and check.error_code == "EXECUTION_CHECK_FAILED"
+                check.state == "FAILED"
+                and check.error_code in {"EXECUTION_CHECK_FAILED", "BROWSER_INTERACTION_FAILED"}
             )
             if can_repair and len(children) < row.max_attempts:
                 queue_build(db, row, build, build.repository_id, build.repository_name)

@@ -376,7 +376,7 @@ class DockerExecutor:
 
     def read_file(self, session_id: str, path: str, *, limit: int = 2_000_000) -> bytes:
         name = _session(session_id)
-        if path != "report.json" and not re.fullmatch(
+        if path not in {"report.json", "interactions.json"} and not re.fullmatch(
             r"screens/(Mobile|Tablet|Desktop)\.jpg", path
         ):
             raise _failure("BROWSER_ARTIFACT_UNAVAILABLE", "The browser artifact path is invalid")

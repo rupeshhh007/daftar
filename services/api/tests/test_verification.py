@@ -104,6 +104,76 @@ def launch(team: tuple[Any, ...]) -> dict[str, Any]:
     return result
 
 
+@pytest.mark.parametrize("probe_passes", [True, False])
+def test_browser_interactions_retain_criterion_bound_evidence_and_gate_success(
+    verification_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch, probe_passes: bool
+) -> None:
+    from daftar_worker.browser_verification import proposed_browser_checks
+
+    team = verification_team
+    with SessionLocal() as db, db.begin():
+        build = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
+        assert build
+        proposals = json.loads(json.dumps(build.task_results))
+        proposals[0]["criteria"][0]["browser_checks"] = [
+            {
+                "route": "/",
+                "selector": "#contact a",
+                "role": "link",
+                "name": "Email",
+                "viewport": "Mobile",
+                "theme": "dark",
+                "kind": "keyboard",
+            }
+        ]
+        build.task_results = proposals
+        probes = proposed_browser_checks(proposals)
+
+    class BrowserExecutor(module.VercelExecutor):
+        def upload(self, *args: Any, **kwargs: Any) -> None:
+            kwargs.pop("cwd", None)
+            super().upload(*args, **kwargs)
+
+        def read_file(self, session_id: str, path: str, *, limit: int = 2_000_000) -> bytes:
+            if path == "report.json":
+                return json.dumps(
+                    [
+                        {"label": label, "width": width, "height": 900}
+                        for label, width in [("Mobile", 390), ("Tablet", 768), ("Desktop", 1440)]
+                    ]
+                ).encode()
+            if path == "interactions.json":
+                return json.dumps(
+                    [
+                        {
+                            **probes[0].model_dump(mode="json"),
+                            "status": "PASSED" if probe_passes else "FAILED",
+                            "detail": "Tab and Shift+Tab reached the named element"
+                            if probe_passes
+                            else "Element, accessible name or keyboard traversal did not match",
+                            "forward_tabs": 4 if probe_passes else 0,
+                            "reverse_tabs": 1 if probe_passes else 0,
+                        }
+                    ]
+                ).encode()
+            return b"\xff\xd8\xff fixture jpeg"
+
+    monkeypatch.setattr(module, "VercelExecutor", BrowserExecutor)
+    monkeypatch.setattr(module, "browser_command", lambda *_: ["npm", "run", "preview"])
+    created = launch(team)
+    assert VerificationWorker().run_once()
+    result = team[0].get(f"/api/v1/team-verifications/{created['id']}").json()
+    assert result["state"] == ("PASSED" if probe_passes else "FAILED")
+    browser = next(check for check in result["checks"] if check["label"] == "browser")
+    # Even if an executor reports exit 0, a failed interaction cannot pass the
+    # attempt. Keep the actual command exit code rather than inventing one.
+    assert browser["exit_code"] == 0
+    if not probe_passes:
+        assert result["error_code"] == "BROWSER_INTERACTION_FAILED"
+    assert browser["browser_results"][0]["task_id"] == str(probes[0].task_id)
+    assert browser["browser_results"][0]["forward_tabs"] == (4 if probe_passes else 0)
+
+
 def test_office_verification_reports_real_phase_and_expired_workers(
     verification_team: tuple[Any, ...],
 ) -> None:

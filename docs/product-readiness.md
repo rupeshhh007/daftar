@@ -125,3 +125,42 @@ type checking and production build. The isolated migration round trip passed.
 The pilot is useful for supervised engineering work today. Calling it a complete
 hosted replacement for every project tool requires the above outcomes, measured
 with real projects rather than a larger feature count.
+
+## Browser interaction probes
+
+Engineering proposals can now attach up to sixteen declarative browser probes to
+their task criteria. Each selects a local path, one CSS target, an expected role
+and exact accessible name, a viewport and a preferred color scheme. The isolated
+runner checks visibility/name matching and, for keyboard probes, uses actual Tab
+and Shift+Tab events. It never grants generated code browser-control authority,
+clicks links, submits forms or provides authenticated user sessions.
+
+Validated observations are retained in the verification record and shown in the
+existing checks view. The reviewer receives structured results rather than only
+truncated logs. A criterion with proposed probes cannot be supported without
+matching passed observations for that exact task, criterion and probe definition.
+Failed probes enter the existing bounded repair loop with the retained patch;
+invalid reports and uncertain infrastructure outcomes stop for inspection. Actual
+command exit codes remain separate from the attempt's overall result.
+
+This extends acceptance evidence; it is not complete browser autonomy. Probes are
+proposed by the engineer after reading source, not an independent exhaustive test
+plan. Media emulation does not operate an app-specific theme switch. Focus CSS
+measurements do not prove contrast or unclipped indicators. Authenticated flows,
+visual baseline comparison, screen-reader announcements and arbitrary multi-step
+journeys remain unverified unless separately tested. The earlier Portfolio patch
+has not acquired new evidence merely because this runner was added.
+
+The opt-in regression `DAFTAR_RUN_BROWSER_FIXTURE=1 .venv/bin/pytest -q
+services/worker/tests/test_browser_sandbox.py` uses a clearly labeled static
+fixture inside the real isolated Docker/Chromium runner, without creating any
+mission records. It checks a working link, a link removed from Tab order, a wrong
+accessible name and an ambiguous selector, then reruns the working probe alone.
+
+Verification on 4 November: the opt-in real Chromium fixture passed; the full
+backend/worker suite passed 400 tests with the two opt-in tests skipped in that
+separate run. All 195 web tests, type checks, lint and the production build passed.
+The Portfolio source attempt `9f68c82f-eff6-48c3-887e-d38551bc91bc` failed with
+`CODEX_RESPONSE_FAILED` before returning a new proposal. It produced no browser
+probe evidence. The prior patch and checks remain retained; this is not a passing
+Portfolio end-to-end rehearsal of the new probes.

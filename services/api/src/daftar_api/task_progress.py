@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from daftar_api.autopilot_service import latest_check
+from daftar_api.browser_checks import MAX_BROWSER_PROBES
 from daftar_api.errors import ApiError
 from daftar_api.models import BuildAgentReview, Plan, TaskCriterionReview, TeamBuild
 from daftar_api.review_evidence import validate_review_evidence
@@ -55,6 +56,8 @@ def validate_task_results(
                 raise ApiError(
                     422, "BUILD_TASK_EVIDENCE", "Task evidence must reference actual changed files"
                 )
+    if sum(len(c.browser_checks) for r in results for c in r.criteria) > MAX_BROWSER_PROBES:
+        raise ApiError(422, "BUILD_BROWSER_BUDGET", "The proposal exceeds 16 browser probes")
     return [result.model_dump(mode="json") for result in results]
 
 

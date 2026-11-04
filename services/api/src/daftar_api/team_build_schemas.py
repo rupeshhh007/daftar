@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
+from daftar_api.browser_checks import BrowserProbe
 from daftar_api.schemas import ApiModel
 
 
@@ -86,6 +87,7 @@ class CriterionProposal(ApiModel):
     files: list[str] = Field(max_length=10)
     note: str = Field(min_length=1, max_length=1000)
     blocker: Literal["CODE", "HUMAN", "EXTERNAL", "EVIDENCE"] | None = None
+    browser_checks: list[BrowserProbe] = Field(default_factory=list, max_length=4)
 
 
 class TaskProposal(ApiModel):

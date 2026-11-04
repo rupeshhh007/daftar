@@ -11,6 +11,84 @@ from daftar_api.review_schemas import ReviewAssessment
 from pydantic import ValidationError
 
 
+def test_reviewer_cannot_support_browser_criteria_using_only_a_build_or_unrelated_probe() -> None:
+    task_id = uuid.uuid4()
+    plan = Plan(
+        tasks=[PlanTask(id=task_id, acceptance_criteria=["Email link is keyboard reachable"])]
+    )
+    probe = {
+        "route": "/",
+        "selector": "#email",
+        "role": "link",
+        "name": "Email",
+        "viewport": "Mobile",
+        "theme": "dark",
+        "kind": "keyboard",
+    }
+    build = TeamBuild(
+        changes=[{"path": "page.tsx"}],
+        source_inspections=[],
+        task_results=[
+            {
+                "task_id": str(task_id),
+                "criteria": [
+                    {
+                        "index": 0,
+                        "status": "PROPOSED",
+                        "files": ["page.tsx"],
+                        "note": "Native named contact link",
+                        "browser_checks": [probe],
+                    }
+                ],
+            }
+        ],
+    )
+    report = ReviewAssessment.model_validate(
+        {
+            "verdict": "PASS",
+            "summary": "Contact link has retained keyboard evidence",
+            "findings": [],
+            "remaining_requirements": [],
+            "criteria": [
+                {
+                    "task_id": task_id,
+                    "index": 0,
+                    "status": "SUPPORTED",
+                    "files": ["page.tsx"],
+                    "checks": ["browser"],
+                    "evidence": "Actual retained Tab and Shift+Tab observations",
+                }
+            ],
+        }
+    )
+    check = TeamVerification(checks=[{"label": "browser", "exit_code": 0}])
+    with pytest.raises(ApiError, match="matching passed results"):
+        validate_review_evidence(report, plan, build, check)
+    observation = {
+        **probe,
+        "id": f"{task_id}:0:0",
+        "task_id": str(task_id),
+        "criterion_index": 0,
+        "status": "PASSED",
+        "detail": "Tab and Shift+Tab reached the named element",
+        "forward_tabs": 4,
+        "reverse_tabs": 1,
+    }
+    check.checks = [{"label": "browser", "exit_code": 0, "browser_results": [observation]}]
+    validate_review_evidence(report, plan, build, check)
+    updates: list[dict[str, object]] = [
+        {"task_id": str(uuid.uuid4())},
+        {"route": "/other"},
+        {"reverse_tabs": 0},
+    ]
+    for update in updates:
+        check.checks = [
+            {"label": "browser", "exit_code": 0, "browser_results": [{**observation, **update}]}
+        ]
+        with pytest.raises(ApiError, match="matching passed results"):
+            validate_review_evidence(report, plan, build, check)
+
+
 @pytest.mark.parametrize(
     "payload",
     [

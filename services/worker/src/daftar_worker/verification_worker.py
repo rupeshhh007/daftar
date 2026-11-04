@@ -17,6 +17,7 @@ from daftar_api.errors import ApiError
 from daftar_api.github_api import linked_repository
 from daftar_api.models import (
     BuildWorkerPresence,
+    Plan,
     Project,
     ProjectRepository,
     TeamBuild,
@@ -32,6 +33,8 @@ from daftar_worker.browser_verification import (
     BROWSER_INSTALL,
     audit_source,
     browser_command,
+    proposed_browser_checks,
+    validate_interactions,
     validate_report,
 )
 from daftar_worker.docker_executor import DockerCommandTimeout, DockerExecutor
@@ -249,6 +252,29 @@ class VerificationWorker:
                 raise ApiError(409, "EXECUTION_CANCELLED", "Execution was cancelled")
             install, commands = node_commands(files)
             preview = browser_command(files)
+            with SessionLocal() as db:
+                build = db.scalar(
+                    select(TeamBuild).join(TeamVerification).where(TeamVerification.id == identity)
+                )
+                assert build
+                plan = db.get(Plan, build.plan_id)
+                assert plan
+                probes = proposed_browser_checks(build.task_results)
+                allowed = {
+                    (task.id, index)
+                    for task in plan.tasks
+                    for index in range(len(task.acceptance_criteria))
+                }
+                if any((p.task_id, p.criterion_index) not in allowed for p in probes):
+                    raise ApiError(
+                        422, "BUILD_TASK_COVERAGE", "Browser probes require approved tasks"
+                    )
+            if probes and not preview:
+                raise ApiError(
+                    422,
+                    "BROWSER_RUNTIME_UNSUPPORTED",
+                    "This project's preview command is not supported for browser interactions",
+                )
             setup = [("dependencies", install)]
             if preview:
                 setup.append(("browser runtime", BROWSER_INSTALL))
@@ -288,7 +314,9 @@ class VerificationWorker:
                     )
                 if check["label"] == "browser" and preview:
                     self.executor.upload(
-                        session_id, {"audit.mjs": audit_source(preview)}, cwd="/tmp/daftar-browser"
+                        session_id,
+                        {"audit.mjs": audit_source(preview, probes)},
+                        cwd="/tmp/daftar-browser",
                     )
                 self.update(identity, lease, phase="Running " + str(check["label"]))
                 command_id = self.executor.launch(session_id, check["command"])
@@ -333,6 +361,18 @@ class VerificationWorker:
                             "BROWSER_CAPTURE_FAILED",
                             "The browser could not capture viewport evidence. Inspect its output",
                         ) from None
+                    if probes:
+                        check["browser_results"] = validate_interactions(
+                            self.executor.read_file(session_id, "interactions.json", limit=64000),
+                            probes,
+                        )
+                        self.update(identity, lease, checks=checks)
+                        if any(r["status"] != "PASSED" for r in check["browser_results"]):
+                            raise ApiError(
+                                422,
+                                "BROWSER_INTERACTION_FAILED",
+                                "Browser interactions did not pass. Inspect the retained results",
+                            )
                 if check["exit_code"] != 0:
                     raise ApiError(
                         422,

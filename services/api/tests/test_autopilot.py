@@ -351,9 +351,9 @@ def test_autopilot_is_scoped_consented_idempotent_and_advances_without_duplicate
     assert all(c["status"] != "VERIFIED" for t in progress["tasks"] for c in t["criteria"])
 
 
-@pytest.mark.parametrize("failed", [False, True])
+@pytest.mark.parametrize("failed", [False, True, "browser"])
 def test_repairs_are_bounded_and_keep_the_parent_patch(
-    verification_team: tuple[Any, ...], failed: bool
+    verification_team: tuple[Any, ...], failed: bool | str
 ) -> None:
     team = verification_team
     run = start(team)
@@ -361,7 +361,14 @@ def test_repairs_are_bounded_and_keep_the_parent_patch(
     build_id = run["attempts"][0]["build_id"]
     ready(team, build_id, uncovered=True)
     coordinator.tick()
-    complete_check(build_id, failed=failed)
+    complete_check(build_id, failed=bool(failed))
+    if failed == "browser":
+        with SessionLocal() as db, db.begin():
+            check = db.scalar(
+                select(TeamVerification).where(TeamVerification.build_id == uuid.UUID(build_id))
+            )
+            assert check
+            check.error_code = "BROWSER_INTERACTION_FAILED"
     coordinator.tick()
     coordinator.tick()
     result = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
@@ -372,7 +379,14 @@ def test_repairs_are_bounded_and_keep_the_parent_patch(
         assert build and str(build.parent_build_id) == build_id
     ready(team, second, uncovered=True)
     coordinator.tick()
-    complete_check(second, failed=failed)
+    complete_check(second, failed=bool(failed))
+    if failed == "browser":
+        with SessionLocal() as db, db.begin():
+            check = db.scalar(
+                select(TeamVerification).where(TeamVerification.build_id == uuid.UUID(second))
+            )
+            assert check
+            check.error_code = "BROWSER_INTERACTION_FAILED"
     coordinator.tick()
     final = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
     assert final["state"] == "NEEDS_INPUT" and len(final["attempts"]) == 2

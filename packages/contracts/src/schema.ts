@@ -1887,6 +1887,80 @@ export interface components {
             /** Worker Online */
             worker_online: boolean;
         };
+        /** BrowserProbeResult */
+        BrowserProbeResult: {
+            /** Criterion Index */
+            criterion_index: number;
+            /**
+             * Detail
+             * @enum {string}
+             */
+            detail: "Visible element and accessible name matched" | "Tab and Shift+Tab reached the named element" | "Element, accessible name or keyboard traversal did not match" | "Browser interaction budget exhausted";
+            /**
+             * Focus Outline
+             * @default
+             */
+            focus_outline: string;
+            /**
+             * Focus Shadow
+             * @default
+             */
+            focus_shadow: string;
+            /**
+             * Forward Tabs
+             * @default 0
+             */
+            forward_tabs: number;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default visible
+             * @enum {string}
+             */
+            kind: "visible" | "keyboard";
+            /** Name */
+            name: string;
+            /**
+             * Reverse Tabs
+             * @default 0
+             */
+            reverse_tabs: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "link" | "button" | "textbox" | "checkbox";
+            /**
+             * Route
+             * @default /
+             */
+            route: string;
+            /** Selector */
+            selector: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PASSED" | "FAILED";
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Theme
+             * @default light
+             * @enum {string}
+             */
+            theme: "light" | "dark";
+            /**
+             * Viewport
+             * @default Desktop
+             * @enum {string}
+             */
+            viewport: "Mobile" | "Tablet" | "Desktop";
+        };
         /** BuildChange */
         BuildChange: {
             /** After */
@@ -3638,6 +3712,8 @@ export interface components {
         };
         /** VerificationCheck */
         VerificationCheck: {
+            /** Browser Results */
+            browser_results?: components["schemas"]["BrowserProbeResult"][];
             /** Command */
             command: string[];
             /** Command Id */

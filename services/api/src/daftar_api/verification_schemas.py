@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from daftar_api.browser_checks import BrowserProbeResult
 from daftar_api.schemas import ApiModel
 
 
@@ -21,6 +22,7 @@ class VerificationCheck(ApiModel):
     command_id: str | None = None
     exit_code: int | None = None
     log: str = ""
+    browser_results: list[BrowserProbeResult] = Field(default_factory=list, max_length=16)
 
 
 class VerificationArtifactSummary(ApiModel):

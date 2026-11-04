@@ -768,6 +768,141 @@
         "title": "AutopilotStatus",
         "type": "object"
       },
+      "BrowserProbeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion_index": {
+            "maximum": 99.0,
+            "minimum": 0.0,
+            "title": "Criterion Index",
+            "type": "integer"
+          },
+          "detail": {
+            "enum": [
+              "Visible element and accessible name matched",
+              "Tab and Shift+Tab reached the named element",
+              "Element, accessible name or keyboard traversal did not match",
+              "Browser interaction budget exhausted"
+            ],
+            "title": "Detail",
+            "type": "string"
+          },
+          "focus_outline": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Focus Outline",
+            "type": "string"
+          },
+          "focus_shadow": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Focus Shadow",
+            "type": "string"
+          },
+          "forward_tabs": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Forward Tabs",
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "visible",
+            "enum": [
+              "visible",
+              "keyboard"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "reverse_tabs": {
+            "default": 0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Reverse Tabs",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "link",
+              "button",
+              "textbox",
+              "checkbox"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "route": {
+            "default": "/",
+            "maxLength": 240,
+            "pattern": "^/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]*$",
+            "title": "Route",
+            "type": "string"
+          },
+          "selector": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Selector",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASSED",
+              "FAILED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "theme": {
+            "default": "light",
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "viewport": {
+            "default": "Desktop",
+            "enum": [
+              "Mobile",
+              "Tablet",
+              "Desktop"
+            ],
+            "title": "Viewport",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "role",
+          "name",
+          "id",
+          "task_id",
+          "criterion_index",
+          "status",
+          "detail"
+        ],
+        "title": "BrowserProbeResult",
+        "type": "object"
+      },
       "BuildChange": {
         "additionalProperties": false,
         "properties": {
@@ -5544,6 +5679,14 @@
       "VerificationCheck": {
         "additionalProperties": false,
         "properties": {
+          "browser_results": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserProbeResult"
+            },
+            "maxItems": 16,
+            "title": "Browser Results",
+            "type": "array"
+          },
           "command": {
             "items": {
               "type": "string"

@@ -13,6 +13,23 @@ describe("Isolated checks", () => {
     vi.spyOn(verificationApi, "status").mockResolvedValue(ready);
     vi.spyOn(verificationApi, "launch").mockResolvedValue(queued);
   });
+  it("shows failed browser interactions without presenting them as verified work", async () => {
+    vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: { ...queued, state: "FAILED", checks: [{
+      label: "browser", command: ["node", "audit.mjs"], exit_code: 1, log: "", browser_results: [{
+        id: "task:0:0", task_id: "task", criterion_index: 0, route: "/contact", selector: "a.email",
+        role: "link", name: "Email", viewport: "Mobile", theme: "dark", kind: "keyboard",
+        status: "FAILED", detail: "Element, accessible name or keyboard traversal did not match",
+        forward_tabs: 0, reverse_tabs: 0, focus_outline: "", focus_shadow: "",
+      }],
+    }] } });
+    render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} />);
+    expect(await screen.findByText("Checks failed")).toBeVisible();
+    expect(screen.getByRole("list", { name: "Browser interactions" })).toHaveTextContent("Email");
+    fireEvent.click(screen.getByText("Email"));
+    expect(screen.getByText("Element, accessible name or keyboard traversal did not match")).toBeVisible();
+    expect(screen.getByText("/contact · a.email")).toBeVisible();
+    expect(screen.queryByText("Verified")).not.toBeInTheDocument();
+  });
   it("distinguishes a timed-out command from one that never started", async () => {
     vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: { ...queued, state: "FAILED", checks: [
       { label: "build", command: ["npm", "run", "build"], command_id: "command-1", exit_code: null, log: "" },

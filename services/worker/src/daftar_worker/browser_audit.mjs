@@ -5,6 +5,8 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { openSync } from "node:fs";
 
 const command = __START_COMMAND__;
+const probes = __BROWSER_CHECKS__;
+__INTERACTION_RUNNER__
 const root = "/tmp/daftar-browser";
 await mkdir(root + "/screens", { recursive: true });
 const fd = openSync(root + "/server.log", "w");
@@ -56,8 +58,12 @@ try {
       overflow: metrics.document > metrics.viewport + 1, errors: [...errors] });
   }
   await writeFile(root + "/report.json", JSON.stringify(report));
+  const interactions = await runInteractions(page, probes);
+  await writeFile(root + "/interactions.json", JSON.stringify(interactions));
   console.log(JSON.stringify({ route: "/", network: "External services blocked", viewports: report }));
+  console.log(JSON.stringify({ interactions }));
   if (report.some(row => row.status < 200 || row.status >= 400 || row.overflow || row.errors.length)) process.exitCode = 1;
+  if (interactions.some(row => row.status !== "PASSED")) process.exitCode = 1;
 } catch (error) {
   console.error(`${viewportLabel}: ${String(error.message).slice(-6000)}`);
   try { console.error((await readFile(root + "/server.log", "utf8")).slice(-2000)); } catch {}
