@@ -194,3 +194,27 @@ was created as a fixture. A real second-account workspace/invitation rehearsal i
 Direct ChatGPT plan inference is available for an explicitly selected self-hosted workspace.
 See [chatgpt-planning.md](chatgpt-planning.md). It is separate from Supabase/GitHub identity sign-in
 and from the local Codex Build executor. The API does not run planning in request handlers.
+
+## Team usability update — November 2026
+
+Signed-in invitees can preview a valid email-bound invitation before accepting it. The preview
+returns only the workspace name, expiration and whether that recipient is already a member.
+It does not create membership, consume the link or reveal a workspace to another email.
+Expired, revoked and superseded links fail, and an accepted link cannot re-add a removed member.
+Tokens remain in the URL fragment and request body, never query strings or local storage.
+
+The Team page defaults to People; GitHub and agent providers are in Connections. Team lists
+refresh every five seconds and on window focus. Mutation responses and background reads are
+fenced on workspace changes, including newly created invitation links. Owners review member
+removal or invite revocation in a native dialog; members can leave and refresh their workspace
+list. The API still prevents owner removal and releases task ownership when a member leaves.
+
+The supported sign-in destination for a deep app URL is `/app`; invitation links retain `/join#…`.
+This fixes expired-session sign-in from Office URLs without widening the server redirect allowlist.
+No invitation email is sent automatically: the owner creates and shares the email-bound link.
+
+For an already configured local workspace, `.venv/bin/python scripts/run-team.py` starts the API,
+frontend and all three existing worker processes together. `--roles api,web` starts only the UI/API.
+The supervisor loads server secrets only inside the API/worker processes, exposes public frontend
+configuration only, refuses occupied ports and stops the requested stack if a child exits. The
+existing ignored configuration, provider grants and source/publication approvals still apply.

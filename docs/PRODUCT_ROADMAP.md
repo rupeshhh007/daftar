@@ -258,3 +258,18 @@ measured usage and an explicit commercial decision, not an assumed requirement.
   5173/8000 processes untouched. This is a local integration review, not a hosted team deployment.
 - Keep implementation and test evidence updated here as phases close; do not mark a phase complete
   based on UI presence alone.
+
+## Office and team usability — 4 November 2026
+
+The live Office now provides selectable, crisp native labels, matching generated characters,
+role-filtered mission tasks, scoped specialist proposals and a checks/reviewer-gated handoff to
+the existing owner decision flow. Its scene and list view use the same persisted state; connection
+loss cannot animate retained work as active. See [office-workroom.md](office-workroom.md).
+
+The Team directory defaults to people/invitations, with provider/GitHub settings in Connections.
+Recipient-only invitation previews, live member refresh, workspace-change response fencing,
+member departure and confirmation dialogs are implemented. Existing members cannot receive
+redundant invites. Tests use distinct real API identities against isolated PostgreSQL; a live
+browser rehearsal with another human's account is still pending. The one-command local launcher
+starts the API, frontend and three existing worker processes with fail-visible supervision.
+These changes do not imply local workspace/provider credentials were transferred into cloud hosting.

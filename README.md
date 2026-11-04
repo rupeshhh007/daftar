@@ -1,26 +1,38 @@
 # Daftar (दफ़्तर)
 
-Daftar is a local-first AI engineering office. Its PostgreSQL-backed worker runs a real Manager and
-Product Manager planning workflow through configured providers and durable LangGraph checkpoints. Plans remain
-human-controlled: generation ends at `AWAITING_APPROVAL`; approval never claims code was written.
+Daftar is an AI engineering workspace with a dashboard and a live Office. Shared workspaces support
+individual sign-in, email-bound invitations, teammate task ownership and task discussions. Missions
+retain their plans, generated patches, isolated check results and independent reviews. A draft PR
+requires a separate owner decision on the retained patch; plan approval never publishes code.
 
-Chat and supervised local Codex Build use authorized ChatGPT-plan usage. Normal Chat does not activate mission agents.
-
-The shared-team product plan and implementation status are tracked in
-[`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md). Approved missions now offer **Build this plan**:
-choose a registered repository and explicitly launch a session. The server attaches the approved
-plan and acceptance criteria and retains the source mission/plan links. Pending or superseded plans
-cannot use this handoff. Team accounts, workspace permissions, and invitations are implemented in
-explicit hosted mode; read [`docs/team-auth.md`](docs/team-auth.md) for configuration and verification
-limits. GitHub connection and public multiuser deployment remain planned work.
+The configured local team app runs at `http://localhost:5175/app`. A free hosted API/frontend also
+exists, but hosted provider onboarding and continuous cloud execution remain release work. The
+current real planning, source/review and verification workers run on the configured local host.
+See [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md),
+[`docs/team-auth.md`](docs/team-auth.md) and [`docs/free-hosting.md`](docs/free-hosting.md) for the
+verified boundaries. Supervised local Codex Chat/Build remains a separate local-only runtime.
 
 ## Prerequisites
 
 - Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/)
 - Docker with Compose v2
-- Node.js 22+ and pnpm 10 (only for regenerating TypeScript contracts)
+- Node.js 22+ and pnpm 10 for the web app and TypeScript contracts
 - macOS Keychain for OAuth credential storage (the default supported development host)
 - The official `codex` CLI on `PATH` for Build mode
+
+## Start the configured team app
+
+After database setup and configuring the ignored `.env.team.local`, run:
+
+```bash
+.venv/bin/python scripts/run-team.py
+```
+
+Open `http://localhost:5175/app`. This starts the API, frontend, planning, source/review and
+verification workers together. Ctrl+C stops them together. If a requested process fails, the stack
+stops visibly. It refuses to replace an existing process on either port. Use `--roles api,web`
+for UI work without starting queue workers. The helper does not create accounts, move credentials,
+change approvals, configure providers, upgrade plans, or launch a mission by itself.
 
 ## Local setup
 
@@ -36,8 +48,8 @@ uv run daftar-worker
 ```
 
 Open API documentation at <http://127.0.0.1:8000/api/docs>. Keep the service on loopback. Runtime
-routes have local browser session and CSRF protection but are not safe to expose remotely; remote
-pairing and user authentication are not implemented.
+routes have local browser session and CSRF protection and must remain on loopback. Shared account
+authentication is provided separately through the explicit hosted team mode described above.
 For a UI served at `http://localhost:5173`, use `http://localhost:8000` as its API base URL so the
 strict SameSite runtime cookie remains same-site; the server is still bound only to loopback.
 

@@ -34,9 +34,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
     return () => window.removeEventListener("pageshow", restored);
   }, []);
   const returnTo =
-    location.pathname === "/join" ? `/join${location.hash}`
-      : location.pathname.startsWith("/app")
-        ? `${location.pathname}${location.search}${location.hash}` : "/app";
+    location.pathname === "/join" ? `/join${location.hash}` : "/app";
   useEffect(() => {
     let active = true;
     void teamApi

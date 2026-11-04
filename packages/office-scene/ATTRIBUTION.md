@@ -47,3 +47,13 @@ The live renderer now uses `src/assets/office-studio-daylight.webp`, generated w
 The variety pass adds newly generated `chat-telephone.webp`, `build-toolbox.webp` and `project-archive.webp` under `apps/web/public/assets/studio/`. These replace the repeated desk banner in production. Their prompts and interaction boundaries are recorded in the same design brief.
 
 The folio, planner, recorder, controls and rotary directory illustrations under `apps/web/public/assets/studio/section-*.webp` are original artwork generated for Daftar with Image Gen. Prompts and asset locations are recorded in `docs/design/subsection-prompts.md`.
+
+## Office workroom update — November 2026
+
+`office-people.png` is a new four-person transparent atlas created with the built-in Image Gen
+tool for Daftar. The scene uses seated upper-body frames and the interface uses matching full
+portraits. `office-studio-refined.png` is a built-in Image Gen edit of the existing daylight room;
+it retains that source's provenance and seating geometry. No new third-party stock assets were
+introduced. Labels, selection, camera motion, mission progress and approvals remain native code,
+not baked image content. The prior procedural sprite generator remains an asset fallback.
+See `docs/office-workroom.md` for production prompts, usage and verification boundaries.

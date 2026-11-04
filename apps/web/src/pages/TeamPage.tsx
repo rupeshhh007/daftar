@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Copy, Check, LogOut, Plus, X } from "lucide-react";
 import { teamApi, type WorkspaceDetail } from "../api/teamClient";
 import { useAuth } from "../context/AuthContext";
 import { StudioSelect } from "../components/StudioSelect";
 import { GitHubConnectionPanel } from "../components/GitHubConnectionPanel";
 import { AgentProvidersPanel } from "../components/AgentProvidersPanel";
+import type { components } from "@daftar/contracts";
+import { StudioDialog } from "../components/StudioDialog";
 import { SubsectionArt } from "../components/SubsectionArt";
 
 export function CreateWorkspacePage() {
@@ -78,11 +80,28 @@ export function CreateWorkspacePage() {
 export function JoinWorkspacePage() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const [token] = useState(() => window.location.hash.slice(1));
+  const location = useLocation();
+  const token = location.hash.slice(1);
+  const [preview, setPreview] = useState<components["schemas"]["InvitationPreview"] | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setPreview(null); setError(null); setChecking(true);
+    if (!/^[A-Za-z0-9_-]{32,100}$/.test(token)) {
+      setError("This invitation link is incomplete. Ask your teammate for a new link.");
+      setChecking(false);
+      return;
+    }
+    void teamApi.previewInvitation(token).then(value => { if (active) setPreview(value); })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Couldn’t check invitation."); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, [token, auth?.session?.user?.id, retry]);
   async function join() {
-    if (busy) return;
+    if (busy || !preview) return;
     setBusy(true);
     setError(null);
     try {
@@ -107,17 +126,20 @@ export function JoinWorkspacePage() {
     <main className="team-entry">
       <section className="team-entry-paper">
         <span className="studio-wordmark">daftar.</span>
-        <h1>Join workspace</h1>
+        <h1>{preview ? preview.workspace_name : "Join workspace"}</h1>
+        {checking && <p role="status">Checking invitation…</p>}
+        {preview && <p>{preview.already_member ? "You’re already a member." : "Join as a member"}</p>}
         <p>{auth?.session?.user?.email}</p>
         {error && <p role="alert">{error}</p>}
         <button
           className="studio-button studio-button-primary"
           type="button"
-          disabled={busy || token.length < 32}
+          disabled={busy || checking || !preview}
           onClick={() => void join()}
         >
-          {busy ? "Joining…" : "Accept invitation"}
+          {busy ? "Joining…" : preview?.already_member ? "Open workspace" : "Accept invitation"}
         </button>
+        {error && !checking && <button type="button" className="subsection-link" onClick={() => setRetry(value => value + 1)}>Check invitation again</button>}
         <Link className="subsection-link" to="/app">
           Back to workspace
         </Link>
@@ -130,60 +152,81 @@ export function JoinWorkspacePage() {
 export function TeamPage() {
   const auth = useAuth();
   const workspace = auth?.workspace;
-  const [detail, setDetail] = useState<WorkspaceDetail | null>(null);
+  const [loadedDetail, setDetail] = useState<WorkspaceDetail | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [inviteLink, setInviteLink] = useState("");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
+  const reads = useRef(0);
+  const [reload, setReload] = useState(0);
+  const [tab, setTab] = useState<"people" | "connections">("people");
+  const [confirmation, setConfirmation] = useState<{ kind: "remove" | "revoke" | "leave"; id: string; name: string } | null>(null);
   const workspaceId = workspace?.id;
+  const detail = loadedDetail?.workspace.id === workspaceId ? loadedDetail : null;
   useEffect(() => {
     const version = ++request.current;
-    setDetail(null);
-    setInviteLink("");
-    setError(null);
-    if (workspaceId)
-      void teamApi
-        .workspace(workspaceId)
-        .then((next) => {
-          if (version === request.current) setDetail(next);
-        })
-        .catch((cause) => {
-          if (version === request.current)
-            setError(
-              cause instanceof Error ? cause.message : "Couldn’t load team.",
-            );
-        });
-    return () => {
-      request.current++;
-    };
-  }, [workspaceId]);
-
-  async function perform(action: () => Promise<unknown>) {
-    if (busy || !workspaceId) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-      setDetail(await teamApi.workspace(workspaceId));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The action failed.");
-    } finally {
-      setBusy(false);
+    let timer: ReturnType<typeof setTimeout>;
+    let polling = false;
+    setLoadError(null);
+    setDetail(null); setInviteLink(""); setError(null); setBusy(false); setConfirmation(null);
+    async function load() {
+      if (!workspaceId || polling) return;
+      polling = true;
+      const read = ++reads.current;
+      try {
+        const next = await teamApi.workspace(workspaceId);
+        if (version === request.current && read === reads.current) { setDetail(next); setLoadError(null); }
+      } catch (cause) {
+        if (version === request.current && read === reads.current) setLoadError(cause instanceof Error ? cause.message : "Couldn’t load team.");
+      }
+      polling = false;
+      if (version === request.current) timer = setTimeout(() => void load(), 5000);
     }
+    const focus = () => { clearTimeout(timer); void load(); };
+    void load();
+    window.addEventListener("focus", focus);
+    return () => { request.current++; clearTimeout(timer); window.removeEventListener("focus", focus); };
+  }, [workspaceId, reload]);
+
+  async function perform<T>(action: () => Promise<T>, completed?: (value: T) => void) {
+    if (busy || !workspaceId) return;
+    const version = request.current;
+    setBusy(true); setError(null);
+    try {
+      const result = await action();
+      if (version !== request.current) return;
+      completed?.(result);
+      const read = ++reads.current;
+      const next = await teamApi.workspace(workspaceId);
+      if (version === request.current && read === reads.current) setDetail(next);
+    } catch (cause) {
+      if (version === request.current) setError(cause instanceof Error ? cause.message : "The action failed.");
+    } finally { if (version === request.current) setBusy(false); }
+  }
+  async function confirmAction() {
+    if (!confirmation || !workspaceId) return;
+    const version = request.current;
+    if (confirmation.kind === "leave") {
+      if (busy) return;
+      setBusy(true); setError(null);
+      try {
+        await teamApi.remove(workspaceId, confirmation.id);
+        if (version === request.current) { setConfirmation(null); await auth?.refresh(); }
+      } catch (cause) { if (version === request.current) setError(cause instanceof Error ? cause.message : "Couldn’t leave workspace."); }
+      finally { if (version === request.current) setBusy(false); }
+      return;
+    }
+    await perform(() => confirmation.kind === "revoke" ? teamApi.revoke(workspaceId, confirmation.id) : teamApi.remove(workspaceId, confirmation.id), () => { if (confirmation.kind === "revoke") setInviteLink(""); setConfirmation(null); });
   }
   async function invite(event: React.FormEvent) {
     event.preventDefault();
     if (!workspaceId) return;
-    await perform(async () => {
-      const invitation = await teamApi.invite(
-        workspaceId,
-        email.trim().toLowerCase(),
-      );
+    await perform(() => teamApi.invite(workspaceId, email.trim().toLowerCase()), invitation => {
       setInviteLink(`${window.location.origin}/join#${invitation.token}`);
-      setCopied(false);
-      setEmail("");
+      setCopied(false); setEmail("");
     });
   }
   if (!auth?.enabled)
@@ -226,15 +269,18 @@ export function TeamPage() {
           Sign out
         </button>
       </header>
-      <div className="team-document">
+      <nav className="team-tabs" aria-label="Team settings">
+        <button type="button" aria-pressed={tab === "people"} onClick={() => setTab("people")}>People</button>
+        <button type="button" aria-pressed={tab === "connections"} onClick={() => setTab("connections")}>Connections</button>
+      </nav>
+      <div className="team-document team-directory">
         <div>
-          <p className="team-account">{auth.session?.user?.email}</p>
-          <GitHubConnectionPanel />
-          <AgentProvidersPanel />
-          {error && <p role="alert">{error}</p>}
-          {!detail && !error && <p role="status">Loading team…</p>}
+          {tab === "connections" && <><GitHubConnectionPanel /><AgentProvidersPanel /></>}
+          {tab === "people" && <>
+          {(error || loadError) && !confirmation && <p role="alert">{error || loadError} <button type="button" className="subsection-link" onClick={() => setReload(value => value + 1)}>Refresh team</button></p>}
+          {!detail && !error && !loadError && <p role="status">Loading team…</p>}
           {detail && (
-            <ul className="team-member-list">
+            <ul className="team-member-list" aria-label="Workspace members">
               {detail.members.map((member) => (
                 <li key={member.id}>
                   <span>{member.email}</span>
@@ -244,11 +290,7 @@ export function TeamPage() {
                       className="icon-button"
                       aria-label={`Remove ${member.email}`}
                       disabled={busy}
-                      onClick={() =>
-                        void perform(() =>
-                          teamApi.remove(workspace.id, member.id),
-                        )
-                      }
+                      onClick={() => setConfirmation({ kind: "remove", id: member.id, name: member.email })}
                     >
                       <X size={17} />
                     </button>
@@ -310,7 +352,7 @@ export function TeamPage() {
                 !i.accepted_at &&
                 new Date(i.expires_at).getTime() > Date.now(),
             ) && (
-              <ul className="team-member-list">
+              <ul className="team-member-list" aria-label="Pending invitations">
                 {detail.invitations
                   .filter(
                     (i) =>
@@ -326,9 +368,7 @@ export function TeamPage() {
                         className="icon-button"
                         disabled={busy}
                         aria-label={`Revoke invitation for ${i.email}`}
-                        onClick={() =>
-                          void perform(() => teamApi.revoke(workspaceId!, i.id))
-                        }
+                        onClick={() => setConfirmation({ kind: "revoke", id: i.id, name: i.email })}
                       >
                         <X size={17} />
                       </button>
@@ -336,6 +376,7 @@ export function TeamPage() {
                   ))}
               </ul>
             )}
+          {workspace?.role === "member" && auth.session?.user && <button type="button" disabled={busy} className="subsection-link" onClick={() => setConfirmation({ kind: "leave", id: auth.session!.user!.id, name: workspace.name })}>Leave workspace</button>}
           <button
             className="subsection-link"
             type="button"
@@ -354,9 +395,17 @@ export function TeamPage() {
           >
             Sign out all sessions
           </button>
+          </>}
         </div>
-        <SubsectionArt kind="directory" />
       </div>
+      {confirmation && <StudioDialog label={confirmation.kind === "leave" ? "Leave workspace" : confirmation.kind === "remove" ? "Remove teammate" : "Revoke invitation"} busy={busy} onClose={() => setConfirmation(null)}>
+        <div><h3>{confirmation.kind === "leave" ? `Leave ${confirmation.name}?` : confirmation.kind === "remove" ? `Remove ${confirmation.name}?` : `Revoke invite for ${confirmation.name}?`}</h3>
+          <p>{confirmation.kind === "revoke" ? "The invitation link will stop working." : "Workspace access will end and assigned tasks will be released."}</p>
+          {error && <p role="alert">{error}</p>}
+          <div className="team-confirm-actions"><button type="button" className="studio-button" disabled={busy} onClick={() => setConfirmation(null)}>Cancel</button>
+            <button type="button" className="studio-button studio-button-primary" disabled={busy} onClick={() => void confirmAction()}>{busy ? "Saving…" : "Confirm"}</button></div>
+        </div>
+      </StudioDialog>}
     </section>
   );
 }

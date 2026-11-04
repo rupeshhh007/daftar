@@ -95,6 +95,8 @@ export const teamApi = {
     request<InvitationCreated>(`/workspaces/${id}/invitations`, "POST", {
       email,
     }),
+  previewInvitation: (token: string) =>
+    request<components["schemas"]["InvitationPreview"]>("/invitations/preview", "POST", { token }),
   accept: (token: string) =>
     request<TeamWorkspace>("/invitations/accept", "POST", { token }),
   revoke: (id: string, invitationId: string) =>

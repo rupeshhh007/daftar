@@ -476,3 +476,69 @@ def test_callback_diagnostics_never_log_credentials(
     )
     assert "provider_error=True code_present=True browser_cookie_present=True" in diagnostics
     assert "private-" not in diagnostics
+
+
+def test_invitation_preview_is_recipient_only_and_does_not_join(
+    team_clients: tuple[TestClient, TestClient, TestClient],
+) -> None:
+    owner, member, outsider = team_clients
+    workspace_id = workspace(owner)
+    invitation = invite(owner, workspace_id)
+    payload = {"token": invitation["token"]}
+    for other in (owner, outsider):
+        assert other.post("/api/v1/invitations/preview", json=payload).status_code == 404
+    preview = member.post("/api/v1/invitations/preview", json=payload)
+    assert preview.status_code == 200
+    assert preview.json() == {
+        "workspace_name": "Hackathon",
+        "expires_at": invitation["expires_at"],
+        "already_member": False,
+    }
+    assert member.get(f"/api/v1/workspaces/{workspace_id}").status_code == 404
+    assert (
+        owner.get(f"/api/v1/workspaces/{workspace_id}").json()["invitations"][0]["accepted_at"]
+        is None
+    )
+    assert member.post("/api/v1/invitations/accept", json=payload).status_code == 200
+    assert member.post("/api/v1/invitations/preview", json=payload).json()["already_member"]
+    member_id = member.get("/api/v1/auth/session").json()["user"]["id"]
+    assert owner.delete(f"/api/v1/workspaces/{workspace_id}/members/{member_id}").status_code == 204
+    assert member.post("/api/v1/invitations/preview", json=payload).status_code == 409
+
+
+@pytest.mark.parametrize("invalid", ["revoked", "expired", "replaced"])
+def test_invitation_preview_rejects_unavailable_links(
+    team_clients: tuple[TestClient, TestClient, TestClient], invalid: str
+) -> None:
+    owner, member, _ = team_clients
+    workspace_id = workspace(owner)
+    invitation = invite(owner, workspace_id)
+    if invalid == "expired":
+        with SessionLocal() as db, db.begin():
+            row = db.get(WorkspaceInvitation, uuid.UUID(invitation["id"]))
+            assert row is not None
+            row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    elif invalid == "revoked":
+        owner.delete(f"/api/v1/workspaces/{workspace_id}/invitations/{invitation['id']}")
+    else:
+        invite(owner, workspace_id)
+    response = member.post("/api/v1/invitations/preview", json={"token": invitation["token"]})
+    assert response.status_code == 404
+
+
+def test_workspace_does_not_invite_existing_members(
+    team_clients: tuple[TestClient, TestClient, TestClient],
+) -> None:
+    owner, member, _ = team_clients
+    workspace_id = workspace(owner)
+    response = owner.post(
+        f"/api/v1/workspaces/{workspace_id}/invitations", json={"email": "owner@example.com"}
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ALREADY_A_MEMBER"
+    token = invite(owner, workspace_id)["token"]
+    assert member.post("/api/v1/invitations/accept", json={"token": token}).status_code == 200
+    response = owner.post(
+        f"/api/v1/workspaces/{workspace_id}/invitations", json={"email": "member@example.com"}
+    )
+    assert response.status_code == 409

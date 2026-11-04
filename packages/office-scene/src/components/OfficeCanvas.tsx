@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { OfficeScene } from "../OfficeScene";
 import { AccessibleOfficeFallback } from "./AccessibleOfficeFallback";
-import type { OfficeCanvasProps, OfficeCanvasHandle } from "../types";
+import type { OfficeCanvasProps, OfficeCanvasHandle, CameraState } from "../types";
 
 export const OfficeCanvas = React.forwardRef<
   OfficeCanvasHandle,
@@ -22,11 +22,14 @@ export const OfficeCanvas = React.forwardRef<
     className = "",
     onCameraChange,
     onAgentPositionsChange,
+    showOverlays = true,
   } = props;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasMountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
+  const [labelCamera, setLabelCamera] = useState<CameraState | null>(null);
+  const [labelPositions, setLabelPositions] = useState<Record<string, { x: number; y: number }>>({});
 
   useImperativeHandle(
     ref,
@@ -34,6 +37,7 @@ export const OfficeCanvas = React.forwardRef<
       setCameraPosition: (worldX: number, worldY: number) => {
         sceneRef.current?.setCameraPosition(worldX, worldY);
       },
+      zoomBy: (factor: number) => { sceneRef.current?.zoomBy(factor); },
       resetCamera: () => {
         sceneRef.current?.resetCamera();
       },
@@ -100,8 +104,8 @@ export const OfficeCanvas = React.forwardRef<
       height,
       reducedMotion,
       onSelectAgent,
-      onCameraChange,
-      onAgentPositionsChange,
+      onCameraChange: camera => { setLabelCamera(camera); onCameraChange?.(camera); },
+      onAgentPositionsChange: positions => { setLabelPositions(positions); onAgentPositionsChange?.(positions); },
     });
 
     sceneRef.current = scene;
@@ -184,7 +188,7 @@ export const OfficeCanvas = React.forwardRef<
             onClick={() => setViewMode("canvas")}
             className="absolute top-4 right-4 z-20 px-3 py-1.5 text-xs font-mono font-medium rounded-lg bg-graphite-800 hover:bg-graphite-700 text-offwhite border border-graphite-600 transition-colors"
           >
-            Switch to 2D Pixel Canvas
+            Back to room
           </button>
         )}
       </div>
@@ -198,6 +202,22 @@ export const OfficeCanvas = React.forwardRef<
     >
       <div ref={canvasMountRef} className="absolute inset-0" />
 
+      {showOverlays && labelCamera && Object.values(agents).map(agent => {
+        const position = labelPositions[agent.id] || agent.currentPosition;
+        return <button key={agent.id} type="button" className="office-agent-label"
+          aria-label={`Focus ${agent.displayName}`} aria-pressed={selectedAgentId === agent.id}
+          onClick={() => onSelectAgent?.(agent.id)}
+          style={{ position: "absolute", left: position.x * labelCamera.scale + labelCamera.x,
+            top: (position.y - 60) * labelCamera.scale + labelCamera.y,
+            transform: "translate(-50%, -50%)" }}>
+          <i data-status={agent.status} />{agent.displayName}
+        </button>;
+      })}
+      <div className="office-zoom-controls" aria-label="Room camera">
+        <button type="button" onClick={() => sceneRef.current?.zoomBy(0.85)} aria-label="Zoom out">−</button>
+        <output aria-label="Room zoom">{Math.round((labelCamera?.scale ?? 1) * 100)}%</output>
+        <button type="button" onClick={() => sceneRef.current?.zoomBy(1.18)} aria-label="Zoom in">+</button>
+      </div>
       {/* Floating HUD Controls */}
       <div className="absolute bottom-4 right-4 z-10 flex items-center gap-2">
         <button
@@ -206,7 +226,7 @@ export const OfficeCanvas = React.forwardRef<
           title="Reset Camera View (R)"
           className="px-2.5 py-1.5 bg-graphite-900/90 hover:bg-graphite-800 border border-graphite-700 text-offwhite-dim hover:text-offwhite text-xs font-mono rounded-md shadow-lg backdrop-blur transition-colors"
         >
-          Reset View
+          Fit room
         </button>
 
         <button
@@ -215,7 +235,7 @@ export const OfficeCanvas = React.forwardRef<
           title="Switch to Accessible List View"
           className="px-2.5 py-1.5 bg-graphite-900/90 hover:bg-graphite-800 border border-graphite-700 text-offwhite-dim hover:text-offwhite text-xs font-mono rounded-md shadow-lg backdrop-blur transition-colors"
         >
-          Grid View
+          List view
         </button>
       </div>
     </div>

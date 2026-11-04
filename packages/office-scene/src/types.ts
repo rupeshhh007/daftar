@@ -60,6 +60,7 @@ export interface CameraState {
 }
 
 export interface OfficeCanvasHandle {
+  zoomBy: (factor: number) => void;
   setCameraPosition: (worldX: number, worldY: number) => void;
   resetCamera: () => void;
   focusOnAgent: (agentId: string) => void;

@@ -9,7 +9,7 @@ import {
   TextStyle,
   TextureSource,
 } from "pixi.js";
-import roomArtUrl from "./assets/office-studio-daylight.webp";
+import roomArtUrl from "./assets/office-studio-refined.png";
 import { SpriteGenerator } from "./sprites/SpriteGenerator";
 import { WaypointGraph, type Point } from "./pathfinding/WaypointGraph";
 import type {
@@ -112,6 +112,7 @@ export class OfficeScene {
   private dragStart: { x: number; y: number } = { x: 0, y: 0 };
   private cameraOffset: { x: number; y: number } = { x: 0, y: 0 };
   private cameraScale: number = 1.0;
+  private cameraTransition: { x: number; y: number; scale: number; toX: number; toY: number; toScale: number; elapsed: number } | null = null;
 
   constructor(options: OfficeSceneOptions) {
     this.canvas = options.canvas;
@@ -162,6 +163,9 @@ export class OfficeScene {
       return;
     }
 
+    await SpriteGenerator.loadPeople().catch(() => { /* Procedural characters remain available offline. */ });
+    if (this.isDestroyed) return;
+
     // Build Scene Graph Hierarchy
     this.app.stage.addChild(this.worldContainer);
     this.worldContainer.addChild(this.floorLayer);
@@ -189,7 +193,8 @@ export class OfficeScene {
   private buildPixelArtOfficeEnvironment(): void {
     Assets.load(roomArtUrl)
       .then((texture) => {
-        texture.source.scaleMode = "nearest";
+        if (this.isDestroyed) return;
+        texture.source.scaleMode = "linear";
         const roomSprite = new Sprite(texture);
         roomSprite.width = this.sceneWidth;
         roomSprite.height = this.sceneHeight;
@@ -198,6 +203,7 @@ export class OfficeScene {
         this.floorLayer.addChild(roomSprite);
       })
       .catch((err) => {
+        if (this.isDestroyed) return;
         console.warn("Could not load room art, falling back:", err);
         this.buildFallbackEnvironment();
       });
@@ -235,7 +241,7 @@ export class OfficeScene {
       return;
     }
 
-    this.tableApprovalBubble.visible = true;
+    this.tableApprovalBubble.visible = false;
 
     const pulseAlpha = this.reducedMotion
       ? 1
@@ -258,7 +264,7 @@ export class OfficeScene {
     const scaleX = this.width / this.sceneWidth;
     const scaleY = this.height / this.sceneHeight;
     // Calculate best fit scale ensuring room fills view without excessive black letterboxing
-    this.cameraScale = Math.min(scaleX, scaleY, 1.4);
+    this.cameraScale = Math.min(scaleX, scaleY, 2.2);
     this.cameraOffset.x = (this.width - this.sceneWidth * this.cameraScale) / 2;
     this.cameraOffset.y =
       (this.height - this.sceneHeight * this.cameraScale) / 2;
@@ -300,6 +306,7 @@ export class OfficeScene {
   }
 
   public resetCamera(): void {
+    this.cameraTransition = null;
     this.centerCamera();
   }
 
@@ -322,15 +329,32 @@ export class OfficeScene {
     this.applyCameraTransform();
   }
 
+  public zoomBy(factor: number): void {
+    this.cameraTransition = null;
+    const worldX = (this.width / 2 - this.cameraOffset.x) / this.cameraScale;
+    const worldY = (this.height / 2 - this.cameraOffset.y) / this.cameraScale;
+    const fit = Math.min(this.width / this.sceneWidth, this.height / this.sceneHeight, 2.2);
+    this.cameraScale = Math.min(2.2, Math.max(fit * 0.8, this.cameraScale * factor));
+    this.setCameraPosition(worldX, worldY);
+  }
+
   public focusOnAgent(agentId: string): void {
     const state = this.agentRenderStates.get(agentId);
     if (!state) return;
-    this.cameraScale = 1.35;
+    const from = { x: this.cameraOffset.x, y: this.cameraOffset.y, scale: this.cameraScale };
+    this.cameraScale = Math.min(2.2, Math.max(this.cameraScale * 1.3, 1.35));
     this.setCameraPosition(state.currentX, state.currentY);
+    if (!this.reducedMotion) {
+      this.cameraTransition = { ...from, toX: this.cameraOffset.x, toY: this.cameraOffset.y, toScale: this.cameraScale, elapsed: 0 };
+      this.cameraOffset = { x: from.x, y: from.y };
+      this.cameraScale = from.scale;
+      this.applyCameraTransform();
+    }
   }
 
   private setupInteractions(): void {
     const onMouseDown = (e: MouseEvent) => {
+      this.cameraTransition = null;
       if (e.button === 0) {
         this.isDragging = true;
         this.dragStart = {
@@ -355,6 +379,7 @@ export class OfficeScene {
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      this.cameraTransition = null;
       const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
       const newScale = Math.min(
         Math.max(this.cameraScale * zoomFactor, 0.75),
@@ -508,7 +533,8 @@ export class OfficeScene {
       if (!spriteData) {
         const container = new Container();
         container.eventMode = "static";
-        container.hitArea = new Rectangle(-24, -48, 48, 56);
+        container.hitArea = new Rectangle(-30, -95, 60, 100);
+        container.cursor = "pointer";
 
         container.on("pointerdown", (e) => {
           e.stopPropagation();
@@ -524,8 +550,8 @@ export class OfficeScene {
         // Character Sprite
         const texture = SpriteGenerator.getAgentTexture(state.role, 0);
         const sprite = new Sprite(texture);
-        sprite.anchor.set(0.5, 0.85);
-        sprite.scale.set(1.2);
+        sprite.anchor.set(0.5, 0.94);
+        sprite.scale.set(texture.width > 100 ? 0.105 : 1.2);
         container.addChild(sprite);
 
         // Status Pill Container
@@ -539,7 +565,7 @@ export class OfficeScene {
           text: state.displayName,
           style: new TextStyle({
             fontFamily: "Inter, -apple-system, sans-serif",
-            fontSize: 9.5,
+            fontSize: 13,
             fontWeight: "700",
             fill: 0x272722,
           }),
@@ -558,8 +584,10 @@ export class OfficeScene {
           text: "",
           style: new TextStyle({
             fontFamily: "Inter, -apple-system, sans-serif",
-            fontSize: 9.5,
+            fontSize: 13,
             fontWeight: "600",
+            wordWrap: true,
+            wordWrapWidth: 180,
             fill: 0x272722,
           }),
         });
@@ -594,7 +622,7 @@ export class OfficeScene {
       spriteData.container.zIndex = Math.round(state.currentY);
 
       // Facing horizontal flip
-      const scaleMagnitude = 1.2;
+      const scaleMagnitude = spriteData.sprite.texture.width > 100 ? 0.105 : 1.2;
       spriteData.sprite.scale.x =
         state.facing === "left" ? -scaleMagnitude : scaleMagnitude;
 
@@ -633,9 +661,9 @@ export class OfficeScene {
       // Status Pill Positioning
       spriteData.pillText.text = state.displayName;
       const pillW = spriteData.pillText.width + 24;
-      const pillH = 18;
-      spriteData.pillContainer.visible = true;
-      spriteData.pillContainer.position.set(0, -52);
+      const pillH = 24;
+      spriteData.pillContainer.visible = false;
+      spriteData.pillContainer.position.set(0, -60);
 
       spriteData.pillBg.clear();
       spriteData.pillBg.roundRect(
@@ -651,7 +679,7 @@ export class OfficeScene {
         color: isSelected ? 0x2458df : 0x272722,
       });
 
-      let dotColor = 0x22c55e;
+      let dotColor = 0x8c8b80;
       if (state.status === "ACTIVE") dotColor = 0x38bdf8;
       else if (state.status === "WAITING_FOR_APPROVAL") dotColor = 0xf59e0b;
       else if (state.status === "ERROR") dotColor = 0xef4444;
@@ -666,8 +694,8 @@ export class OfficeScene {
       // Bubble Display: avoid overlapping central approval banner
       const suppressForApproval =
         this.isApprovalPending && state.status === "WAITING_FOR_APPROVAL";
-      if (state.bubbleText && !suppressForApproval) {
-        spriteData.bubbleContainer.visible = true;
+      if (isSelected && state.bubbleText && state.status !== "IDLE" && !suppressForApproval) {
+        spriteData.bubbleContainer.visible = false;
         spriteData.bubbleText.text = state.bubbleText;
 
         const bW = spriteData.bubbleText.width + 16;
@@ -689,7 +717,7 @@ export class OfficeScene {
         spriteData.bubbleBg.fill({ color: bgCol, alpha: 0.96 });
         spriteData.bubbleBg.stroke({ width: 1.5, color: borderCol });
 
-        spriteData.bubbleContainer.position.set(0, -78);
+        spriteData.bubbleContainer.position.set(0, -100);
         spriteData.bubbleText.anchor.set(0.5, 0.5);
         spriteData.bubbleText.position.set(0, 0);
       } else {
@@ -715,6 +743,18 @@ export class OfficeScene {
 
   private update(): void {
     this.animTick++;
+    const camera = this.cameraTransition;
+    if (camera) {
+      camera.elapsed += this.app?.ticker.deltaMS ?? 16.7;
+      const t = this.reducedMotion ? 1 : Math.min(1, camera.elapsed / 280);
+      const ease = 1 - Math.pow(1 - t, 3);
+      this.cameraOffset.x = camera.x + (camera.toX - camera.x) * ease;
+      this.cameraOffset.y = camera.y + (camera.toY - camera.y) * ease;
+      this.cameraScale = camera.scale + (camera.toScale - camera.scale) * ease;
+      this.clampCamera();
+      this.applyCameraTransform();
+      if (t === 1) this.cameraTransition = null;
+    }
 
     // Central approval banner pulse
     this.updateTableApprovalBubble();

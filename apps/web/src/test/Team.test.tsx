@@ -115,6 +115,16 @@ describe("Team accounts", () => {
     );
   });
 
+  it("uses the supported auth destination when signing in from a deep Office URL", async () => {
+    vi.mocked(teamApi.session).mockResolvedValue({ mode: "hosted", user: null, workspaces: [] });
+    vi.mocked(teamApi.signInOptions).mockResolvedValue({ github: true });
+    const start = vi.spyOn(teamApi, "githubSignIn").mockRejectedValue(new Error("Fixture stops before navigation"));
+    open(undefined, "/app/projects/project/office?runId=mission");
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Fixture stops before navigation");
+    expect(start).toHaveBeenCalledWith("/app");
+  });
+
   it("honors email retry limits across remounts while keeping GitHub sign-in available", async () => {
     vi.mocked(teamApi.session).mockResolvedValue({
       mode: "hosted",
@@ -241,6 +251,99 @@ describe("Team accounts", () => {
     );
     expect(invite).toHaveBeenCalledWith("workspace-1", "new@example.com");
     expect(JSON.stringify(localStorage)).not.toContain("a".repeat(43));
+  });
+
+  it("previews the named workspace before joining and never joins during preview", async () => {
+    const preview = vi.spyOn(teamApi, "previewInvitation").mockResolvedValue({ workspace_name: "Hackathon teammates", expires_at: "2099-11-04T00:00:00Z", already_member: false });
+    const accept = vi.spyOn(teamApi, "accept").mockResolvedValue(signed.workspaces![0]);
+    open(undefined, `/join#${"a".repeat(43)}`);
+    expect(await screen.findByRole("heading", { name: "Hackathon teammates" })).toBeVisible();
+    expect(preview).toHaveBeenCalledWith("a".repeat(43));
+    expect(accept).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+    expect(await screen.findByText("Private project data")).toBeVisible();
+    expect(accept).toHaveBeenCalledWith("a".repeat(43));
+  });
+
+  it("blocks joining an unavailable invitation and lets the user check again", async () => {
+    const preview = vi.spyOn(teamApi, "previewInvitation").mockRejectedValueOnce(new Error("Invitation belongs to a different email")).mockResolvedValueOnce({ workspace_name: "Recovered invite", expires_at: "2099-11-04T00:00:00Z", already_member: false });
+    open(undefined, `/join#${"b".repeat(43)}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent("different email");
+    expect(screen.getByRole("button", { name: "Accept invitation" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Check invitation again" }));
+    expect(await screen.findByRole("heading", { name: "Recovered invite" })).toBeVisible();
+    expect(preview).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes teammate membership without a page reload", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(teamApi.workspace).mockResolvedValueOnce(detail).mockResolvedValue({ ...detail, members: [detail.members[0]] });
+      open(<TeamPage />, "/app/team");
+      await act(async () => {});
+      expect(screen.getByText("member@example.com")).toBeVisible();
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(screen.queryByText("member@example.com")).not.toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("ignores an old invitation result after switching workspace", async () => {
+    const other = { id: "workspace-2", name: "Second team", role: "owner" as const };
+    vi.mocked(teamApi.session).mockResolvedValue({ ...signed, workspaces: [...signed.workspaces!, other] });
+    vi.mocked(teamApi.workspace).mockImplementation(async id => id === other.id ? { workspace: other, members: [], invitations: [] } : detail);
+    let finish!: (value: Awaited<ReturnType<typeof teamApi.invite>>) => void;
+    vi.spyOn(teamApi, "invite").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    open(<TeamPage />, "/app/team");
+    fireEvent.change(await screen.findByLabelText("Invite by email"), { target: { value: "new@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Switch workspace" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Second team" }));
+    await screen.findByRole("heading", { name: "Second team" });
+    await act(async () => finish({ id: "old-invite", email: "new@example.com", token: "a".repeat(43), expires_at: "2099-11-04T00:00:00Z", accepted_at: null, revoked_at: null }));
+    expect(screen.queryByLabelText("Invitation link")).not.toBeInTheDocument();
+    expect(screen.queryByText("member@example.com")).not.toBeInTheDocument();
+  });
+
+  it("asks for an explicit removal action and supports cancellation", async () => {
+    const remove = vi.spyOn(teamApi, "remove").mockResolvedValue();
+    open(<TeamPage />, "/app/team");
+    fireEvent.click(await screen.findByRole("button", { name: "Remove member@example.com" }));
+    expect(screen.getByRole("dialog", { name: "Remove teammate" })).toBeVisible();
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove member@example.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await act(async () => {});
+    expect(remove).toHaveBeenCalledWith("workspace-1", "member-1");
+  });
+
+  it("lets a member leave, then refreshes membership instead of keeping the old workspace", async () => {
+    const member = { ...signed, user: { id: "member-1", email: "member@example.com" }, workspaces: [{ ...signed.workspaces![0], role: "member" as const }] };
+    vi.mocked(teamApi.session).mockResolvedValueOnce(member).mockResolvedValue({ ...member, workspaces: [] });
+    vi.mocked(teamApi.workspace).mockResolvedValue({ ...detail, workspace: member.workspaces[0] });
+    const remove = vi.spyOn(teamApi, "remove").mockResolvedValue();
+    open(<TeamPage />, "/app/team");
+    fireEvent.click(await screen.findByRole("button", { name: "Leave workspace" }));
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByRole("heading", { name: "Create workspace" })).toBeVisible();
+    expect(remove).toHaveBeenCalledWith("workspace-1", "member-1");
+  });
+
+  it("keeps invitation failures visible when a background team refresh succeeds", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(teamApi, "invite").mockRejectedValue(new Error("Already a member"));
+      open(<TeamPage />, "/app/team");
+      await act(async () => {});
+      fireEvent.change(screen.getByLabelText("Invite by email"), { target: { value: "member@example.com" } });
+      fireEvent.click(screen.getByRole("button", { name: "Create invite" }));
+      await act(async () => {});
+      expect(screen.getByRole("alert")).toHaveTextContent("Already a member");
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(screen.getByRole("alert")).toHaveTextContent("Already a member");
+    } finally { vi.useRealTimers(); }
   });
 
   it("hides owner controls from a member", async () => {

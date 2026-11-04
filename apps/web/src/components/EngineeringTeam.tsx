@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { components } from "@daftar/contracts";
 import { teamRequest } from "../api/teamClient";
+import { OfficePerson } from "./OfficePerson";
 import { AgentPixelAvatar } from "./AgentPixelAvatar";
 
 export type EngineeringTask = components["schemas"]["BuildTaskResponse"];
@@ -10,13 +11,13 @@ const labels: Record<string, string> = {
   INTERRUPTED: "Interrupted",
 };
 
-export function EngineeringTeam({ tasks }: { tasks: EngineeringTask[] }) {
+export function EngineeringTeam({ tasks, office = false }: { tasks: EngineeringTask[]; office?: boolean }) {
   if (!tasks.length) return null;
   return <section className="engineering-team" aria-label="Engineering team">
-    <h3>Engineering team</h3>
+    <h3>{office ? "Specialist proposals" : "Engineering team"}</h3>
     <ol>{tasks.map(task => <li key={task.id}><details>
-      <summary><AgentPixelAvatar role="ENGINEER" variant="face" size={24} />
-        <span><strong>Engineer {task.ordinal}</strong><span>{task.title}</span></span>
+      <summary>{office ? <OfficePerson role="ENGINEER" /> : <AgentPixelAvatar role="ENGINEER" variant="face" size={24} />}
+        <span className="engineering-task-title"><strong>Engineer {task.ordinal}</strong><span>{task.title}</span></span>
         <span role="status" className={task.active ? "specialist-active" : ""}>{
           ["RUNNING", "SELECTING"].includes(task.state) && !task.active
             ? "Worker disconnected" : labels[task.state] || task.state

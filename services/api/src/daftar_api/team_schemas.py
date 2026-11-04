@@ -81,6 +81,12 @@ class InvitationCreated(InvitationResponse):
     token: str
 
 
+class InvitationPreview(ApiModel):
+    workspace_name: str
+    expires_at: datetime
+    already_member: bool
+
+
 class InvitationAccept(ApiModel):
     token: Annotated[str, StringConstraints(min_length=32, max_length=100)]
 

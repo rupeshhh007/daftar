@@ -48,6 +48,7 @@ from daftar_api.team_schemas import (
     EmailSignIn,
     InvitationAccept,
     InvitationCreated,
+    InvitationPreview,
     InvitationResponse,
     MemberResponse,
     OAuthStart,
@@ -472,6 +473,12 @@ def invite_member(
     with db.begin():
         db.scalar(select(Workspace).where(Workspace.id == workspace_id).with_for_update())
         require_member(db, workspace_id, identity.user_id, owner=True)
+        existing_user = db.scalar(select(User.id).where(User.email == payload.email))
+        if (
+            existing_user is not None
+            and db.get(WorkspaceMember, (workspace_id, existing_user)) is not None
+        ):
+            raise ApiError(409, "ALREADY_A_MEMBER", "This person is already in the workspace")
         # Reissuing an invitation invalidates the previous link for this address.
         for prior in db.scalars(
             select(WorkspaceInvitation).where(
@@ -493,6 +500,37 @@ def invite_member(
         db.flush()
     return InvitationCreated.model_validate(
         {**InvitationResponse.model_validate(invitation).model_dump(), "token": token}
+    )
+
+
+@router.post("/invitations/preview", response_model=InvitationPreview)
+def preview_invitation(
+    payload: InvitationAccept, identity: CurrentUser, db: DbSession
+) -> InvitationPreview:
+    invitation = db.scalar(
+        select(WorkspaceInvitation).where(WorkspaceInvitation.token_hash == digest(payload.token))
+    )
+    if (
+        invitation is None
+        or invitation.email != identity.email
+        or invitation.revoked_at is not None
+        or invitation.expires_at <= datetime.now(UTC)
+    ):
+        raise ApiError(
+            404,
+            "INVITATION_UNAVAILABLE",
+            "This invitation is unavailable or belongs to a different email",
+        )
+    workspace = db.get(Workspace, invitation.workspace_id)
+    if workspace is None:
+        raise ApiError(404, "INVITATION_UNAVAILABLE", "Invitation was not found")
+    member = db.get(WorkspaceMember, (workspace.id, identity.user_id))
+    if invitation.accepted_at is not None and member is None:
+        raise ApiError(409, "INVITATION_ALREADY_USED", "Request a new invitation to rejoin")
+    return InvitationPreview(
+        workspace_name=workspace.name,
+        expires_at=invitation.expires_at.astimezone(UTC),
+        already_member=member is not None,
     )
 
 

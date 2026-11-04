@@ -96,10 +96,10 @@ describe("Daftar App Navigation & Visual Layout", () => {
     render(<App />);
 
     expect(
-      await screen.findByText(/Sample Preview \(4 agents\)/i),
+      await screen.findByText(/^Sample preview$/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Live Activity/i)).toBeInTheDocument();
-    expect(screen.getByText(/Office Map/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Activity$/i)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Office team" })).toBeInTheDocument();
   });
 
   it("preserves explicit sample mode when opening the separate office window", async () => {
@@ -114,7 +114,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
       );
       render(<App />);
       fireEvent.click(
-        await screen.findByRole("button", { name: "Open in new window" }),
+        await screen.findByRole("button", { name: "Open window" }),
       );
       expect(open).toHaveBeenCalledWith(
         "/app/projects/10000000-0000-4000-8000-000000000001/office?window=true&preview=true",
@@ -135,7 +135,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     render(<App />);
 
     expect(
-      await screen.findByText(/API Offline \(0 active\)/i),
+      await screen.findByText(/^Offline$/i),
     ).toBeInTheDocument();
   });
 
@@ -145,9 +145,9 @@ describe("Daftar App Navigation & Visual Layout", () => {
     try {
       window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office");
       render(<App />);
-      await screen.findByRole("button", { name: "Open in new window" });
-      expect(screen.queryByText(/API Offline/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/Backend offline/i)).not.toBeInTheDocument();
+      await screen.findByRole("button", { name: "Open window" });
+      expect(screen.queryByText(/^Offline$/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Office disconnected/i)).not.toBeInTheDocument();
     } finally {
       health.mockRestore();
     }
@@ -163,7 +163,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
 
     expect(await screen.findByText(/SAMPLE PREVIEW MODE/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Sample Preview \(4 agents\)/i),
+      screen.getByText(/^Sample preview$/i),
     ).toBeInTheDocument();
 
     const returnBtn = screen.getByRole("button", {
@@ -179,7 +179,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     rerender(<App />);
     expect(screen.queryByText(/SAMPLE PREVIEW MODE/i)).not.toBeInTheDocument();
     expect(window.location.search).not.toContain("preview=true");
-    expect(await screen.findByText(/API Offline \(0 active\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/^Offline$/i)).toBeInTheDocument();
   });
 
   it("distinguishes API connected, 2 agent roles enabled, 0 active when backend has no active run", async () => {
@@ -253,11 +253,12 @@ describe("Daftar App Navigation & Visual Layout", () => {
 
     // Assert truthful label: API Connected • 0 active (2 roles enabled)
     expect(
-      await screen.findByText(/API Connected • 0 active \(2 roles enabled\)/i),
+      await screen.findByText(/^Connected$/i),
     ).toBeInTheDocument();
 
-    // Assert sidebar badge: 0 ACTIVE • 2 ROLES
-    expect(screen.getByText(/0 ACTIVE • 2 ROLES/i)).toBeInTheDocument();
+    expect(screen.getByText("0 working")).toBeInTheDocument();
+    // Enabled roles remain separate from active work.
+    expect(screen.getByText(/^2 roles$/i)).toBeInTheDocument();
 
     // Assert NO false online claim
     expect(screen.queryByText(/agents online/i)).not.toBeInTheDocument();
@@ -316,7 +317,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     fireEvent.click(sidebarOfficeLink!);
 
     expect(
-      await screen.findByText(/Sample Preview \(4 agents\)/i),
+      await screen.findByText(/^Sample preview$/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/SAMPLE PREVIEW MODE/i)).toBeInTheDocument();
     expect(window.location.search).toContain("preview=true");
@@ -331,7 +332,7 @@ describe("Daftar App Navigation & Visual Layout", () => {
     expect(screen.queryByText(/SAMPLE PREVIEW MODE/i)).not.toBeInTheDocument();
 
     // 6. Navigate back to Dashboard without preview flag
-    const backToDashboard = screen.getByTitle("Return to Dashboard");
+    const backToDashboard = screen.getByRole("link", { name: "Back to project" });
     expect(backToDashboard).toHaveAttribute(
       "href",
       expect.not.stringContaining("preview=true"),
@@ -431,13 +432,14 @@ describe("Daftar App Navigation & Visual Layout", () => {
     // 1 active executing, 1 waiting for human approval, 3 total enabled roles
     expect(
       await screen.findByText(
-        /API Connected • 1 active, 1 waiting approval \(3 roles enabled\)/i,
+        /^Connected$/i,
       ),
     ).toBeInTheDocument();
 
-    // Assert sidebar badge distinguishes active from waiting approval
+    expect(screen.getByText("1 working")).toBeInTheDocument();
+    // Waiting approval stays separate from active work.
     expect(
-      screen.getByText(/1 ACTIVE • 1 WAITING • 3 ROLES/i),
+      screen.getByText(/^3 roles · 1 waiting$/i),
     ).toBeInTheDocument();
 
     // Verify it does NOT erroneously report 2 active
