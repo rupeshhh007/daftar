@@ -320,3 +320,25 @@ def test_manager_serial_allocation_is_enforced_even_for_independent_tasks(
     assert result["state"] == "REVIEW", result["error_message"]
     assert state["peak"] == 1
     assert len(result["changes"]) == 3
+
+
+def test_single_task_specialist_has_the_same_durable_handoff_as_larger_teams(
+    build_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    build_id, state = prepare(build_team, monkeypatch, max_parallel=1)
+    with SessionLocal() as db, db.begin():
+        plan = db.get(Plan, uuid.UUID(build_team[6]))
+        assert plan
+        plan.tasks = plan.tasks[:1]
+        plan.structured_spec = {
+            **plan.structured_spec,
+            "product_plan": {"tasks": [{"ordinal": 1, "dependencies": []}]},
+        }
+    assert TeamBuildWorker().run_once()
+    result = build_team[0].get(f"/api/v1/team-builds/{build_id}").json()
+    assert result["state"] == "REVIEW", result["error_message"]
+    tasks = build_team[0].get(f"/api/v1/team-builds/{build_id}/tasks").json()
+    assert len(tasks) == 1 and tasks[0]["state"] == "PROPOSED"
+    assert state["peak"] == 1
+    assert [schema for _, schema in state["calls"]] == ["TaskFileSelection", "TaskChanges"]

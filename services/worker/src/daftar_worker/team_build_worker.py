@@ -400,7 +400,7 @@ class TeamBuildWorker:
                 assert active_plan
                 parallel = (
                     active_build.parallel_tasks
-                    and sum(task.assignee_role == "ENGINEER" for task in active_plan.tasks) > 1
+                    and any(task.assignee_role == "ENGINEER" for task in active_plan.tasks)
                 )
             if parallel:
                 from daftar_worker.parallel_builds import ParallelBuildExecutor
