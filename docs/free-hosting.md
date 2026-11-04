@@ -40,13 +40,25 @@ local runtime 403. GitHub sign-in completed at the new hosted callback and retur
 to authenticated workspace creation. Supabase retains Recall's Site URL and prior
 redirects, with only the exact hosted callback added to its allowlist.
 
-Only the API role runs there. It holds no local provider or GitHub App credentials;
-the Blueprint uses the default credential backend with hosted runtime routes blocked.
-Before enabling hosted provider workers, configure the explicit encrypted vault
-and an authorized onboarding flow. Existing Testing-2/Portfolio data and build
+At that checkpoint only the API role ran there, using the default credential
+backend with hosted runtime routes blocked. Existing Testing-2/Portfolio data and build
 workers remain local. No migration or hosted build success is implied by API readiness.
 Two-account team validation, workspace transfer, hosted provider/GitHub connections
 and hosted mission execution remain release work. Free idle sleep still applies.
+
+## Verified hosted update — 4 November 2026
+
+Deployment `dep-dbljgvmgekts738jgj30`, commit
+`e33ee20bebe8e88f0a857b77d9c55a43c071e8dc`, is live. The owner's approved new
+provider-vault key is stored in Render's protected environment, with the
+`encrypted_database` credential backend. It was not committed or placed in
+browser code. No local provider credentials or GitHub App credentials were moved.
+
+Live HTTPS checks returned `/api/v1/health` 200, `/app/team` 200 and
+`/api/v1/runtime/connection` 403, all with `Cache-Control: no-store`. The deployed
+API includes workspace chat and owner-bound provider pairing. Only the API role
+is enabled; these checks do not prove hosted agent execution. Automatic deploys
+remain disabled, and the service remains on the free plan.
 
 ## Owner-controlled ChatGPT connection
 

@@ -61,3 +61,67 @@ GitHub publication is an owner decision on the exact retained patch. Merge and
 production deployment are separate operations. Do not describe the whole product
 as finished while hosted execution, ordinary-user onboarding and these release
 checks remain incomplete.
+
+## Verified rehearsal — 4 November 2026
+
+Portfolio mission `64cacc95-4da0-4a72-b022-9ff0dbae6075` used approved plan
+`d3a2d534-c99e-4ea7-bfd2-20caff7e4151`: one engineering task, one concurrent
+engineer, seven acceptance criteria. An initial overcomplicated plan was revised
+before approval. The patch changes two files for contact-link accessibility.
+
+Verification `22faa548-3783-48d6-8ed1-295d85d26148` passed dependency installation,
+browser runtime preparation, lint, production build and browser smoke checks.
+The repository has no test script. The first check attempt stopped because local
+Docker was unavailable; the retry reused the retained patch. No regeneration was
+needed for that recovery.
+
+The independent review initially failed with a provider response error. Retrying
+review retained the patch and passed check record. The completed reviewer found
+no concrete code defect but returned NEEDS_INPUT: keyboard traversal, focus
+visibility/clipping in both themes, accessible names and unchanged unfocused
+appearance need actual interaction evidence. Root-route screenshots do not
+establish these properties. The mission is not complete, task criteria have not
+been blanket-checked, and PR publication remains gated. No PR was published.
+
+Release `e33ee20` is live on the free hosted API. That release also fixes durable
+specialist tracking for a single engineering task; the rehearsal was generated
+before that worker fix was loaded. Eight focused executor tests and worker type
+checking passed. The preceding release passed 388 backend/worker tests (one
+opt-in live-provider test skipped), 194 web tests and 11 Office tests, frontend
+type checking and production build. The isolated migration round trip passed.
+
+## Remaining work, in delivery order
+
+1. **Hosted execution and owner onboarding.** One owner connects repository and
+   agent access in the product; teammates only sign in and accept an invite.
+   Complete authorized hosted account/repository setup, workspace-scoped worker
+   scheduling and sandbox execution. Prove a mission continues after the
+   operator's laptop is shut down. A free sleeping web service is not an always-on
+   worker.
+2. **Acceptance-driven browser verification.** Run interaction checks against the
+   exact retained patch, preserve route/viewport/theme/action evidence and make
+   it available to the independent reviewer. Report genuinely human decisions
+   separately. Prove the Portfolio keyboard mission can complete without
+   substituting smoke checks for its acceptance criteria.
+3. **Durable recovery and resource accounting.** Retain safe, actionable provider
+   failure categories; bound retries and resume only the failed stage. Record
+   actual provider requests and available usage metadata per mission/role,
+   distinguishing reported usage from estimates. Add enforceable request limits
+   before presenting a hard spending control.
+4. **Team release rehearsal.** Verify invitation, simultaneous independent
+   sessions, role changes, chat catch-up and access removal with a second human
+   account. Automated identity tests already cover core authorization; the human
+   rehearsal is still outstanding. Add mentions and notifications after delivery
+   and access behavior are proven.
+5. **One clear daily workflow.** Bring requests, assignments, blocked decisions,
+   changed files, preview, checks, reviewer findings and the final owner PR
+   decision together. Office must open the same actionable records, with real
+   agent status and useful handoffs. Avoid additional decorative activity or
+   redundant approval steps.
+6. **Release/deployment lifecycle.** Add explicit preview expiration, deployment
+   status, failure recovery and rollback support for supported project types.
+   Keep merging and production publication distinct owner-controlled actions.
+
+The pilot is useful for supervised engineering work today. Calling it a complete
+hosted replacement for every project tool requires the above outcomes, measured
+with real projects rather than a larger feature count.
