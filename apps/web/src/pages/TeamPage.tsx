@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { StudioSelect } from "../components/StudioSelect";
 import { GitHubConnectionPanel } from "../components/GitHubConnectionPanel";
 import { AgentProvidersPanel } from "../components/AgentProvidersPanel";
+import { TeamChat } from "../components/TeamChat";
 import type { components } from "@daftar/contracts";
 import { StudioDialog } from "../components/StudioDialog";
 import { SubsectionArt } from "../components/SubsectionArt";
@@ -162,7 +163,7 @@ export function TeamPage() {
   const request = useRef(0);
   const reads = useRef(0);
   const [reload, setReload] = useState(0);
-  const [tab, setTab] = useState<"people" | "connections">("people");
+  const [tab, setTab] = useState<"people" | "connections" | "chat">("people");
   const [confirmation, setConfirmation] = useState<{ kind: "remove" | "revoke" | "leave"; id: string; name: string } | null>(null);
   const workspaceId = workspace?.id;
   const detail = loadedDetail?.workspace.id === workspaceId ? loadedDetail : null;
@@ -270,11 +271,13 @@ export function TeamPage() {
         </button>
       </header>
       <nav className="team-tabs" aria-label="Team settings">
+        <button type="button" aria-pressed={tab === "chat"} onClick={() => setTab("chat")}>Chat</button>
         <button type="button" aria-pressed={tab === "people"} onClick={() => setTab("people")}>People</button>
         <button type="button" aria-pressed={tab === "connections"} onClick={() => setTab("connections")}>Connections</button>
       </nav>
       <div className="team-document team-directory">
         <div>
+          {tab === "chat" && workspaceId && auth?.session?.user && <TeamChat key={workspaceId} workspaceId={workspaceId} userId={auth.session.user.id} />}
           {tab === "connections" && <><GitHubConnectionPanel /><AgentProvidersPanel /></>}
           {tab === "people" && <>
           {(error || loadError) && !confirmation && <p role="alert">{error || loadError} <button type="button" className="subsection-link" onClick={() => setReload(value => value + 1)}>Refresh team</button></p>}

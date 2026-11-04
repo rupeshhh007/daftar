@@ -21,6 +21,7 @@ from daftar_api.db import SessionLocal
 from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.models import BuildTaskExecution, Plan, TeamBuild
+from daftar_api.planning import approved_execution_policy
 from daftar_api.schemas import ApiModel
 from daftar_api.task_execution import stop_task_executions
 from daftar_api.task_progress import validate_task_results
@@ -190,6 +191,14 @@ class ParallelBuildExecutor:
             plan = db.get(Plan, build.plan_id)
             assert plan
             tasks = task_graph(plan)
+            allocation = approved_execution_policy(plan.structured_spec)
+            parallelism = allocation.max_parallel_engineers if allocation else 2
+            if allocation and len(tasks) > allocation.max_engineering_tasks:
+                raise ApiError(
+                    409,
+                    "BUILD_AGENT_BUDGET_EXCEEDED",
+                    "Revise the plan to fit its approved agent budget",
+                )
             for task in tasks:
                 row = BuildTaskExecution(
                     build_id=build.id,
@@ -356,7 +365,9 @@ class ParallelBuildExecutor:
             return result
 
         try:
-            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="daftar-specialist") as pool:
+            with ThreadPoolExecutor(
+                max_workers=parallelism, thread_name_prefix="daftar-specialist"
+            ) as pool:
                 futures = {pool.submit(select_files, task): task for task in tasks}
                 selections = {}
                 for future in as_completed(futures):
@@ -381,7 +392,7 @@ class ParallelBuildExecutor:
                         t
                         for t in tasks
                         if t.ordinal not in done and graph[t.ordinal].issubset(done)
-                    ][:2]
+                    ][:parallelism]
                     if not ready:
                         raise ApiError(409, "BUILD_TASK_DEADLOCK", "No engineering task is ready")
                     generation_futures = {

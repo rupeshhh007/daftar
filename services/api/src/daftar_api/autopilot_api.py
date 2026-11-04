@@ -11,6 +11,7 @@ from daftar_api.autopilot_schemas import (
     AutopilotCreate,
     AutopilotResponse,
     AutopilotStatus,
+    MissionResources,
 )
 from daftar_api.autopilot_service import (
     ACTIVE,
@@ -37,6 +38,7 @@ from daftar_api.models import (
     TeamBuild,
     TeamVerification,
 )
+from daftar_api.planning import approved_execution_policy
 from daftar_api.review_schemas import ReviewResponse
 from daftar_api.schemas import EventPayload
 from daftar_api.task_collaboration import accessible_plan
@@ -85,7 +87,9 @@ def response(db: DbSession, row: MissionAutopilot) -> AutopilotResponse:
 
 @router.get("/plans/{plan_id}/autopilot", response_model=AutopilotStatus)
 def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> AutopilotStatus:
-    _, project = accessible_plan(db, plan_id, identity.user_id)
+    plan, project = accessible_plan(db, plan_id, identity.user_id)
+    allocation = approved_execution_policy(plan.structured_spec)
+    engineer_count = sum(task.assignee_role == "ENGINEER" for task in plan.tasks)
     presence = db.get(BuildWorkerPresence, project.workspace_id)
     cutoff = datetime.now(UTC) - timedelta(seconds=20)
     latest = db.scalar(
@@ -95,6 +99,14 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
         .limit(1)
     )
     return AutopilotStatus(
+        resources=MissionResources(
+            engineering_tasks=engineer_count,
+            max_parallel_engineers=min(
+                engineer_count, allocation.max_parallel_engineers if allocation else 2
+            ),
+            allocation_source="manager" if allocation else "legacy",
+            rationale=allocation.rationale if allocation else None,
+        ),
         execution_backend=get_settings().execution_backend,
         configured=generation_configured(project.workspace_id)
         and execution_configured(project.workspace_id),

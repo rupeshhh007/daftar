@@ -17,6 +17,7 @@ import { ProjectSettingsSheet } from "../components/ProjectSettingsSheet";
 import { SubsectionArt } from "../components/SubsectionArt";
 import { AgentDetailsPanel } from "../components/AgentDetailsPanel";
 import { AgentRoster } from "../components/AgentRoster";
+import { OfficeEngineeringTeam as ProjectEngineeringTeam } from "../components/EngineeringTeam";
 import { ApprovalPanel } from "../components/ApprovalPanel";
 import { DashboardOfficeCompanion } from "../components/DashboardOfficeCompanion";
 import { LiveActivityTimeline } from "../components/LiveActivityTimeline";
@@ -824,6 +825,7 @@ export const ProjectDashboardPage: React.FC = () => {
 
               {/* Agent Team Roster */}
               <AgentRoster theme="paper" />
+              {!previewMode && <ProjectEngineeringTeam projectId={effectiveProjectId} />}
 
               {/* Agent Inspector if an agent is selected */}
               {selectedAgentId && <AgentDetailsPanel />}
@@ -964,6 +966,7 @@ export const ProjectDashboardPage: React.FC = () => {
         <div className="subsection-enter agents-directory p-6 sm:p-8 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <AgentRoster theme="paper" showTitle={false} />
+            {!previewMode && <ProjectEngineeringTeam projectId={effectiveProjectId} />}
             <AgentDetailsPanel showEmpty />
           </div>
         </div>

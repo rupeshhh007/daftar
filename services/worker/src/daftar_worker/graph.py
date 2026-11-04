@@ -109,6 +109,10 @@ def build_planning_graph(
                 ),
                 revision_feedback=state["revision_feedback"],
             )
+            PlanningArtifact(
+                manager=ManagerOutline.model_validate(state["manager_outline"]),
+                product_plan=result.value,
+            )
             failed = False
             return {
                 "product_plan": result.value.model_dump(mode="json"),

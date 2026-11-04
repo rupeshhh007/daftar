@@ -1,24 +1,9 @@
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Send, Paperclip, AlertCircle, X, FileText } from "lucide-react";
 import { api, ApiClientError } from "../api/client";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
-
-const STARTER_PROMPTS = [
-  {
-    label: "Auth PKCE Flow",
-    text: "Implement OAuth 2.0 Authorization Code flow with PKCE, session token rotation, and refresh cookie handling.",
-  },
-  {
-    label: "OpenAPI Contracts",
-    text: "Generate typed TypeScript contracts and client schemas from the OpenAPI v3 spec with schema validation.",
-  },
-  {
-    label: "SSE Reconnect Engine",
-    text: "Add Server-Sent Events client adapter with exponential backoff reconnect and last-event-id synchronization.",
-  },
-];
 
 interface MissionComposerProps {
   onMissionCreated?: (runId: string) => void;
@@ -42,6 +27,13 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
   const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
   const [showAttachModal, setShowAttachModal] = useState<boolean>(false);
   const [newFilePath, setNewFilePath] = useState("");
+  const scope = useRef(0);
+  const pending = useRef<{ body: string; key: string } | null>(null);
+  useEffect(() => {
+    scope.current++; pending.current = null;
+    setPrompt(""); setAttachedFiles([]); setNewFilePath(""); setErrorMessage(null); setIsSubmitting(false); setPhaseBNotice(false); setShowAttachModal(false);
+    return () => { scope.current++; };
+  }, [currentProject?.id, previewMode]);
 
   const handleAddFile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +49,8 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prompt.trim() || !currentProject) return;
+    if (!prompt.trim() || !currentProject || isSubmitting) return;
+    const request = scope.current;
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -92,35 +85,36 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
         return;
       }
 
-      const idempotencyKey = crypto.randomUUID();
+      const body = { request_text: requestText, title: prompt.slice(0, 48) };
+      const fingerprint = JSON.stringify(body);
+      if (!pending.current || pending.current.body !== fingerprint) pending.current = { body: fingerprint, key: crypto.randomUUID() };
       const snapshot = await api.createRun(
         currentProject.id,
-        {
-          request_text: requestText,
-          title: prompt.slice(0, 48),
-        },
-        idempotencyKey,
+        body,
+        pending.current.key,
       );
-
+      if (scope.current !== request) return;
+      pending.current = null;
       setSnapshot(snapshot);
       setActiveRunId(snapshot.run.id);
       if (typeof window !== "undefined") {
-        localStorage.setItem(
+        try { localStorage.setItem(
           `daftar_active_run_${currentProject.id}`,
           snapshot.run.id,
-        );
+        ); } catch { /* A preference failure must not report a saved mission as failed. */ }
       }
       setPrompt("");
       setAttachedFiles([]);
       onMissionCreated?.(snapshot.run.id);
     } catch (err) {
+      if (scope.current !== request) return;
       if (err instanceof ApiClientError && err.isPhaseBNotImplemented) {
         setPhaseBNotice(true);
       } else {
         setErrorMessage((err as Error).message);
       }
     } finally {
-      setIsSubmitting(false);
+      if (scope.current === request) setIsSubmitting(false);
     }
   };
 
@@ -143,26 +137,6 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
           New mission
         </h3>
 
-        {/* Quick Starters */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {STARTER_PROMPTS.map((starter) => (
-            <button
-              key={starter.label}
-              type="button"
-              onClick={() => {
-                setPrompt(starter.text);
-                promptRef.current?.focus();
-              }}
-              className={`text-[11px] font-mono px-2 py-0.5 transition-colors rounded ${
-                isPaper
-                  ? "bg-studio-paper border border-studio-line hover:border-studio-ink hover:text-studio-ink text-studio-muted"
-                  : "bg-studio-paper border border-studio-line hover:border-studio-blue hover:text-studio-blue text-studio-muted"
-              }`}
-            >
-              {starter.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
@@ -176,6 +150,7 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
           <textarea
             ref={promptRef}
             id="mission-prompt"
+            aria-label="Mission request"
             rows={3}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}

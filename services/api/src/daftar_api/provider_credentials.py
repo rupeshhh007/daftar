@@ -47,20 +47,25 @@ class EncryptedDatabaseCredentialStore:
                 ) from None
 
     def set(self, account_id: uuid.UUID, record: CredentialRecord) -> None:
+        with self.sessions() as db, db.begin():
+            self.set_in_transaction(db, account_id, record)
+
+    def set_in_transaction(
+        self, db: Session, account_id: uuid.UUID, record: CredentialRecord
+    ) -> None:
         payload = json.dumps(
             {"account_id": str(account_id), "credential": record.model_dump(mode="json")}
         ).encode()
         encrypted = self.cipher.encrypt(payload).decode()
-        with self.sessions() as db, db.begin():
-            statement = insert(ProviderCredentialBlob).values(
-                account_id=account_id, ciphertext=encrypted
+        statement = insert(ProviderCredentialBlob).values(
+            account_id=account_id, ciphertext=encrypted
+        )
+        db.execute(
+            statement.on_conflict_do_update(
+                index_elements=[ProviderCredentialBlob.account_id],
+                set_={"ciphertext": encrypted},
             )
-            db.execute(
-                statement.on_conflict_do_update(
-                    index_elements=[ProviderCredentialBlob.account_id],
-                    set_={"ciphertext": encrypted},
-                )
-            )
+        )
 
     def delete(self, account_id: uuid.UUID) -> None:
         with self.sessions() as db, db.begin():

@@ -15,9 +15,10 @@ Keep database connection strings and every `DAFTAR_*` secret on the server.
 For headless hosting, `DAFTAR_RUNTIME_CREDENTIAL_BACKEND=encrypted_database`
 requires a Fernet key in `DAFTAR_RUNTIME_PROVIDER_TOKEN_KEY`. Credentials are
 encrypted and bound to an account ID. The existing local default is OS keyring;
-there is no automatic transfer. Hosted provider onboarding still needs an
-explicit authorized connection flow; configuring the storage backend alone does
-not connect an account. Losing the vault key requires reconnecting accounts.
+there is no automatic transfer. An owner can now prepare a short-lived pairing
+code in **Team → Connections → Connect ChatGPT** and run the local transfer helper
+below. Configuring the storage backend alone does not connect an account. Losing
+the vault key requires reconnecting accounts.
 
 Free Render web services sleep while idle. They cannot guarantee continuous
 background work, and this Blueprint does not create a paid background worker.
@@ -46,3 +47,47 @@ and an authorized onboarding flow. Existing Testing-2/Portfolio data and build
 workers remain local. No migration or hosted build success is implied by API readiness.
 Two-account team validation, workspace transfer, hosted provider/GitHub connections
 and hosted mission execution remain release work. Free idle sleep still applies.
+
+## Owner-controlled ChatGPT connection
+
+This is a self-hosted pilot connection, following OpenAI's
+[documented protected credential transfer](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms).
+It is not a general website OAuth client or an API-key purchase. The destination
+must be a Daftar runtime controlled by the same owner. Google remains deferred;
+an unverified Claude account is never shown as connected.
+
+1. Configure a new Fernet key in the destination's protected
+   `DAFTAR_RUNTIME_PROVIDER_TOKEN_KEY` and set
+   `DAFTAR_RUNTIME_CREDENTIAL_BACKEND=encrypted_database`. Preserve an existing
+   key; replacing it makes retained credentials unreadable. Keep the API-only
+   service role until the worker dependencies and workspace scope are configured.
+2. Sign into the hosted workspace as its owner. In **Team → Connections**, choose
+   **Connect ChatGPT → Prepare connection**. The code expires after ten minutes
+   and is bound to that owner session. Creating another code invalidates the old
+   one; signing out also invalidates pending pairing.
+3. Stop local missions and the local worker stack before moving its selected
+   connection. In the local Daftar checkout, run the exact command displayed in
+   the hosted dialog. `scripts/connect-hosted-account.py` reads the code at a hidden
+   prompt and checks the destination workspace before reading credentials.
+4. Review the destination and type `CONNECT` only when ready. This sends the
+   selected session over HTTPS. The server verifies signed retained identity
+   metadata and current model access, replaces the laptop host identifier with
+   its own durable identifier, and atomically stores an encrypted credential and
+   workspace binding. No provider credential enters browser JavaScript.
+5. After a confirmed response, the helper removes the local credential without
+   revoking the transferred session. The hosted runtime owns later refreshes.
+   Reconnect locally with a separate registration if both runtimes are needed.
+
+Uploads retry idempotently within the same helper invocation. A lost response can
+leave the result uncertain: local storage is preserved without confirmation, but
+the server may already have accepted the account. Check the hosted account list
+before retrying or reconnecting; do not run both runtimes against that session.
+The owner can disconnect a managed account from Team. Disconnect prevents new
+requests and retains task/check history; it cannot recall an in-flight request.
+
+Pairing does not enable workers or copy Portfolio data, GitHub App grants or
+sandbox tokens. The current worker configuration is scoped to one explicit
+`DAFTAR_PLANNING_WORKSPACE_ID`, account and model. Set those non-secret identifiers
+only after the owner confirms the destination, then configure repository and
+sandbox access separately before enabling the applicable worker roles. A passing
+pairing test is not evidence of a hosted end-to-end mission.

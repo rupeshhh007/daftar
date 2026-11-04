@@ -12,3 +12,8 @@ export const agentProviderApi = {
       expected_revision: revision,
     }),
 };
+
+export const providerConnectionApi = {
+  pair: (workspace: string) => teamRequest<components["schemas"]["PairingResponse"]>(`/workspaces/${workspace}/provider-pairing`, "POST"),
+  disconnect: (workspace: string, account: string) => teamRequest<void>(`/workspaces/${workspace}/provider-accounts/${account}`, "DELETE"),
+};

@@ -40,6 +40,7 @@ class ProviderChoice(ApiModel):
 
 
 class ProviderAccountResponse(ProviderChoice):
+    managed: bool = False
     label: str
     verified_at: datetime | None = None
 
@@ -51,6 +52,7 @@ class AgentProviderResponse(ApiModel):
 
 
 class ProviderSettingsResponse(ApiModel):
+    hosted_connection_available: bool = False
     accounts: list[ProviderAccountResponse]
     agents: list[AgentProviderResponse]
 
@@ -85,7 +87,31 @@ def validate_connection(db: Session, workspace_id: uuid.UUID, policy: dict[str, 
     if policy["provider_id"] == "gemini_subscription":
         raise ApiError(409, "PROVIDER_DEFERRED", "Google integration is deferred")
     if policy["provider_id"] in {"chatgpt_plan", "codex_chatgpt_plan"}:
-        # The OAuth adapter checks revocation/refresh at the moment of inference.
+        connection = db.get(ProviderConnection, uuid.UUID(policy["account_id"]))
+        if connection is not None:
+            if (
+                connection.workspace_id != workspace_id
+                or connection.state != "CONNECTED"
+                or connection.provider_id != "chatgpt_plan"
+                or db.scalar(
+                    select(WorkspaceMember.user_id).where(
+                        WorkspaceMember.workspace_id == workspace_id,
+                        WorkspaceMember.user_id == connection.owner_id,
+                        WorkspaceMember.role == "owner",
+                    )
+                )
+                is None
+            ):
+                raise ApiError(
+                    409,
+                    "PROVIDER_DISCONNECTED",
+                    "Reconnect the selected account for this workspace",
+                )
+        elif get_settings().planning_workspace_id != workspace_id:
+            raise ApiError(409, "PROVIDER_DISCONNECTED", "Connect an account for this workspace")
+        # Legacy operator connections are scoped to the configured workspace.
+        # Approved runs keep their pinned account when the future default changes.
+        # OAuth checks current authorization and refresh at the moment of inference.
         return
     connection = db.get(ProviderConnection, uuid.UUID(policy["account_id"]))
     if connection is None or (
@@ -148,15 +174,26 @@ def account_catalog(
         .order_by(ProviderConnection.created_at)
         .limit(100)
     ):
-        result.append(
-            ProviderAccountResponse(
-                account_id=row.id,
-                provider_id=row.provider_id,
-                model=row.model,
-                label=row.label,
-                verified_at=row.verified_at,
-            )
+        if row.provider_id == "chatgpt_plan":
+            account = db.get(RuntimeAccount, row.id)
+            if account is None or account.state != "CONNECTED":
+                continue
+        choice = ProviderAccountResponse(
+            account_id=row.id,
+            provider_id=row.provider_id,
+            model=row.model,
+            label=row.label,
+            verified_at=row.verified_at,
+            managed=row.provider_id == "chatgpt_plan",
         )
+        if not any(item.policy() == choice.policy() for item in result):
+            result.append(choice)
+        if row.provider_id == "chatgpt_plan" and shutil.which(settings.runtime_codex_binary):
+            codex = choice.model_copy(
+                update={"provider_id": "codex_chatgpt_plan", "label": "Codex"}
+            )
+            if not any(item.policy() == codex.policy() for item in result):
+                result.append(codex)
     return result
 
 

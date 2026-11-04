@@ -57,7 +57,11 @@ def settings_response(
             )
         )
     return ProviderSettingsResponse(
-        accounts=account_catalog(db, workspace_id, user_id), agents=agents
+        accounts=account_catalog(db, workspace_id, user_id),
+        agents=agents,
+        hosted_connection_available=get_settings().runtime_credential_backend
+        == "encrypted_database"
+        and get_settings().runtime_provider_token_key is not None,
     )
 
 

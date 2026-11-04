@@ -40,14 +40,14 @@ export const AgentRoster: React.FC<AgentRosterProps> = ({
                   : "text-studio-ink"
               }`}
             >
-              Agent Team
+              Core roles
             </h3>
             <span
               className={`text-xs ${
                 isPaper ? "font-mono text-studio-muted" : "text-studio-muted"
               }`}
             >
-              {agents.length} agents
+              {agents.length} roles
             </span>
           </div>
         </>

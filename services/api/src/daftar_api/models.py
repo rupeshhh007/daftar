@@ -290,6 +290,24 @@ class PlanTask(Base):
     plan: Mapped[Plan] = relationship(back_populates="tasks")
 
 
+class WorkspaceMessage(TimestampMixin, Base):
+    __tablename__ = "workspace_messages"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "author_id", "idempotency_key", name="uq_workspace_message_request"
+        ),
+        CheckConstraint("length(body) BETWEEN 1 AND 4000", name="body_length"),
+        Index("ix_workspace_messages_timeline", "workspace_id", "created_at", "id"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    body: Mapped[str] = mapped_column(String(4000), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+
+
 class TaskComment(TimestampMixin, Base):
     __tablename__ = "task_comments"
     __table_args__ = (
@@ -822,7 +840,8 @@ class ProviderConnection(TimestampMixin, Base):
     __tablename__ = "provider_connections"
     __table_args__ = (
         CheckConstraint(
-            "provider_id IN ('gemini_subscription','claude_subscription')", name="provider_valid"
+            "provider_id IN ('gemini_subscription','claude_subscription','chatgpt_plan')",
+            name="provider_valid",
         ),
         CheckConstraint("state IN ('CONNECTED','DISCONNECTED')", name="state_valid"),
         Index("ix_provider_connections_owner", "workspace_id", "owner_id"),
@@ -1035,3 +1054,26 @@ class BuildAgentReview(TimestampMixin, Base):
     error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
     lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProviderImportAttempt(TimestampMixin, Base):
+    __tablename__ = "provider_import_attempts"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    session_hash: Mapped[str] = mapped_column(
+        ForeignKey("user_sessions.token_hash", ondelete="CASCADE")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("runtime_accounts.id", ondelete="SET NULL"), nullable=True
+    )
+    credential_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class ProviderHostIdentity(TimestampMixin, Base):
+    __tablename__ = "provider_host_identity"
+    name: Mapped[str] = mapped_column(String(20), primary_key=True)
+    host_id: Mapped[str] = mapped_column(String(80), nullable=False)

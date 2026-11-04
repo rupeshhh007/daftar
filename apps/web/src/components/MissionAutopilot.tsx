@@ -155,8 +155,15 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
     {dialog && <StudioDialog label="Start mission autopilot" busy={busy} onClose={() => setDialog(false)}><form className="task-review-form" onSubmit={event => { event.preventDefault(); void start(); }}>
       <h2>Start autopilot</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes and independent review, then {status?.execution_backend === "local_docker" ? "run filtered source/assets and each patch in Docker on this Mac" : "send filtered source/assets and each patch to Vercel"} for isolated checks. Failed checks and uncovered criteria feed the next attempt. The current patch is checked first when available. Generation uses the selected account’s allowance; each check is limited to ten minutes. GitHub publishing and browser acceptance remain separate review steps.</p>
       <div className="attempt-budget" role="group" aria-label="Attempt limit">{[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value} disabled={busy} onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>{value} {value === 1 ? "attempt" : "attempts"}</button>)}</div>
-      <label className="verification-consent"><input type="checkbox" checked={parallelTasks} disabled={busy} onChange={event => { setParallelTasks(event.target.checked); key.current = crypto.randomUUID(); }} /> Parallel specialists (up to 2)</label>
-      {parallelTasks && <p>Each engineering task uses up to two model requests. Dependencies and shared files run in order; proposals still require combined checks and independent review.</p>}
+      {status?.resources && <dl className="mission-resource-plan" aria-label="Mission resource plan">
+        <div><dt>Engineering agents</dt><dd>{parallelTasks ? Math.max(1, status.resources.engineering_tasks) : 1}</dd></div>
+        <div><dt>Concurrent</dt><dd>{parallelTasks ? Math.max(1, status.resources.max_parallel_engineers) : 1}</dd></div>
+        <div><dt>Reviewer</dt><dd>Independent</dd></div>
+        <div><dt>Attempt limit</dt><dd>{budget}</dd></div>
+      </dl>}
+      {status?.resources?.rationale && <p>{status.resources.rationale}</p>}
+      <label className="verification-consent"><input type="checkbox" checked={parallelTasks} disabled={busy} onChange={event => { setParallelTasks(event.target.checked); key.current = crypto.randomUUID(); }} /> Task specialists (up to {status?.resources?.max_parallel_engineers || 2} at once)</label>
+      <p>{parallelTasks ? `Planned engineering requests: ${2 * Math.max(1, status?.resources?.engineering_tasks ?? 1)} per attempt.` : "One engineer handles the plan with two planned generation requests per attempt."} Review and provider retries use additional allowance. Dependencies and shared files run in order.</p>
       <label className="verification-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> Allow generation and isolated checks</label>
       {error && <p role="alert">{error}</p>}<div><button type="button" className="studio-button" disabled={busy} onClick={() => setDialog(false)}>Cancel</button><button className="studio-button studio-button-primary" disabled={!consent || busy}>{busy ? "Starting…" : "Start mission"}</button></div>
     </form></StudioDialog>}

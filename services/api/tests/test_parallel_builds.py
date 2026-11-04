@@ -31,6 +31,7 @@ def prepare(
     broken: bool = False,
     hold: bool = False,
     missing_criterion: bool = False,
+    max_parallel: int | None = None,
 ) -> tuple[str, dict[str, Any]]:
     task_ids = [uuid.uuid4() for _ in range(3)]
     state: dict[str, Any] = {
@@ -64,6 +65,17 @@ def prepare(
                 ]
             }
         }
+        if max_parallel is not None:
+            plan.structured_spec = {
+                **plan.structured_spec,
+                "manager": {
+                    "execution_policy": {
+                        "max_engineering_tasks": 3,
+                        "max_parallel_engineers": max_parallel,
+                        "rationale": "Keep this small fixture serial to limit simultaneous usage.",
+                    }
+                },
+            }
     original = github.request
 
     def request(path: str, token: str, params: Any = None) -> Any:
@@ -99,7 +111,19 @@ def prepare(
             )
             assert assignment["task_id"] == str(task_id)
             assert [item["index"] for item in assignment["criteria"]] == [0, 1]
-            if index < 2 and not overlap:
+            if max_parallel == 1:
+                with SessionLocal() as db:
+                    state["peak"] = max(
+                        state["peak"],
+                        len(
+                            db.scalars(
+                                select(BuildTaskExecution).where(
+                                    BuildTaskExecution.state == "RUNNING"
+                                )
+                            ).all()
+                        ),
+                    )
+            if index < 2 and not overlap and max_parallel != 1:
                 barrier.wait(timeout=5)
                 if index == 0:
                     with SessionLocal() as db:
@@ -280,3 +304,19 @@ def test_cancel_fences_late_specialist_results(
     assert result["state"] == "CANCELLED" and result["changes"] == []
     tasks = build_team[0].get(f"/api/v1/team-builds/{build_id}/tasks").json()
     assert all(t["state"] == "CANCELLED" and not t["active"] for t in tasks)
+
+
+def test_manager_serial_allocation_is_enforced_even_for_independent_tasks(
+    build_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    build_id, state = prepare(build_team, monkeypatch, max_parallel=1)
+    status = build_team[0].get(f"/api/v1/plans/{build_team[6]}/autopilot").json()
+    assert status["resources"]["max_parallel_engineers"] == 1
+    assert status["resources"]["engineering_tasks"] == 3
+    assert status["resources"]["allocation_source"] == "manager"
+    assert TeamBuildWorker().run_once()
+    result = build_team[0].get(f"/api/v1/team-builds/{build_id}").json()
+    assert result["state"] == "REVIEW", result["error_message"]
+    assert state["peak"] == 1
+    assert len(result["changes"]) == 3

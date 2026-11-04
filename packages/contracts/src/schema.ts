@@ -486,6 +486,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/provider-pairing/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Account */
+        post: operations["import_account_api_v1_provider_pairing_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/provider-pairing/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect Pairing */
+        post: operations["inspect_pairing_api_v1_provider_pairing_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -1497,6 +1531,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Messages */
+        get: operations["messages_api_v1_workspaces__workspace_id__messages_get"];
+        put?: never;
+        /** Send Message */
+        post: operations["send_message_api_v1_workspaces__workspace_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/provider-accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect Account */
+        delete: operations["disconnect_account_api_v1_workspaces__workspace_id__provider_accounts__account_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/provider-pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Pairing */
+        post: operations["create_pairing_api_v1_workspaces__workspace_id__provider_pairing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1797,6 +1883,7 @@ export interface components {
             latest: components["schemas"]["AutopilotResponse"] | null;
             /** Provider Id */
             provider_id?: string | null;
+            resources?: components["schemas"]["MissionResources"] | null;
             /** Worker Online */
             worker_online: boolean;
         };
@@ -2071,6 +2158,35 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** CredentialRecord */
+        CredentialRecord: {
+            /** Access Token */
+            access_token: string;
+            /** Client Id */
+            client_id: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Ext Agent Host Id */
+            ext_agent_host_id: string;
+            /** Id Token */
+            id_token: string;
+            /** Issuer */
+            issuer: string;
+            /** Refresh Token */
+            refresh_token: string;
+            /** Scopes */
+            scopes: string[];
+            /** Subject */
+            subject: string;
+            /**
+             * Token Type
+             * @default Bearer
+             */
+            token_type: string;
         };
         /** CriterionProgress */
         CriterionProgress: {
@@ -2458,6 +2574,21 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** ImportedAccount */
+        ImportedAccount: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Model */
+            model: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+        };
         /** InvitationAccept */
         InvitationAccept: {
             /** Token */
@@ -2540,6 +2671,20 @@ export interface components {
              */
             role: "owner" | "member";
         };
+        /** MissionResources */
+        MissionResources: {
+            /**
+             * Allocation Source
+             * @enum {string}
+             */
+            allocation_source: "manager" | "legacy";
+            /** Engineering Tasks */
+            engineering_tasks: number;
+            /** Max Parallel Engineers */
+            max_parallel_engineers: number;
+            /** Rationale */
+            rationale?: string | null;
+        };
         /** ModelChoice */
         ModelChoice: {
             /** Display Name */
@@ -2556,6 +2701,33 @@ export interface components {
         OAuthStart: {
             /** Authorization Url */
             authorization_url: string;
+        };
+        /** PairingCode */
+        PairingCode: {
+            /** Code */
+            code: string;
+        };
+        /** PairingResponse */
+        PairingResponse: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** PairingTarget */
+        PairingTarget: {
+            /** Host Id */
+            host_id: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+            /** Workspace Name */
+            workspace_name: string;
         };
         /** PlanCollaboration */
         PlanCollaboration: {
@@ -2703,6 +2875,11 @@ export interface components {
             account_id: string;
             /** Label */
             label: string;
+            /**
+             * Managed
+             * @default false
+             */
+            managed: boolean;
             /** Model */
             model: string;
             /**
@@ -2728,6 +2905,14 @@ export interface components {
              */
             provider_id: "chatgpt_plan" | "codex_chatgpt_plan" | "gemini_subscription" | "claude_subscription";
         };
+        /** ProviderImport */
+        ProviderImport: {
+            /** Code */
+            code: string;
+            credential: components["schemas"]["CredentialRecord"];
+            /** Model */
+            model: string;
+        };
         /** ProviderRecommendation */
         ProviderRecommendation: {
             /** Compatible */
@@ -2752,6 +2937,11 @@ export interface components {
             accounts: components["schemas"]["ProviderAccountResponse"][];
             /** Agents */
             agents: components["schemas"]["AgentProviderResponse"][];
+            /**
+             * Hosted Connection Available
+             * @default false
+             */
+            hosted_connection_available: boolean;
         };
         /** PublicationCreate */
         PublicationCreate: {
@@ -3561,6 +3751,52 @@ export interface components {
             code: string;
             /** Email */
             email: string;
+        };
+        /** WorkspaceChatMessagePage */
+        WorkspaceChatMessagePage: {
+            /** Items */
+            items: components["schemas"]["WorkspaceChatMessageResponse"][];
+            /**
+             * More After
+             * @default false
+             */
+            more_after: boolean;
+            /** Older Than */
+            older_than: string | null;
+        };
+        /** WorkspaceChatMessageRequest */
+        WorkspaceChatMessageRequest: {
+            /** Body */
+            body: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+        };
+        /** WorkspaceChatMessageResponse */
+        WorkspaceChatMessageResponse: {
+            /** Author Email */
+            author_email: string;
+            /**
+             * Author Id
+             * Format: uuid
+             */
+            author_id: string;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
         };
         /** WorkspaceCreate */
         WorkspaceCreate: {
@@ -4748,6 +4984,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    import_account_api_v1_provider_pairing_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportedAccount"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    inspect_pairing_api_v1_provider_pairing_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairingCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingTarget"];
                 };
             };
             /** @description Unprocessable Content */
@@ -6937,6 +7239,136 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    messages_api_v1_workspaces__workspace_id__messages_get: {
+        parameters: {
+            query?: {
+                older_than?: string | null;
+                after?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceChatMessagePage"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    send_message_api_v1_workspaces__workspace_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceChatMessageResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    disconnect_account_api_v1_workspaces__workspace_id__provider_accounts__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_pairing_api_v1_workspaces__workspace_id__provider_pairing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingResponse"];
+                };
             };
             /** @description Unprocessable Content */
             422: {

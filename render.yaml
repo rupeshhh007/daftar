@@ -31,4 +31,6 @@ services:
       - key: DAFTAR_AUTH_COOKIE_SECURE
         value: "true"
       - key: DAFTAR_RUNTIME_CREDENTIAL_BACKEND
-        value: keyring
+        value: encrypted_database
+      - key: DAFTAR_RUNTIME_PROVIDER_TOKEN_KEY
+        generateValue: true

@@ -148,3 +148,20 @@ it("lets an owner request another evidence review without bypassing a verdict", 
   await waitFor(() => expect(retry).toHaveBeenCalledWith("plan-1", "auto-1"));
   expect(screen.queryByRole("button", { name: "Review draft PR" })).not.toBeInTheDocument();
 });
+
+it("shows the retained manager allocation and lets the owner reduce the request plan", async () => {
+  vi.restoreAllMocks(); state.role = "owner";
+  vi.spyOn(autopilotApi, "status").mockResolvedValue({ ...ready, resources: { engineering_tasks: 3, max_parallel_engineers: 1, allocation_source: "manager", rationale: "Keep related changes serial." } });
+  vi.spyOn(autopilotApi, "start").mockResolvedValue(running);
+  render(view());
+  fireEvent.click(await screen.findByRole("button", { name: /^Start$/ }));
+  expect(screen.getByLabelText("Mission resource plan")).toHaveTextContent("Engineering agents3");
+  expect(screen.getByText("Keep related changes serial.")).toBeVisible();
+  expect(screen.getByText(/Planned engineering requests: 6/)).toBeVisible();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Task specialists (up to 1 at once)" }));
+  expect(screen.getByText(/One engineer handles the plan/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "1 attempt" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
+  await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 1, "chatgpt_plan", "vercel", false));
+});

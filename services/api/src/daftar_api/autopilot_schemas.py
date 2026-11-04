@@ -44,7 +44,15 @@ class AutopilotResponse(ApiModel):
     attempts: list[AutopilotAttempt]
 
 
+class MissionResources(ApiModel):
+    engineering_tasks: int
+    max_parallel_engineers: int
+    allocation_source: Literal["manager", "legacy"]
+    rationale: str | None = None
+
+
 class AutopilotStatus(ApiModel):
+    resources: MissionResources | None = None
     execution_backend: Literal["vercel", "local_docker"] = "vercel"
     configured: bool
     worker_online: bool

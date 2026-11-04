@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -24,7 +24,20 @@ class PlanningMilestone(PlanningModel):
     outcome: LongText
 
 
+class ManagerExecutionPolicy(PlanningModel):
+    max_engineering_tasks: int = Field(ge=1, le=8)
+    max_parallel_engineers: int = Field(ge=1, le=2)
+    rationale: ShortText
+
+
+def approved_execution_policy(spec: dict[str, Any]) -> ManagerExecutionPolicy | None:
+    manager = spec.get("manager")
+    raw = manager.get("execution_policy") if isinstance(manager, dict) else None
+    return ManagerExecutionPolicy.model_validate(raw) if raw is not None else None
+
+
 class ManagerOutline(PlanningModel):
+    execution_policy: ManagerExecutionPolicy | None = None
     problem_statement: LongText
     goals: list[ShortText] = Field(min_length=1, max_length=12)
     scope: list[ShortText] = Field(min_length=1, max_length=12)
@@ -88,3 +101,11 @@ class PlanningArtifact(PlanningModel):
     product_plan: ProductPlan
     manager_usage: ProviderUsage = Field(default_factory=ProviderUsage)
     product_manager_usage: ProviderUsage = Field(default_factory=ProviderUsage)
+
+    @model_validator(mode="after")
+    def enforce_manager_budget(self) -> PlanningArtifact:
+        policy = self.manager.execution_policy
+        count = sum(task.assignee_role == AgentRole.ENGINEER for task in self.product_plan.tasks)
+        if policy and count > policy.max_engineering_tasks:
+            raise ValueError("The engineering plan exceeds the manager's agent budget")
+        return self

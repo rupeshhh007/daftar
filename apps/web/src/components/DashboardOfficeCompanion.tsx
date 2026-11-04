@@ -41,7 +41,7 @@ export const DashboardOfficeCompanion: React.FC<DashboardOfficeCompanionProps> =
     : isConnected && activeAgentCount > 0
     ? `${activeAgentCount} agent${activeAgentCount === 1 ? "" : "s"} active`
     : isConnected
-    ? `${agents.length} agents on standby`
+    ? `${agents.length} core roles · idle`
     : "Offline • Launch Live Window";
 
   const openOfficeInNewWindow = () => {
