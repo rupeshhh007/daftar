@@ -36,6 +36,8 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
   const readyForDecision = latest?.state === "REVIEW" && attempt === latest.attempts.at(-1)
     && attempt?.verification_state === "PASSED" && attempt.review?.state === "COMPLETED"
     && attempt.review.assessment?.verdict === "PASS";
+  const reviewSummary = attempt?.review?.assessment?.summary || "";
+  const reviewLead = reviewSummary.split(/(?<=[.!?])\s+/)[0];
   useEffect(() => { setSelectedBuild(null); }, [latest?.id]);
   useEffect(() => {
     setStatus(null); setDialog(false); setConsent(false); setView("checks"); setPatch(null); setResumeBuildId(null);
@@ -114,15 +116,15 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
       if (request === scope.current) setError(cause instanceof Error ? cause.message : "Couldn’t retry review.");
     } finally { setBusy(false); }
   }
-  return <section className="mission-autopilot" aria-label="Mission autopilot">
+  return <section className={`mission-autopilot${readyForDecision ? " is-ready" : ""}`} aria-label="Mission autopilot">
     <header><h2>Autopilot</h2><span role="status">{readyForDecision ? "Ready for your decision" : (latest?.phase.startsWith("Reviewer:") ? "Independent review needs input" : latest?.phase.replace("in 1 attempts", "in 1 attempt")) || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
       {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <><button className="studio-button studio-button-primary" disabled={!status?.configured || !status.worker_online || busy} onClick={() => prepareStart()}>{latest ? "Run again" : "Start"}</button>{status?.retained_build && <button className="studio-button" disabled={!status.configured || !status.worker_online || busy} onClick={() => prepareStart(status.retained_build!.id)}>Use retained patch</button>}</>)}
     </header>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh mission</button></p>}
-    {!!attempt?.tasks?.length && <EngineeringTeam tasks={attempt.tasks} />}
+    {!!attempt?.tasks?.length && (readyForDecision ? <details className="mission-agent-history"><summary>{attempt.tasks.length} {attempt.tasks.length === 1 ? "engineer" : "engineers"}</summary><EngineeringTeam tasks={attempt.tasks} /></details> : <EngineeringTeam tasks={attempt.tasks} />)}
     {readyForDecision && patch?.id === attempt?.build_id && <section className="verification-panel" aria-label="Delivery summary">
-      <header><h2>Ready for your decision</h2><ShieldCheck aria-hidden="true" size={22} /></header>
-      <p>{attempt.review?.assessment?.summary}</p>
+      <p>{reviewLead}</p>
+      {reviewLead !== reviewSummary && <details className="mission-review-details"><summary>Review details</summary><p>{reviewSummary}</p></details>}
       <ul>{patch.changes.map(change => <li key={change.path}><code>{change.path}</code></li>)}</ul>
       {owner && view !== "publish" && <button className="studio-button studio-button-primary" onClick={() => setView("publish")}>Review draft PR <ArrowUpRight size={16} /></button>}
     </section>}
@@ -131,7 +133,7 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
       <button aria-pressed={view === "checks"} onClick={() => setView("checks")}><ShieldCheck size={22} /><strong>Checks</strong><span>{attempt?.verification_state?.toLowerCase() || "Pending"}</span></button>
       <button aria-pressed={view === "publish"} onClick={() => setView("publish")}><GitPullRequest size={22} /><strong>Publish</strong><span>Draft PR</span></button>
     </div>
-    {attempt?.review && <section className="verification-panel" aria-label="Independent review">
+    {attempt?.review && !readyForDecision && <section className="verification-panel" aria-label="Independent review">
       <header><h2>Reviewer</h2><span role="status">{attempt.review.state === "COMPLETED" ? attempt.review.assessment?.verdict.replaceAll("_", " ").toLowerCase() : attempt.review.state.toLowerCase()}</span></header>
       {attempt.review.error_message && <p role="alert">{attempt.review.error_message}</p>}
       {onOpenReview && owner && latest?.state === "NEEDS_INPUT" && attempt.review.assessment?.verdict === "NEEDS_INPUT" && <button className="studio-button studio-button-primary" onClick={onOpenReview}>Review requested input</button>}

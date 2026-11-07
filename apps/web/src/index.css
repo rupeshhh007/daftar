@@ -3730,6 +3730,15 @@ body {
 .assistant-empty svg { width: 56px; height: 56px; stroke-width: 1; }
 .assistant-error { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 24px; padding: 12px; border: 1px solid #24231f; border-radius: 8px; }
 .assistant-chat a:focus-visible, .assistant-chat button:focus-visible { outline: 2px solid #188e82; outline-offset: 3px; }
+.mission-agent-history { margin-top: 16px; }
+.mission-agent-history summary { cursor: pointer; font-size: 14px; }
+.mission-review-details { margin: 8px 0 16px; }
+.mission-review-details summary { display: list-item; cursor: pointer; font-size: 14px; }
+.mission-autopilot.is-ready > .verification-panel[aria-label="Delivery summary"] { border: 0; background: transparent; padding: 24px 0; margin: 0; border-radius: 0; }
+.mission-autopilot.is-ready .mission-stagebar { display: flex; gap: 8px; border-block: 1px solid #24231f30; padding-block: 12px; }
+.mission-autopilot.is-ready .mission-stagebar button { display: flex; align-items: center; border: 1px solid transparent; border-radius: 8px; padding: 10px 14px; background: transparent; box-shadow: none; transform: none; }
+.mission-autopilot.is-ready .mission-stagebar button[aria-pressed="true"] { border-color: var(--ink); background: var(--yellow); }
+.mission-autopilot.is-ready .mission-stagebar button span { display: none; }
 @media (max-width: 900px) { .assistant-history { position: absolute; top: 64px; bottom: 0; left: 0; z-index: 30; box-shadow: 8px 0 24px #24231f20; } .assistant-header { padding-top: 56px; padding-inline: 18px; flex-wrap: wrap; } .assistant-transcript { padding: 16px 20px; } .assistant-composer { padding: 10px 16px 18px; } }
 @media (prefers-reduced-motion: reduce) { .assistant-transcript { scroll-behavior: auto; } }
 @media (max-width: 520px) { .mission-resource-plan { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
