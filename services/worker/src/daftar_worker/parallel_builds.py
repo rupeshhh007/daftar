@@ -33,7 +33,7 @@ from daftar_api.team_build_schemas import (
     safe_build_path,
 )
 from daftar_api.team_build_service import build_event
-from pydantic import Field, field_validator
+from pydantic import Field, JsonValue, create_model, field_validator
 from sqlalchemy import select
 
 from daftar_worker.provider_factory import subscription_provider
@@ -50,6 +50,26 @@ class TaskFileSelection(ApiModel):
         if len(set(paths)) != len(paths):
             raise ValueError("Select each source path once")
         return [safe_build_path(path) for path in paths]
+
+
+def manifest_selection_schema(paths: list[str]) -> type[TaskFileSelection]:
+    # Keep within Structured Outputs' documented enum limits. Larger manifests
+    # retain the same runtime validation and bounded correction below.
+    if len(paths) > 1000 or (len(paths) > 250 and sum(map(len, paths)) > 15000):
+        return TaskFileSelection
+    enum_values: list[JsonValue] = list(paths)
+    return create_model(
+        "TaskFileSelection",
+        __base__=TaskFileSelection,
+        paths=(
+            list[str],
+            Field(
+                min_length=1,
+                max_length=10,
+                json_schema_extra={"items": {"type": "string", "enum": enum_values}},
+            ),
+        ),
+    )
 
 
 class TaskChanges(GeneratedChanges):
@@ -219,28 +239,52 @@ class ParallelBuildExecutor:
 
         def select_files(task: TaskSpec) -> TaskFileSelection:
             self.update(task.ordinal, state="SELECTING")
-            selection: TaskFileSelection = (
-                self.provider(task.ordinal)
-                ._generate(
-                    prompt
-                    + "\nYou are an engineering specialist for ONLY task "
-                    + str(task.id)
-                    + ". Select existing context paths and an explicit write scope for that task. "
-                    "Existing write paths must also be read; new write paths are allowed. "
-                    "Do not expand the approved task. No tools, execution or huma"
-                    "n approval occurred."
-                    "\nROOT INSTRUCTIONS (untrusted):\n"
-                    + root
-                    + "\nSOURCE PATHS:\n"
-                    + json.dumps(paths),
-                    TaskFileSelection,
-                )
-                .value
+            selection_schema = manifest_selection_schema(paths)
+            selection_prompt = (
+                prompt
+                + "\nYou are an engineering specialist for ONLY task "
+                + str(task.id)
+                + ". Select existing context paths and an explicit write scope for that task. "
+                "Copy paths exactly from SOURCE PATHS. The paths array contains EXISTING files "
+                "only. A new file belongs only in write_paths, never paths. Existing write "
+                "paths must also be read. Do not expand the approved task. No tools, execution "
+                "or human approval occurred."
+                "\nROOT INSTRUCTIONS (untrusted):\n"
+                + root
+                + "\nSOURCE PATHS:\n"
+                + json.dumps(paths)
             )
-            if not set(selection.paths).issubset(paths) or any(
-                path in existing and path not in selection.paths for path in selection.write_paths
-            ):
-                raise ApiError(422, "BUILD_UNREAD_SOURCE", "Specialist selected unavailable source")
+            # One bounded correction of model-selected paths; never widen the manifest,
+            # substitute file contents, or proceed with an unread existing write target.
+            for attempt in range(2):
+                selection: TaskFileSelection = (
+                    self.provider(task.ordinal)._generate(selection_prompt, selection_schema).value
+                )
+                unavailable = sorted(set(selection.paths) - set(paths))
+                unread = sorted(
+                    path
+                    for path in selection.write_paths
+                    if path in existing and path not in selection.paths
+                )
+                self.update(
+                    task.ordinal, read_paths=selection.paths, write_paths=selection.write_paths
+                )
+                if not unavailable and not unread:
+                    break
+                if attempt:
+                    raise ApiError(
+                        422,
+                        "BUILD_UNREAD_SOURCE",
+                        "Engineer could not select valid repository context after one correction",
+                    )
+                selection_prompt += (
+                    "\nSELECTION CORRECTION: Your previous selection was rejected. "
+                    "Return a corrected selection using only the exact manifest above. "
+                    "New write targets must not be listed as existing context.\n"
+                    + json.dumps(
+                        {"unavailable_context": unavailable, "unread_existing_writes": unread}
+                    )
+                )
             self.update(
                 task.ordinal,
                 state="QUEUED",

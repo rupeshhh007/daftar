@@ -378,11 +378,9 @@ describe("Team accounts", () => {
     expect(screen.queryByText("Private project data")).not.toBeInTheDocument();
   });
 
-  it("does not expose the local runner through a hosted account", async () => {
+  it("allows signed-in users to reach the workspace chat surface", async () => {
     open(undefined, "/app/chat");
-    expect(
-      await screen.findByText("Team chat is not available yet."),
-    ).toBeVisible();
-    expect(screen.queryByText("Private project data")).not.toBeInTheDocument();
+    expect(await screen.findByText("Private project data")).toBeVisible();
+    expect(screen.queryByText("Team chat is not available yet.")).not.toBeInTheDocument();
   });
 });

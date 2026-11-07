@@ -14,6 +14,7 @@ export interface AiChatInputProps {
   onModelClick?: () => void;
   className?: string;
   inputRef?: React.RefObject<HTMLTextAreaElement>;
+  maxLength?: number;
 }
 
 export const AiChatInput: React.FC<AiChatInputProps> = ({
@@ -29,6 +30,7 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
   onModelClick,
   className = "",
   inputRef,
+  maxLength,
 }) => {
   const internalRef = useRef<HTMLTextAreaElement>(null);
   const textareaRef = inputRef ?? internalRef;
@@ -69,6 +71,7 @@ export const AiChatInput: React.FC<AiChatInputProps> = ({
         <textarea
           ref={textareaRef}
           value={value}
+          maxLength={maxLength}
           disabled={disabled || isStreaming}
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => setIsFocused(true)}

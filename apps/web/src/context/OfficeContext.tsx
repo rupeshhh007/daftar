@@ -49,7 +49,7 @@ function acceptSnapshot(current: RunSnapshotResponse | null, next: RunSnapshotRe
     : next;
 }
 
-export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolean }> = ({ children, live = true }) => {
   const { agents, currentProject, previewMode, isBackendAvailable } = useProjects();
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -90,7 +90,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Roster polling also discovers work started by another teammate/window and expires
   // abandoned worker leases even when no new mission event arrives.
   useEffect(() => {
-    if (previewMode || !currentProject?.id || !isBackendAvailable) return;
+    if (!live || previewMode || !currentProject?.id || !isBackendAvailable) return;
     const projectId = currentProject.id;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -106,16 +106,16 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
     void refresh();
     return () => { active = false; clearTimeout(timer); };
-  }, [currentProject?.id, previewMode, isBackendAvailable, rosterRevision]);
+  }, [live, currentProject?.id, previewMode, isBackendAvailable, rosterRevision]);
 
   useEffect(() => {
-    if (previewMode || activeRunId || !currentProject?.id || !isBackendAvailable) return;
+    if (!live || previewMode || activeRunId || !currentProject?.id || !isBackendAvailable) return;
     let active = true;
     void api.listRuns(currentProject.id).then(({ items }) => {
       if (active && items[0]) setActiveRunId(items[0].id);
     }).catch(() => { if (active) setConnectionStatus("disconnected"); });
     return () => { active = false; };
-  }, [currentProject?.id, activeRunId, previewMode, isBackendAvailable]);
+  }, [live, currentProject?.id, activeRunId, previewMode, isBackendAvailable]);
 
   // Initialize and reconcile visual state from agents and current snapshot
   useEffect(() => {
@@ -150,7 +150,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Wire live event subscriber lifecycle when activeRunId is set and not in preview mode
   useEffect(() => {
-    if (previewMode || !activeRunId || !isBackendAvailable) {
+    if (!live || previewMode || !activeRunId || !isBackendAvailable) {
       if (subscriberRef.current) {
         subscriberRef.current.disconnect();
         subscriberRef.current = null;
@@ -207,7 +207,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       subscriber.disconnect();
       subscriberRef.current = null;
     };
-  }, [activeRunId, previewMode, isBackendAvailable]);
+  }, [live, activeRunId, previewMode, isBackendAvailable]);
 
   const selectAgent = useCallback((agentId: string | null) => {
     setSelectedAgentId(agentId);

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, RefreshCw } from "lucide-react";
 import { api, ApiClientError } from "../api/client";
 import { ApprovalPanel } from "../components/ApprovalPanel";
@@ -14,8 +14,8 @@ import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 
-type MissionTab = "plan" | "tasks" | "activity";
-const tabs: { id: MissionTab; label: string }[] = [
+type MissionTab = "plan" | "tasks" | "activity" | "review";
+const baseTabs: { id: MissionTab; label: string }[] = [
   { id: "plan", label: "Plan" },
   { id: "tasks", label: "Tasks" },
   { id: "activity", label: "Activity" },
@@ -23,6 +23,8 @@ const tabs: { id: MissionTab; label: string }[] = [
 
 export const MissionDetailPage: React.FC = () => {
   const auth = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { projectId, runId } = useParams<{
     projectId: string;
     runId: string;
@@ -34,6 +36,22 @@ export const MissionDetailPage: React.FC = () => {
   const [loadedRunId, setLoadedRunId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MissionTab>("plan");
+  const tabs = auth?.enabled ? [...baseTabs, { id: "review" as const, label: "Review" }] : baseTabs;
+  useEffect(() => {
+    const selected = location.hash.slice(1);
+    setActiveTab(selected === "tasks" || selected === "activity" || (selected === "review" && auth?.enabled) ? selected : "plan");
+  }, [location.hash, runId, auth?.enabled]);
+  function selectTab(tab: MissionTab) {
+    setActiveTab(tab);
+    navigate({ pathname: location.pathname, search: location.search, hash: tab === "plan" ? "" : `#${tab}` }, { replace: true });
+  }
+  function openReview() {
+    selectTab("review");
+    requestAnimationFrame(() => {
+      document.getElementById("mission-tab-review")?.focus();
+      document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    });
+  }
   const request = useRef(0);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -107,7 +125,7 @@ export const MissionDetailPage: React.FC = () => {
           <ArrowLeft size={20} />
         </Link>
         <h1>
-          {snapshot?.run.title || (loading ? "Loading mission…" : "Mission")}
+          {snapshot?.run.title || (loading ? "Loading mission…" : snapshot?.run.request_text.split("\n").find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 120) || "Mission")}
         </h1>
         {snapshot && <StatusBadge status={snapshot.run.state} size="sm" />}
         {!previewMode && snapshot?.run.state === "PLAN_APPROVED" && plan && (
@@ -122,7 +140,7 @@ export const MissionDetailPage: React.FC = () => {
           Office <ArrowUpRight size={17} />
         </Link>
       </header>
-      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} onOpenTasks={() => { setActiveTab("tasks"); requestAnimationFrame(() => { document.getElementById("mission-tab-tasks")?.focus(); document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }); }} />}
+      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} onOpenReview={openReview} onOpenTasks={() => { selectTab("tasks"); requestAnimationFrame(() => { document.getElementById("mission-tab-tasks")?.focus(); document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }); }} />}
       <div className="mission-tabs" role="tablist" aria-label="Mission">
         {tabs.map((tab, index) => (
           <button
@@ -136,7 +154,7 @@ export const MissionDetailPage: React.FC = () => {
             aria-selected={activeTab === tab.id}
             aria-controls="mission-content"
             tabIndex={activeTab === tab.id ? 0 : -1}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => selectTab(tab.id)}
             onKeyDown={(event) => {
               const next =
                 event.key === "ArrowRight"
@@ -150,7 +168,7 @@ export const MissionDetailPage: React.FC = () => {
                         : -1;
               if (next >= 0) {
                 event.preventDefault();
-                setActiveTab(tabs[next].id);
+                selectTab(tabs[next].id);
                 tabRefs.current[next]?.focus();
               }
             }}
@@ -205,11 +223,12 @@ export const MissionDetailPage: React.FC = () => {
             {activeTab === "tasks" && (
               plan && auth?.enabled && !previewMode ? <MissionTaskProgress key={plan.id} plan={plan} missionId={snapshot!.run.id} /> : <PlannedTaskList tasks={plan?.tasks || []} />
             )}
+            {activeTab === "review" && (plan && auth?.enabled && !previewMode ? <MissionTaskProgress key={plan.id} plan={plan} missionId={snapshot!.run.id} reviewOnly /> : <p>No implementation to review yet</p>)}
             {activeTab === "activity" && (
               <LiveActivityTimeline showTitle={false} searchable />
             )}
           </div>
-          <div className="mission-approval" hidden={activeTab === "activity"}>
+          <div className="mission-approval" hidden={activeTab === "activity" || activeTab === "review"}>
             {snapshot?.run.state === "AWAITING_APPROVAL" &&
               snapshot.pending_approval && (
                 <ApprovalPanel

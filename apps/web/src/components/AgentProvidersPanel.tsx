@@ -8,7 +8,7 @@ import { StudioSelect } from "./StudioSelect";
 
 const choiceKey = (account: { provider_id: string; account_id: string; model: string }) => `${account.provider_id}:${account.account_id}:${account.model}`;
 
-const roles: Record<string, string> = { MANAGER: "Manager", PRODUCT_MANAGER: "Product", ENGINEER: "Engineer" };
+const roles: Record<string, string> = { MANAGER: "Manager", PRODUCT_MANAGER: "Product", ENGINEER: "Engineer", REVIEWER: "Reviewer" };
 
 export function AgentProvidersPanel() {
   const workspace = useAuth()?.workspace;

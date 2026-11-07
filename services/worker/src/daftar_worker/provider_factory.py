@@ -44,6 +44,7 @@ def subscription_provider(
     cancelled: Callable[[], bool] | None = None,
     policy: dict[str, str] | None = None,
     authorize: Callable[[], None] | None = None,
+    timeout_seconds: float = 600,
 ) -> ChatGPTPlanningProvider | SubscriptionCLIProvider | AuthorizedProvider:
     codex = policy is not None and policy.get("provider_id") == "codex_chatgpt_plan"
     if policy is not None:
@@ -62,7 +63,7 @@ def subscription_provider(
             settings,
             cancelled=cancelled,
             max_response_bytes=16_777_216,
-            timeout_seconds=600,
+            timeout_seconds=timeout_seconds,
         )
         return AuthorizedProvider(chatgpt, authorize) if authorize else chatgpt
     if settings.planning_provider == "gemini_subscription":

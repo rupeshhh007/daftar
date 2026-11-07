@@ -21,9 +21,13 @@ import { ProjectsPage } from "./pages/ProjectsPage";
 import { ChatPage } from "./pages/ChatPage";
 import { BuildPage } from "./pages/BuildPage";
 import { TeamBuildPage } from "./pages/TeamBuildPage";
+import { TeamAssistantPage } from "./pages/TeamAssistantPage";
 
 function BuildSurface() {
   return useAuth()?.enabled ? <TeamBuildPage /> : <BuildPage />;
+}
+function ChatSurface() {
+  return useAuth()?.enabled ? <TeamAssistantPage /> : <ChatPage />;
 }
 
 const AppRoutes: React.FC = () => {
@@ -50,7 +54,7 @@ const AppRoutes: React.FC = () => {
         path="/app/chat"
         element={
           <AppShell>
-            <ChatPage />
+            <ChatSurface />
           </AppShell>
         }
       />
@@ -58,7 +62,7 @@ const AppRoutes: React.FC = () => {
         path="/app/chat/:conversationId"
         element={
           <AppShell>
-            <ChatPage />
+            <ChatSurface />
           </AppShell>
         }
       />
@@ -118,7 +122,7 @@ function AppContent() {
             : "local"
         }
       >
-        <OfficeProvider>
+        <OfficeProvider live={!pathname.startsWith("/app/chat") && pathname !== "/app/team" && pathname !== "/app/new-workspace"}>
           <AppRoutes />
         </OfficeProvider>
       </ProjectProvider>

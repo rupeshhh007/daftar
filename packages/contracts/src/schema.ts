@@ -1428,6 +1428,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Chats */
+        get: operations["list_chats_api_v1_workspaces__workspace_id__assistant_conversations_get"];
+        put?: never;
+        /** Create Chat */
+        post: operations["create_chat_api_v1_workspaces__workspace_id__assistant_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/assistant/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Chat */
+        get: operations["get_chat_api_v1_workspaces__workspace_id__assistant_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/assistant/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send */
+        post: operations["send_api_v1_workspaces__workspace_id__assistant_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/assistant/conversations/{conversation_id}/messages/{message_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_workspaces__workspace_id__assistant_conversations__conversation_id__messages__message_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/assistant/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_workspaces__workspace_id__assistant_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/github": {
         parameters: {
             query?: never;
@@ -1612,7 +1698,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "MANAGER" | "PRODUCT_MANAGER" | "ENGINEER";
+            role: "MANAGER" | "PRODUCT_MANAGER" | "ENGINEER" | "REVIEWER";
             selection: components["schemas"]["ProviderChoice"] | null;
         };
         /** AgentResponse */
@@ -1743,6 +1829,97 @@ export interface components {
             /** Expected Revision */
             expected_revision: number;
         };
+        /** AssistantConversationCreate */
+        AssistantConversationCreate: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Project Id */
+            project_id?: string | null;
+        };
+        /** AssistantConversationDetail */
+        AssistantConversationDetail: {
+            /** Created At */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["AssistantMessageResponse"][];
+            /** Model */
+            model: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** AssistantConversationResponse */
+        AssistantConversationResponse: {
+            /** Created At */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** AssistantConversations */
+        AssistantConversations: {
+            /** Items */
+            items: components["schemas"]["AssistantConversationResponse"][];
+        };
+        /** AssistantMessageCreate */
+        AssistantMessageCreate: {
+            /** Content */
+            content: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+        };
+        /** AssistantMessageResponse */
+        AssistantMessageResponse: {
+            /** Body */
+            body: string;
+            /** Created At */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mission Draft */
+            mission_draft: string | null;
+            /** Role */
+            role: string;
+            /** Seq */
+            seq: number;
+            /** State */
+            state: string;
+        };
+        /** AssistantStatus */
+        AssistantStatus: {
+            /** Configured */
+            configured: boolean;
+            /** Model */
+            model?: string | null;
+            /**
+             * Provider
+             * @default chatgpt_plan
+             */
+            provider: string;
+            /** Worker Online */
+            worker_online: boolean;
+        };
         /** AuthCallbackResponse */
         AuthCallbackResponse: {
             /**
@@ -1841,6 +2018,8 @@ export interface components {
              * @enum {string}
              */
             provider_id: "chatgpt_plan" | "codex_chatgpt_plan" | "gemini_subscription" | "claude_subscription";
+            /** Reviewer Provider Id */
+            reviewer_provider_id?: string | null;
             /**
              * Source Transfer Approved
              * @constant
@@ -1902,6 +2081,8 @@ export interface components {
             provider_id?: string | null;
             resources?: components["schemas"]["MissionResources"] | null;
             retained_build?: components["schemas"]["TeamBuildSummary"] | null;
+            /** Reviewer Provider Id */
+            reviewer_provider_id?: string | null;
             /** Worker Online */
             worker_online: boolean;
         };
@@ -7093,7 +7274,7 @@ export interface operations {
             header?: never;
             path: {
                 workspace_id: string;
-                role: "MANAGER" | "PRODUCT_MANAGER" | "ENGINEER";
+                role: "MANAGER" | "PRODUCT_MANAGER" | "ENGINEER" | "REVIEWER";
             };
             cookie?: never;
         };
@@ -7110,6 +7291,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderSettingsResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_chats_api_v1_workspaces__workspace_id__assistant_conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversations"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_chat_api_v1_workspaces__workspace_id__assistant_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantConversationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversationDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_chat_api_v1_workspaces__workspace_id__assistant_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversationDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    send_api_v1_workspaces__workspace_id__assistant_conversations__conversation_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversationDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_workspaces__workspace_id__assistant_conversations__conversation_id__messages__message_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+                conversation_id: string;
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversationDetail"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    status_api_v1_workspaces__workspace_id__assistant_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatus"];
                 };
             };
             /** @description Unprocessable Content */

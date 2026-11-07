@@ -8,7 +8,7 @@ import { PlannedTaskList } from "./PlannedTaskList";
 import { StudioDialog } from "./StudioDialog";
 import { PlanTeamTasks } from "./TaskTeamTools";
 
-export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; missionId: string }) {
+export function MissionTaskProgress({ plan, missionId, reviewOnly = false }: { plan: PlanResponse; missionId: string; reviewOnly?: boolean }) {
   const auth = useAuth();
   const { events } = useOffice();
   const [progress, setProgress] = useState<PlanTaskProgress | null>(null);
@@ -64,7 +64,7 @@ export function MissionTaskProgress({ plan, missionId }: { plan: PlanResponse; m
       {current && !current.build_id && <span>No build attempt</span>}
     </div>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => { setSelection(null); setReload(value => value + 1); }}>Refresh progress</button></p>}
-    <PlanTeamTasks key={plan.id} planId={plan.id} change={lastChange}>{footer => <PlannedTaskList tasks={plan.tasks} progress={current?.tasks} canReview={Boolean(canReview)} onReview={(task, criterion) => { setEvidence(""); setSelection({ task, criterion }); }} renderTaskFooter={footer} />}</PlanTeamTasks>
+    {reviewOnly ? <PlannedTaskList tasks={plan.tasks} progress={current?.tasks} canReview={Boolean(canReview)} onReview={(task, criterion) => { setEvidence(""); setSelection({ task, criterion }); }} /> : <PlanTeamTasks key={plan.id} planId={plan.id} change={lastChange}>{footer => <PlannedTaskList tasks={plan.tasks} progress={current?.tasks} canReview={Boolean(canReview)} onReview={(task, criterion) => { setEvidence(""); setSelection({ task, criterion }); }} renderTaskFooter={footer} />}</PlanTeamTasks>}
     {selection && <StudioDialog label={["VERIFIED", "REVIEWED"].includes(selection.criterion.status) ? "Reopen criterion" : "Verify criterion"} busy={busy} onClose={() => setSelection(null)}>
       <form className="task-review-form" onSubmit={event => { event.preventDefault(); void save(); }}>
         <h2>{["VERIFIED", "REVIEWED"].includes(selection.criterion.status) ? "Reopen criterion" : "Verify criterion"}</h2>

@@ -21,7 +21,7 @@ from daftar_api.models import (
 )
 from daftar_api.schemas import ApiModel
 
-ProviderRole = Literal["MANAGER", "PRODUCT_MANAGER", "ENGINEER"]
+ProviderRole = Literal["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"]
 
 
 class ProviderChoice(ApiModel):

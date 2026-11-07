@@ -150,7 +150,7 @@ class AutopilotCoordinator:
                             build_id=build.id,
                             verification_id=check.id,
                             patch_digest=check.patch_digest,
-                            provider_policy=dict(row.provider_policy),
+                            provider_policy=dict(row.reviewer_policy or row.provider_policy),
                         )
                     )
                     transition(db, row, "CHECKING", "Independent review queued")

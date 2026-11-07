@@ -453,6 +453,73 @@ def test_rechecking_an_existing_patch_retains_its_original_provider_identity(
         assert autopilot.provider_policy["model"] == "future-repair-model"
 
 
+def test_reviewer_uses_its_consented_snapshot_instead_of_the_engineering_provider(
+    verification_team: tuple[Any, ...],
+) -> None:
+    from daftar_api.models import AgentProviderAssignment
+    from daftar_api.provider_accounts import default_policy
+    from test_provider_accounts import connection
+
+    team = verification_team
+    owner_id = uuid.UUID(team[0].get("/api/v1/auth/session").json()["user"]["id"])
+    with SessionLocal() as db, db.begin():
+        presence = db.get(BuildWorkerPresence, uuid.UUID(team[3]))
+        assert presence
+        presence.autopilot_last_seen = presence.execution_last_seen = datetime.now(UTC)
+        db.add(
+            AgentProviderAssignment(
+                workspace_id=uuid.UUID(team[3]),
+                role="ENGINEER",
+                updated_by=owner_id,
+                provider_policy={**default_policy(), "provider_id": "codex_chatgpt_plan"},
+                revision=1,
+            )
+        )
+    url = f"/api/v1/plans/{team[6]}/autopilot"
+    body = {
+        "idempotency_key": "independent-reviewer-fixture",
+        "source_transfer_approved": True,
+        "provider_id": "codex_chatgpt_plan",
+        "reviewer_provider_id": "chatgpt_plan",
+    }
+    assert (
+        team[0].post(url, json={**body, "reviewer_provider_id": "claude_subscription"}).status_code
+        == 409
+    )
+    response = team[0].post(url, json=body)
+    assert response.status_code == 200, response.text
+    run = response.json()
+    account = connection(team)
+    assigned = team[0].put(
+        f"/api/v1/workspaces/{team[3]}/agent-providers/REVIEWER",
+        json={
+            "account_id": str(account),
+            "provider_id": "claude_subscription",
+            "model": "fixture-model",
+            "expected_revision": 0,
+        },
+    )
+    assert assigned.status_code == 200, assigned.text
+    coordinator = AutopilotCoordinator(uuid.UUID(team[3]))
+    coordinator.tick()
+    build_id = uuid.UUID(run["attempts"][0]["build_id"])
+    with SessionLocal() as db, db.begin():
+        check = db.scalar(select(TeamVerification).where(TeamVerification.build_id == build_id))
+        assert check
+        check.state = "PASSED"
+    coordinator.tick()
+    with SessionLocal() as db:
+        row = db.get(MissionAutopilot, uuid.UUID(run["id"]))
+        review = db.scalar(select(BuildAgentReview).where(BuildAgentReview.build_id == build_id))
+        assert row and row.provider_policy and row.reviewer_policy and review
+        assert row.provider_policy["provider_id"] == "codex_chatgpt_plan"
+        assert (
+            row.reviewer_policy["provider_id"]
+            == review.provider_policy["provider_id"]
+            == "chatgpt_plan"
+        )
+
+
 def test_failed_generation_can_resume_an_older_patch_without_regenerating(
     verification_team: tuple[Any, ...],
 ) -> None:
@@ -713,6 +780,23 @@ def test_independent_reviewer_queues_once_and_hands_findings_back_to_engineer(
         assert stored_build
         review_tasks = stored_build.task_results
 
+    from daftar_api.models import TaskCriterionReview
+
+    with SessionLocal() as db, db.begin():
+        build = db.get(TeamBuild, uuid.UUID(build_id))
+        assert build
+        db.add(
+            TaskCriterionReview(
+                build_id=build.id,
+                task_id=uuid.UUID(review_tasks[0]["task_id"]),
+                criterion_index=0,
+                verified=True,
+                evidence="Owner observation from this exact fixture patch",
+                reviewed_by=build.requested_by,
+                revision=1,
+            )
+        )
+
     review_calls = []
 
     class Provider:
@@ -726,6 +810,11 @@ def test_independent_reviewer_queues_once_and_hands_findings_back_to_engineer(
             supplied, _ = json.JSONDecoder().raw_decode(prompt.split("\nEVIDENCE_JSON:\n", 1)[1])
             review_calls.append(prompt)
             assert supplied["source_inspections"] == [{"path": "src/index.ts", "fixture": True}]
+            assert (
+                supplied["owner_reviews"][0]["evidence"]
+                == "Owner observation from this exact fixture patch"
+            )
+            assert supplied["owner_reviews"][0]["task_id"] == review_tasks[0]["task_id"]
             assert supplied["verification_record"]["id"] == check_id
             assert supplied["verification_record"]["build_id"] == build_id
             assert supplied["verification_record"]["patch_sha256"] == expected_digest

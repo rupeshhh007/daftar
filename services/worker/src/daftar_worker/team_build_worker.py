@@ -668,12 +668,15 @@ class TeamBuildWorker:
 
 def main() -> None:
     worker = TeamBuildWorker()
+    from daftar_worker.assistant_worker import AssistantWorker
     from daftar_worker.review_worker import ReviewWorker
 
     reviewer = ReviewWorker(worker.stop)
     signal.signal(signal.SIGTERM, lambda *_: worker.stop.set())
     signal.signal(signal.SIGINT, lambda *_: worker.stop.set())
     logging.basicConfig(level=logging.INFO)
+    assistant = threading.Thread(target=AssistantWorker(worker.stop).run, daemon=True)
+    assistant.start()
     while not worker.stop.is_set():
         try:
             if not reviewer.run_once() and not worker.run_once():

@@ -72,7 +72,7 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
   ];
   const navigationItems = auth?.enabled
     ? [
-        ...items.filter((item) => item.label === "Projects"),
+        ...items.filter((item) => item.label === "Projects" || item.label === "Chat"),
         {
           label: "Team",
           icon: Users,

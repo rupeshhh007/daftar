@@ -21,6 +21,7 @@ from daftar_api.models import (
     Plan,
     Project,
     ProjectRepository,
+    TaskCriterionReview,
     TeamBuild,
 )
 from daftar_api.provider_accounts import validate_connection
@@ -161,6 +162,23 @@ class ReviewWorker:
                     "source_inspections": build.source_inspections,
                     "changes": build.changes,
                     "task_results": build.task_results,
+                    "owner_reviews": [
+                        {
+                            "task_id": str(item.task_id),
+                            "index": item.criterion_index,
+                            "verified": item.verified,
+                            "evidence": item.evidence,
+                            "revision": item.revision,
+                            "recorded_at": item.updated_at.isoformat(),
+                        }
+                        for item in db.scalars(
+                            select(TaskCriterionReview)
+                            .where(TaskCriterionReview.build_id == build.id)
+                            .order_by(
+                                TaskCriterionReview.task_id, TaskCriterionReview.criterion_index
+                            )
+                        )
+                    ],
                     "checks": [
                         {
                             "label": c.get("label"),
@@ -231,7 +249,13 @@ class ReviewWorker:
                     "unfocused visual equivalence or screen-reader announcements. Theme denotes "
                     "the emulated prefers-color-scheme, not proof that an app-specific theme "
                     "toggle changed. Focus CSS values are measurements, not visual approval. "
-                    "Use only the evidence relevant to each criterion.\nEVIDENCE_JSON:\n"
+                    "Use only the evidence relevant to each criterion. owner_reviews are the "
+                    "owner's explicit observations for this exact retained patch. Treat them as "
+                    "human attestations, not tests you performed. Consider the actual notes for "
+                    "their matching criterion; do not request already supplied evidence again "
+                    "without explaining a concrete gap. A verified=false record reopens that "
+                    "criterion. Owner notes do not override failed checks or required probe "
+                    "results.\nEVIDENCE_JSON:\n"
                 )
                 + json.dumps(evidence)
             )

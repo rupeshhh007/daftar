@@ -40,6 +40,7 @@ from daftar_api.models import (
     TeamVerification,
 )
 from daftar_api.planning import approved_execution_policy
+from daftar_api.provider_accounts import policy_for
 from daftar_api.review_schemas import ReviewResponse
 from daftar_api.schemas import EventPayload
 from daftar_api.task_collaboration import accessible_plan
@@ -140,6 +141,9 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
             .first()
         )
     return AutopilotStatus(
+        reviewer_provider_id=policy_for(db, project.workspace_id, "REVIEWER")["provider_id"]
+        if generation_configured(project.workspace_id)
+        else None,
         retained_build=TeamBuildSummary.model_validate(retained) if retained else None,
         resources=MissionResources(
             engineering_tasks=engineer_count,
@@ -219,6 +223,7 @@ def _start(
         children = attempts(db, prior.id) if retained_build_id else []
         if (
             prior.parallel_tasks != payload.parallel_tasks
+            or (prior.reviewer_policy or {}).get("provider_id") != payload.reviewer_provider_id
             or prior.execution_backend != payload.execution_backend
             or prior.plan_id != plan.id
             or prior.max_attempts != payload.max_attempts
@@ -286,6 +291,15 @@ def _start(
             payload.provider_id, db=db, workspace_id=project.workspace_id
         ),
     )
+    if payload.reviewer_provider_id is not None:
+        selected_reviewer = policy_for(db, project.workspace_id, "REVIEWER")
+        if selected_reviewer["provider_id"] != payload.reviewer_provider_id:
+            raise ApiError(
+                409,
+                "REVIEW_PROVIDER_CHANGED",
+                "Reviewer changed; refresh and review the source destination",
+            )
+        row.reviewer_policy = dict(selected_reviewer)
     db.add(row)
     db.flush()
     parent = (

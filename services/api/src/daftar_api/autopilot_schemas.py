@@ -13,6 +13,7 @@ from daftar_api.team_build_schemas import TeamBuildSummary
 
 
 class AutopilotCreate(ApiModel):
+    reviewer_provider_id: str | None = Field(default=None, max_length=40)
     parallel_tasks: bool = False
     idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     source_transfer_approved: Literal[True]
@@ -53,6 +54,7 @@ class MissionResources(ApiModel):
 
 
 class AutopilotStatus(ApiModel):
+    reviewer_provider_id: str | None = None
     retained_build: TeamBuildSummary | None = None
     resources: MissionResources | None = None
     execution_backend: Literal["vercel", "local_docker"] = "vercel"

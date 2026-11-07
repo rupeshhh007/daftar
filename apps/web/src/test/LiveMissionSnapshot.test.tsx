@@ -6,7 +6,7 @@ import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtur
 import type { EventEnvelope, RunSnapshotResponse } from "../types";
 import { OfficeEventAdapter } from "@daftar/office-scene";
 
-const subscription = vi.hoisted(() => ({ onEvent: null as null | ((event: EventEnvelope) => void) }));
+const subscription = vi.hoisted(() => ({ onEvent: null as null | ((event: EventEnvelope) => void), connect: vi.fn(), disconnect: vi.fn() }));
 vi.mock("@daftar/office-scene", () => ({
   OfficeEventAdapter: { reconcileFromSnapshot: vi.fn(() => ({})), applyEvent: vi.fn(() => ({})) },
 }));
@@ -19,8 +19,8 @@ vi.mock("../api/events", () => ({
     constructor(private options: { onEvent: (event: EventEnvelope) => void; onStatusChange: (status: string) => void }) {
       subscription.onEvent = options.onEvent;
     }
-    connect() { this.options.onStatusChange("connected"); }
-    disconnect() {}
+    connect() { subscription.connect(); this.options.onStatusChange("connected"); }
+    disconnect() { subscription.disconnect(); }
   },
 }));
 
@@ -39,8 +39,24 @@ function event(seq: number): EventEnvelope {
 describe("Live mission snapshot", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    subscription.connect.mockClear(); subscription.disconnect.mockClear(); subscription.onEvent = null;
     vi.spyOn(api, "getAgents").mockResolvedValue({ project_id: "project", agents: [] });
     vi.spyOn(api, "listRuns").mockResolvedValue({ project_id: "project", items: [] });
+  });
+
+  it("releases Office streams and polling on chat-only screens and reconnects on return", async () => {
+    vi.spyOn(api, "getRun").mockResolvedValue(queued);
+    const view = render(<OfficeProvider live={false}><Harness /></OfficeProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(subscription.connect).not.toHaveBeenCalled();
+    expect(api.getAgents).not.toHaveBeenCalled();
+    expect(api.listRuns).not.toHaveBeenCalled();
+    view.rerender(<OfficeProvider live><Harness /></OfficeProvider>);
+    await waitFor(() => expect(subscription.connect).toHaveBeenCalledTimes(1));
+    view.rerender(<OfficeProvider live={false}><Harness /></OfficeProvider>);
+    expect(subscription.disconnect).toHaveBeenCalledTimes(1);
+    view.rerender(<OfficeProvider live><Harness /></OfficeProvider>);
+    await waitFor(() => expect(subscription.connect).toHaveBeenCalledTimes(2));
   });
 
   it("refreshes the authoritative roster on worker events and while no events arrive", async () => {

@@ -13,7 +13,7 @@ const DiffViewer = lazy(() => import("./DiffViewer").then(module => ({ default: 
 const noop = () => {};
 const active = (state?: string) => state === "BUILDING" || state === "CHECKING";
 
-export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; missionId: string; onOpenTasks?: () => void }) {
+export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId: string; missionId: string; onOpenTasks?: () => void; onOpenReview?: () => void }) {
   const auth = useAuth();
   const owner = auth?.workspace?.role === "owner";
   const [status, setStatus] = useState<AutopilotStatus | null>(null);
@@ -83,8 +83,8 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
     setBusy(true); setError(null);
     try {
       const value = resumeBuildId
-        ? await autopilotApi.resume(resumeBuildId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks)
-        : await autopilotApi.start(planId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks);
+        ? await autopilotApi.resume(resumeBuildId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks, status?.reviewer_provider_id ?? undefined)
+        : await autopilotApi.start(planId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks, status?.reviewer_provider_id ?? undefined);
       key.current = crypto.randomUUID();
       if (request === scope.current) { setStatus(current => current ? { ...current, latest: value } : current); setDialog(false); setConsent(false); setReload(v => v + 1); }
     } catch (cause) { if (request === scope.current) setError(cause instanceof Error ? cause.message : "Couldn’t start the mission."); }
@@ -134,6 +134,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
     {attempt?.review && <section className="verification-panel" aria-label="Independent review">
       <header><h2>Reviewer</h2><span role="status">{attempt.review.state === "COMPLETED" ? attempt.review.assessment?.verdict.replaceAll("_", " ").toLowerCase() : attempt.review.state.toLowerCase()}</span></header>
       {attempt.review.error_message && <p role="alert">{attempt.review.error_message}</p>}
+      {onOpenReview && owner && latest?.state === "NEEDS_INPUT" && attempt.review.assessment?.verdict === "NEEDS_INPUT" && <button className="studio-button studio-button-primary" onClick={onOpenReview}>Review requested input</button>}
       {owner && latest?.state === "NEEDS_INPUT" && attempt === latest.attempts.at(-1)
         && ["FAILED", "INTERRUPTED"].includes(attempt.review.state)
         && <button className="studio-button" disabled={busy || !status?.worker_online} onClick={() => void retryReview()}>Retry review</button>}
@@ -160,7 +161,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
       {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
     </div>
     {dialog && <StudioDialog label="Start mission autopilot" busy={busy} onClose={() => setDialog(false)}><form className="task-review-form" onSubmit={event => { event.preventDefault(); void start(); }}>
-      <h2>{resumeBuildId ? "Resume retained patch" : "Start autopilot"}</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes and independent review, then {status?.execution_backend === "local_docker" ? "run filtered source/assets and each patch in Docker on this Mac" : "send filtered source/assets and each patch to Vercel"} for isolated checks. Failed checks and uncovered criteria feed the next attempt. {resumeBuildId ? "Your retained patch is checked first, without regenerating it." : "The current patch is checked first when available."} Generation uses the selected account’s allowance; each check is limited to ten minutes. GitHub publishing and browser acceptance remain separate review steps.</p>
+      <h2>{resumeBuildId ? "Resume retained patch" : "Start autopilot"}</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes, and to {generationDestination(status?.reviewer_provider_id || status?.provider_id)} for independent review; {status?.execution_backend === "local_docker" ? "run filtered source/assets and each patch in Docker on this Mac" : "send filtered source/assets and each patch to Vercel"} for isolated checks. Failed checks and uncovered criteria feed the next attempt. {resumeBuildId ? "Your retained patch is checked first, without regenerating it." : "The current patch is checked first when available."} Generation uses the selected account’s allowance; each check is limited to ten minutes. GitHub publishing and browser acceptance remain separate review steps.</p>
       <div className="attempt-budget" role="group" aria-label="Attempt limit">{[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value} disabled={busy} onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>{value} {value === 1 ? "attempt" : "attempts"}</button>)}</div>
       {status?.resources && <dl className="mission-resource-plan" aria-label="Mission resource plan">
         <div><dt>Engineering agents</dt><dd>{parallelTasks ? Math.max(1, status.resources.engineering_tasks) : 1}</dd></div>

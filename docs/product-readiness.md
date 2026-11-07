@@ -200,3 +200,59 @@ tests skipped, 197 web tests passed, and type checking, lint and production buil
 passed. The final metadata-only recovery query also passed its focused workflow
 regressions. This release does not activate hosted workers or remove the remaining
 browser acceptance and hosted onboarding requirements.
+
+## ChatGPT assistant and actionable review — 7 November 2026
+
+`/app/chat` is now an authenticated, private workspace assistant rather than the
+old unavailable screen or the operator-only local runtime. Conversations and
+ordered messages are persisted, scoped to their author and workspace, and use
+the Manager's connected ChatGPT account through the normal ChatGPT provider.
+The assistant receives the selected project's name/description and conversation;
+it has no repository tools and must not invent source inspection or execution.
+Code blocks, copy actions, tables, conversation history, cancellation and an
+explicit mission-draft action are implemented. Draft conversion uses a stable
+message-based request key so a lost response or repeated action does not create
+another mission. Human team chat remains separate at `/app/team`.
+
+The existing source worker hosts the assistant queue on a separate thread; a
+teammate does not start another process or Docker for chat. Per-user hourly
+request limits, workspace queue limits, bounded history and a 90-second request
+timeout protect this pilot. Cancellation fences late replies. An expired reply
+lease becomes INTERRUPTED without automatically replaying inference. These are
+request controls, not a claim of unlimited/free ChatGPT usage or a complete
+account-wide spending ledger. Hosted account/worker setup is still required.
+
+A waiting independent review now has **Review requested input**, opening the
+mission's durable `#review` URL. The owner can inspect the exact retained patch,
+open a criterion, record concrete evidence, save, and choose **Review again**.
+Office links to that same destination. Saved owner evidence is included in the
+next independent review, explicitly identified as a human attestation rather
+than an automated check. Missing evidence and failed checks still block the
+final decision. A distinct Reviewer provider assignment lets new runs use
+ChatGPT for independent review while Codex handles engineering. Existing runs
+retain their previously consented provider snapshot.
+
+Live browser checks confirmed a real ChatGPT reply, persisted history, a rendered
+table/code block, explicit draft-to-mission creation, planning approval, and the
+human-evidence dialog without falsely checking any criterion. The chat composer
+is compact; chat/team-only screens release unused Office event streams instead
+of consuming browser connections. Mission/Office headings use a short first
+line until an explicit title exists rather than displaying the full request.
+
+The real Portfolio documentation rehearsal exposed malformed specialist path
+selection. Source selection now uses the exact manifest as a structured-output
+enum when it fits the [documented schema limits](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses).
+Runtime validation remains authoritative, permits one bounded correction and
+stops after a second invalid selection. Invalid selection metadata is retained
+for diagnosis. Large manifests use runtime validation/correction without
+truncating the available source list. The corrected live attempt passed source
+selection, generated its single-file proposal and entered isolated checks.
+This is not yet a claim that the full mission passed.
+
+Verification: the integrated backend/worker suite passed 423 tests, with the two
+opt-in live tests skipped. The final manifest-boundary and recovery suite passed
+11 tests; the web suite passed 210 tests. Python/TypeScript checks, lint and the
+production build passed. The additive migration passed a fresh install,
+down/up round trip and schema drift check in a disposable database, and was
+applied to the local pilot. These checks do not substitute for the remaining
+hosted execution, real teammate and browser-acceptance release requirements.

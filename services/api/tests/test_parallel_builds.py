@@ -23,6 +23,21 @@ from test_team import team_clients as team_clients
 from test_team_builds import build_team as build_team
 
 
+def test_manifest_enum_uses_exact_paths_and_respects_structured_output_limits() -> None:
+    paths = ["app/page.tsx", "docs/notes with spaces.md"]
+    schema = module.manifest_selection_schema(paths).model_json_schema()
+    assert schema["properties"]["paths"]["items"]["enum"] == paths
+    assert "enum" not in schema["properties"]["write_paths"]["items"]
+    assert (
+        module.manifest_selection_schema([f"file-{i}.ts" for i in range(1001)])
+        is module.TaskFileSelection
+    )
+    assert (
+        module.manifest_selection_schema([f"{'x' * 70}{i}.ts" for i in range(251)])
+        is module.TaskFileSelection
+    )
+
+
 def prepare(
     team: tuple[Any, ...],
     monkeypatch: pytest.MonkeyPatch,
@@ -32,6 +47,7 @@ def prepare(
     hold: bool = False,
     missing_criterion: bool = False,
     max_parallel: int | None = None,
+    invalid_selections: int = 0,
 ) -> tuple[str, dict[str, Any]]:
     task_ids = [uuid.uuid4() for _ in range(3)]
     state: dict[str, Any] = {
@@ -103,7 +119,21 @@ def prepare(
             index = task_ids.index(task_id)
             state["calls"].append((index, schema.__name__))
             path = "a.ts" if overlap and index == 1 else ["a.ts", "b.ts", "c.ts"][index]
-            if schema is module.TaskFileSelection:
+            if issubclass(schema, module.TaskFileSelection):
+                assert schema.model_json_schema()["properties"]["paths"]["items"]["enum"] == [
+                    "a.ts",
+                    "b.ts",
+                    "c.ts",
+                ]
+                if index == 0:
+                    count = sum(call == (0, "TaskFileSelection") for call in state["calls"])
+                    if count > 1:
+                        assert "SELECTION CORRECTION" in prompt
+                        assert '"unavailable_context": ["missing.ts"]' in prompt
+                    if count <= invalid_selections:
+                        return SimpleNamespace(
+                            value=schema(paths=["missing.ts"], write_paths=[path])
+                        )
                 return SimpleNamespace(value=schema(paths=[path], write_paths=[path]))
             assert schema is module.TaskChanges
             assignment = json.loads(
@@ -208,6 +238,26 @@ def test_independent_specialists_overlap_then_handoff_to_dependent_task(
     assert build_team[2].get(f"/api/v1/team-builds/{build_id}/tasks").status_code == 404
     progress = build_team[0].get(f"/api/v1/plans/{build_team[6]}/task-progress").json()
     assert all(c["status"] == "PROPOSED" for t in progress["tasks"] for c in t["criteria"])
+
+
+@pytest.mark.parametrize("invalid_selections", [1, 2])
+def test_specialist_corrects_invalid_manifest_selection_once_then_fails_closed(
+    build_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch, invalid_selections: int
+) -> None:
+    build_id, state = prepare(build_team, monkeypatch, invalid_selections=invalid_selections)
+    assert TeamBuildWorker().run_once()
+    result = build_team[0].get(f"/api/v1/team-builds/{build_id}").json()
+    assert state["calls"].count((0, "TaskFileSelection")) == 2
+    if invalid_selections == 1:
+        assert result["state"] == "REVIEW", result["error_message"]
+        with SessionLocal() as db:
+            build = db.get(TeamBuild, uuid.UUID(build_id))
+            assert build
+            assert all(item["path"] != "missing.ts" for item in build.source_inspections)
+    else:
+        assert result["state"] == "FAILED" and result["error_code"] == "BUILD_UNREAD_SOURCE"
+        assert not result["changes"] and result["tests"] == "not_run"
+        assert all(schema != "TaskChanges" for _, schema in state["calls"])
 
 
 def test_overlapping_file_ownership_serializes_and_preserves_prior_task_input(

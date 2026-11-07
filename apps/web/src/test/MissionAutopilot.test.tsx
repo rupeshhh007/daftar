@@ -38,7 +38,7 @@ describe("Mission autopilot", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
     await waitFor(() => expect(resume).toHaveBeenCalledTimes(2));
     expect(resume.mock.calls[1]).toEqual(resume.mock.calls[0]);
-    expect(resume).toHaveBeenCalledWith("retained-1", expect.any(String), 2, "chatgpt_plan", "vercel", true);
+    expect(resume).toHaveBeenCalledWith("retained-1", expect.any(String), 2, "chatgpt_plan", "vercel", true, undefined);
     expect(autopilotApi.start).not.toHaveBeenCalled();
   });
   it("does not launch on navigation and requires consent before starting", async () => {
@@ -52,8 +52,21 @@ describe("Mission autopilot", () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
     expect(await screen.findByText("Generating attempt 1 of 2")).toBeVisible();
-    expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan", "vercel", true);
+    expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan", "vercel", true, undefined);
     expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("opens the human review surface when the reviewer requests input", async () => {
+    const onOpenReview = vi.fn();
+    vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: { ...running, state: "NEEDS_INPUT",
+      attempts: [{ ...running.attempts[0], build_state: "REVIEW", verification_state: "PASSED", review: {
+        id: "review-1", state: "COMPLETED", error_message: null, assessment: { verdict: "NEEDS_INPUT",
+          summary: "The keyboard behavior requires owner evidence", findings: [], criteria: [],
+          remaining_requirements: ["Record the observed keyboard behavior"] },
+      } }],
+    } });
+    render(<MemoryRouter><MissionAutopilot planId="plan-1" missionId="mission-1" onOpenReview={onOpenReview} /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "Review requested input" }));
+    expect(onOpenReview).toHaveBeenCalledOnce();
   });
   it("opens retained changes and switches attempts inside the mission", async () => {
     const finished = { ...running, state: "NEEDS_INPUT" as const, phase: "Review required", attempts: [1, 2].map(iteration => ({ build_id: `build-${iteration}`, iteration, build_state: "REVIEW", verification_id: null, verification_state: null })) };
@@ -79,7 +92,7 @@ describe("Mission autopilot", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
     await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith(
-      "plan-1", expect.any(String), 2, "gemini_subscription", "vercel", true,
+      "plan-1", expect.any(String), 2, "gemini_subscription", "vercel", true, undefined,
     ));
   });
   it("shows and binds local Docker before starting", async () => {
@@ -89,7 +102,7 @@ describe("Mission autopilot", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Docker on this Mac");
     fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
     fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
-    await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan", "local_docker", true));
+    await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan", "local_docker", true, undefined));
   });
   it("lets the owner stop active work", async () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });
@@ -184,5 +197,5 @@ it("shows the retained manager allocation and lets the owner reduce the request 
   fireEvent.click(screen.getByRole("button", { name: "1 attempt" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
   fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
-  await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 1, "chatgpt_plan", "vercel", false));
+  await waitFor(() => expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 1, "chatgpt_plan", "vercel", false, undefined));
 });

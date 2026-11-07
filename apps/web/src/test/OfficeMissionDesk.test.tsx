@@ -72,6 +72,11 @@ it("provides an honest empty state and a mission entry point", () => {
   expect(screen.getByText("No mission selected")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Choose a mission/ })).toHaveAttribute("href", "/app/projects/project#missions");
 });
+it("uses a short first-line title before planning replaces the raw request", () => {
+  render(desk({ snapshot: { ...FIXTURE_RUN_SNAPSHOT, run: { ...FIXTURE_RUN_SNAPSHOT.run, title: null, request_text: "## Portfolio local checks\n\nVery long mission instructions should stay in the mission." } } }));
+  expect(screen.getByRole("heading", { name: "Portfolio local checks" })).toBeVisible();
+  expect(screen.queryByText(/Very long mission instructions/)).not.toBeInTheDocument();
+});
 it("requires successful checks and a completed passing review before the final decision handoff", async () => {
   const latest: NonNullable<AutopilotStatus["latest"]> = {
     id: "auto", plan_id: FIXTURE_PLAN.id, created_at: "2026-10-30T12:00:00Z", execution_backend: "vercel",
@@ -87,4 +92,13 @@ it("requires successful checks and a completed passing review before the final d
   vi.mocked(autopilotApi.status).mockResolvedValue({ ...status, latest: { ...latest, attempts: [{ ...latest.attempts[0], verification_state: "PASSED" }] } });
   render(desk({ snapshot }));
   expect(await screen.findByRole("link", { name: /Review changes/ })).toBeInTheDocument();
+});
+it("links waiting human input directly to the mission Review tab", async () => {
+  vi.mocked(autopilotApi.status).mockResolvedValue({ ...status, latest: {
+    id: "auto", plan_id: FIXTURE_PLAN.id, created_at: "2026-11-07T12:00:00Z", execution_backend: "vercel",
+    max_attempts: 1, parallel_tasks: false, state: "NEEDS_INPUT", phase: "Owner observation required",
+    attempts: [{ build_id: "build", build_state: "REVIEW", iteration: 1, verification_id: "check", verification_state: "PASSED", review: { id: "review", state: "COMPLETED", error_message: null, assessment: { verdict: "NEEDS_INPUT", summary: "Fixture input", findings: [], remaining_requirements: ["Observe keyboard focus"] } } }],
+  } });
+  render(desk({ snapshot: { ...FIXTURE_RUN_SNAPSHOT, pending_approval: null } }));
+  expect(await screen.findByRole("link", { name: /Review requested input/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}#review`);
 });

@@ -59,7 +59,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ language, code }) => {
 
       {/* Code Body with Line Numbers */}
       <div className="overflow-x-auto p-3.5 leading-relaxed">
-        <table className="w-full border-collapse">
+        <table role="presentation" className="w-full border-collapse">
           <tbody>
             {lines.map((line, idx) => (
               <tr key={idx} className="hover:bg-studio-paper/50">
@@ -157,6 +157,19 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({
 
   while (i < lines.length) {
     const line = lines[i];
+
+    const tableCells = (value: string) => value.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+    if (line.includes("|") && lines[i + 1]?.includes("|")) {
+      const headers = tableCells(line);
+      const separators = tableCells(lines[i + 1]);
+      if (headers.length > 1 && separators.length === headers.length && separators.every(cell => /^:?-{3,}:?$/.test(cell))) {
+        i += 2;
+        const rows: string[][] = [];
+        while (i < lines.length && lines[i].includes("|") && tableCells(lines[i]).length === headers.length) rows.push(tableCells(lines[i++]));
+        blocks.push(<div key={`table-${i}`} className="my-4 overflow-x-auto" tabIndex={0} aria-label="Scrollable table"><table className="w-full text-sm border-collapse"><thead><tr>{headers.map((cell, index) => <th key={index} className="border-b border-studio-line px-3 py-2 text-left">{renderInline(cell, theme)}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column} className="border-b border-studio-line px-3 py-2">{renderInline(cell, theme)}</td>)}</tr>)}</tbody></table></div>);
+        continue;
+      }
+    }
 
     // Fenced Code Block ```language
     if (line.trim().startsWith("```")) {
@@ -374,7 +387,7 @@ function renderInline(text: string, theme: "dark" | "paper" = "paper"): React.Re
       );
     } else if (token.startsWith("[") && token.includes("](")) {
       const linkMatch = token.match(/\[([^\]]+)\]\(([^)]+)\)/);
-      if (linkMatch) {
+      if (linkMatch && /^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(linkMatch[2].trim()) && !/[\u0000-\u001f\u007f]/.test(linkMatch[2])) {
         parts.push(
           <a
             key={match.index}
@@ -390,7 +403,7 @@ function renderInline(text: string, theme: "dark" | "paper" = "paper"): React.Re
             {linkMatch[1]}
           </a>
         );
-      }
+      } else parts.push(token);
     }
     lastIndex = match.index + token.length;
   }

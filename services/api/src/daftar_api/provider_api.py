@@ -35,7 +35,7 @@ def settings_response(
         )
     }
     agents = []
-    for role in ("MANAGER", "PRODUCT_MANAGER", "ENGINEER"):
+    for role in ("MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"):
         row = rows.get(role)
         try:
             policy = (

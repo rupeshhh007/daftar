@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MissionDetailPage } from "../pages/MissionDetailPage";
@@ -6,18 +6,19 @@ import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import { api } from "../api/client";
 import type { RunSnapshotResponse } from "../types";
 
-const state = vi.hoisted(() => ({ projectId: "", snapshot: null as RunSnapshotResponse | null, setSnapshot: vi.fn(), setActiveRunId: vi.fn() }));
-vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ enabled: false }) }));
+const state = vi.hoisted(() => ({ enabled: false, projectId: "", snapshot: null as RunSnapshotResponse | null, setSnapshot: vi.fn(), setActiveRunId: vi.fn() }));
+vi.mock("../context/AuthContext", () => ({ useAuth: () => ({ enabled: state.enabled }) }));
 vi.mock("../context/OfficeContext", () => ({ useOffice: () => ({ runSnapshot: state.snapshot, setSnapshot: state.setSnapshot, setActiveRunId: state.setActiveRunId }) }));
 vi.mock("../context/ProjectContext", () => ({ useProjects: () => ({ currentProject: state.projectId ? { id: state.projectId } : null, previewMode: false, enablePreviewMode: vi.fn(), disablePreviewMode: vi.fn() }) }));
 vi.mock("../components/ApprovalPanel", () => ({ ApprovalPanel: () => null }));
 vi.mock("../components/PlanSummary", () => ({ PlanSummary: () => <p>Loaded plan fixture</p> }));
 vi.mock("../components/LiveActivityTimeline", () => ({ LiveActivityTimeline: () => null }));
-function view() { return <MemoryRouter initialEntries={[`/app/projects/project-1/missions/${FIXTURE_RUN_SNAPSHOT.run.id}`]}><Routes><Route path="/app/projects/:projectId/missions/:runId" element={<MissionDetailPage />} /></Routes></MemoryRouter>; }
+vi.mock("../components/MissionTaskProgress", () => ({ MissionTaskProgress: ({ reviewOnly }: { reviewOnly?: boolean }) => <p>{reviewOnly ? "Review evidence fixture" : "Task progress fixture"}</p> }));
+function view(hash = "") { return <MemoryRouter initialEntries={[`/app/projects/project-1/missions/${FIXTURE_RUN_SNAPSHOT.run.id}${hash}`]}><Routes><Route path="/app/projects/:projectId/missions/:runId" element={<MissionDetailPage />} /></Routes></MemoryRouter>; }
 
 describe("Mission initialization", () => {
   beforeEach(() => {
-    vi.restoreAllMocks(); state.projectId = ""; state.snapshot = null;
+    vi.restoreAllMocks(); state.projectId = ""; state.snapshot = null; state.enabled = false;
     state.setSnapshot.mockImplementation((value: RunSnapshotResponse) => { state.snapshot = value; });
     vi.spyOn(api, "getRun").mockResolvedValue(FIXTURE_RUN_SNAPSHOT);
   });
@@ -30,5 +31,14 @@ describe("Mission initialization", () => {
     expect(await screen.findByText("Loaded plan fixture")).toBeVisible();
     expect(screen.queryByText("No plan yet")).not.toBeInTheDocument();
     expect(state.setActiveRunId).toHaveBeenLastCalledWith(FIXTURE_RUN_SNAPSHOT.run.id);
+  });
+  it("opens human review from its durable URL and lets the owner return to tasks", async () => {
+    state.enabled = true;
+    render(view("#review"));
+    expect(await screen.findByText("Review evidence fixture")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Review" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "Tasks" }));
+    expect(await screen.findByText("Task progress fixture")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute("aria-selected", "true");
   });
 });

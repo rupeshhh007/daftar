@@ -834,6 +834,9 @@ class BuildWorkerPresence(Base):
     autopilot_last_seen: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    assistant_last_seen: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class ProviderConnection(TimestampMixin, Base):
@@ -859,7 +862,9 @@ class ProviderConnection(TimestampMixin, Base):
 class AgentProviderAssignment(TimestampMixin, Base):
     __tablename__ = "agent_provider_assignments"
     __table_args__ = (
-        CheckConstraint("role IN ('MANAGER','PRODUCT_MANAGER','ENGINEER')", name="role_valid"),
+        CheckConstraint(
+            "role IN ('MANAGER','PRODUCT_MANAGER','ENGINEER','REVIEWER')", name="role_valid"
+        ),
         CheckConstraint("revision >= 1", name="revision_valid"),
     )
     workspace_id: Mapped[uuid.UUID] = mapped_column(
@@ -909,6 +914,7 @@ class MissionAutopilot(TimestampMixin, Base):
         String(24), server_default="vercel", nullable=False
     )
     provider_policy: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
+    reviewer_policy: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
     consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
@@ -1077,3 +1083,71 @@ class ProviderHostIdentity(TimestampMixin, Base):
     __tablename__ = "provider_host_identity"
     name: Mapped[str] = mapped_column(String(20), primary_key=True)
     host_id: Mapped[str] = mapped_column(String(80), nullable=False)
+
+
+class AssistantConversation(TimestampMixin, Base):
+    __tablename__ = "assistant_conversations"
+    __table_args__ = (
+        Index("ix_assistant_conversations_owner", "workspace_id", "user_id", "updated_at"),
+        UniqueConstraint(
+            "workspace_id", "user_id", "idempotency_key", name="uq_assistant_conversation_request"
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False, default="New chat")
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    provider_policy: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class AssistantMessage(TimestampMixin, Base):
+    __tablename__ = "assistant_messages"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "seq", name="uq_assistant_message_seq"),
+        UniqueConstraint("conversation_id", "idempotency_key", name="uq_assistant_message_request"),
+        CheckConstraint("role IN ('user','assistant')", name="role_valid"),
+        CheckConstraint("seq >= 1", name="seq_valid"),
+        CheckConstraint(
+            "(role = 'user' AND state = 'COMPLETED' AND idempotency_key IS NOT NULL "
+            "AND length(body) BETWEEN 1 AND 8000) OR "
+            "(role = 'assistant' AND idempotency_key IS NULL)",
+            name="message_kind_valid",
+        ),
+        CheckConstraint(
+            "state IN ('QUEUED','RUNNING','COMPLETED','FAILED','CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+        CheckConstraint("length(body) <= 24000", name="body_length"),
+        CheckConstraint(
+            "(state = 'RUNNING' AND lease_token IS NOT NULL AND lease_until IS NOT NULL) "
+            "OR (state <> 'RUNNING' AND lease_token IS NULL AND lease_until IS NULL)",
+            name="lease_valid",
+        ),
+        Index("ix_assistant_messages_queue", "state", "created_at"),
+        Index(
+            "uq_assistant_conversation_active",
+            "conversation_id",
+            unique=True,
+            postgresql_where=text("state IN ('QUEUED','RUNNING')"),
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assistant_conversations.id", ondelete="CASCADE")
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(12), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    mission_draft: Mapped[str | None] = mapped_column(Text, nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

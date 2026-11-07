@@ -49,6 +49,7 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
   const attempt = latest?.attempts.at(-1);
   const ready = latest?.state === "REVIEW" && attempt?.verification_state === "PASSED"
     && attempt.review?.state === "COMPLETED" && attempt.review.assessment?.verdict === "PASS";
+  const needsReview = latest?.state === "NEEDS_INPUT" && attempt?.review?.assessment?.verdict === "NEEDS_INPUT";
   const tasks = plan?.tasks.filter(task => !role || task.assignee_role === role) || [];
   const stateLabel = snapshot.pending_approval ? "Plan needs your approval"
     : ready ? "Ready for your decision"
@@ -61,7 +62,7 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
     : snapshot.run.state === "PLAN_APPROVED" ? "Plan approved" : snapshot.run.state.toLowerCase().replaceAll("_", " ");
   return <section className="office-mission-desk" aria-label="Mission desk">
     <div className="office-section-line"><span>Mission</span><Link to={`/app/projects/${projectId}#missions`}>All missions <ArrowUpRight size={14} /></Link></div>
-    <h2>{snapshot.run.title || snapshot.run.request_text}</h2>
+    <h2>{snapshot.run.title || snapshot.run.request_text.split("\n").find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 120) || "Mission"}</h2>
     <div className={`office-mission-state${!connected || error ? " is-offline" : ""}`} role="status">
       {!connected || error ? <AlertCircle size={17} /> : <Circle size={15} />}
       {preview ? "Sample mission" : !connected ? "Connection lost" : error ? "Progress unavailable" : plan && !currentData && isTeamMode() ? "Loading progress…" : stateLabel}
@@ -87,7 +88,7 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
         </Link>;
       })}
     </div>}
-    <Link className="office-primary" to={href}>{snapshot.pending_approval ? "Review plan" : ready ? "Review changes" : "Open mission"}<ArrowUpRight size={18} /></Link>
+    <Link className="office-primary" to={needsReview ? `${href}#review` : href}>{snapshot.pending_approval ? "Review plan" : ready ? "Review changes" : needsReview ? "Review requested input" : "Open mission"}<ArrowUpRight size={18} /></Link>
     {attempt?.tasks && <EngineeringTeam office tasks={connected && !error ? attempt.tasks : attempt.tasks.map(task => ({ ...task, active: false }))} />}
   </section>;
 }

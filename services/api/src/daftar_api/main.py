@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from daftar_api import __version__
 from daftar_api.api import router
+from daftar_api.assistant_api import router as assistant_router
 from daftar_api.autopilot_api import router as autopilot_router
 from daftar_api.codex_runtime import recover_interrupted_runtime
 from daftar_api.config import get_settings
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(provider_router)
     app.include_router(provider_pairing_router)
     app.include_router(workspace_chat_router)
+    app.include_router(assistant_router)
     app.include_router(task_collaboration_router)
     app.include_router(autopilot_router)
     app.include_router(publication_router)
