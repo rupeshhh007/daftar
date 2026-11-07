@@ -147,13 +147,15 @@ it("shows the independent reviewer findings for the selected attempt", async () 
 });
 
 it("shows the reviewed delivery summary before the owner's final PR decision", async () => {
-  vi.spyOn(autopilotApi, "status").mockResolvedValue({ ...ready, latest: { ...running, state: "REVIEW", phase: "Ready for owner decision", attempts: [{ ...running.attempts[0], build_state: "REVIEW", verification_state: "PASSED", review: { id: "review-1", state: "COMPLETED", error_message: null, assessment: { verdict: "PASS", summary: "Independent fixture review passed", findings: [], remaining_requirements: [], criteria: [] } } }] } });
+  vi.spyOn(autopilotApi, "status").mockResolvedValue({ ...ready, latest: { ...running, state: "REVIEW", phase: "Checks passed; ready for human and browser acceptance review", attempts: [{ ...running.attempts[0], build_state: "REVIEW", verification_state: "PASSED", review: { id: "review-1", state: "COMPLETED", error_message: null, assessment: { verdict: "PASS", summary: "Independent fixture review passed", findings: [], remaining_requirements: [], criteria: [] } } }] } });
   vi.spyOn(teamBuildApi, "get").mockResolvedValue({ id: "build-1", summary: "Escaped the apostrophe while preserving the rendered wording.", changes: [{ path: "app/page.tsx", before: "old", after: "new" }] } as TeamBuild);
   render(view());
   expect(await screen.findByRole("region", { name: "Delivery summary" })).toHaveTextContent("Independent fixture review passed");
   expect(screen.queryByText("Escaped the apostrophe while preserving the rendered wording.")).not.toBeInTheDocument();
   expect(screen.getByText("app/page.tsx")).toBeVisible();
   expect(screen.getByRole("button", { name: "Review draft PR" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Autopilot" }).parentElement).toHaveTextContent("Ready for your decision");
+  expect(screen.queryByText("Checks passed; ready for human and browser acceptance review")).not.toBeInTheDocument();
   expect(autopilotApi.start).not.toHaveBeenCalled();
 });
 

@@ -127,8 +127,8 @@ export const MissionDetailPage: React.FC = () => {
         <h1>
           {snapshot?.run.title || (loading ? "Loading mission…" : snapshot?.run.request_text.split("\n").find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 120) || "Mission")}
         </h1>
-        {snapshot && <StatusBadge status={snapshot.run.state} size="sm" />}
-        {!previewMode && snapshot?.run.state === "PLAN_APPROVED" && plan && (
+        {snapshot && (!auth?.enabled || snapshot.run.state !== "PLAN_APPROVED") && <StatusBadge status={snapshot.run.state} size="sm" />}
+        {!auth?.enabled && !previewMode && snapshot?.run.state === "PLAN_APPROVED" && plan && (
           <Link
             className="studio-button studio-button-primary"
             to={`/app/build?mission=${snapshot.run.id}&plan=${plan.id}`}

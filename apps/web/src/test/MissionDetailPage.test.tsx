@@ -13,6 +13,7 @@ vi.mock("../context/ProjectContext", () => ({ useProjects: () => ({ currentProje
 vi.mock("../components/ApprovalPanel", () => ({ ApprovalPanel: () => null }));
 vi.mock("../components/PlanSummary", () => ({ PlanSummary: () => <p>Loaded plan fixture</p> }));
 vi.mock("../components/LiveActivityTimeline", () => ({ LiveActivityTimeline: () => null }));
+vi.mock("../components/MissionAutopilot", () => ({ MissionAutopilot: () => <button>Start mission fixture</button> }));
 vi.mock("../components/MissionTaskProgress", () => ({ MissionTaskProgress: ({ reviewOnly }: { reviewOnly?: boolean }) => <p>{reviewOnly ? "Review evidence fixture" : "Task progress fixture"}</p> }));
 function view(hash = "") { return <MemoryRouter initialEntries={[`/app/projects/project-1/missions/${FIXTURE_RUN_SNAPSHOT.run.id}${hash}`]}><Routes><Route path="/app/projects/:projectId/missions/:runId" element={<MissionDetailPage />} /></Routes></MemoryRouter>; }
 
@@ -40,5 +41,13 @@ describe("Mission initialization", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Tasks" }));
     expect(await screen.findByText("Task progress fixture")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute("aria-selected", "true");
+  });
+  it("keeps one execution entry point after team plan approval", async () => {
+    state.enabled = true;
+    vi.mocked(api.getRun).mockResolvedValue({ ...FIXTURE_RUN_SNAPSHOT, run: { ...FIXTURE_RUN_SNAPSHOT.run, state: "PLAN_APPROVED" }, pending_approval: null });
+    render(view());
+    expect(await screen.findByRole("button", { name: "Start mission fixture" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Build this plan/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Plan approved")).not.toBeInTheDocument();
   });
 });

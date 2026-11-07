@@ -245,13 +245,34 @@ enum when it fits the [documented schema limits](https://developers.openai.com/a
 Runtime validation remains authoritative, permits one bounded correction and
 stops after a second invalid selection. Invalid selection metadata is retained
 for diagnosis. Large manifests use runtime validation/correction without
-truncating the available source list. The corrected live attempt passed source
-selection, generated its single-file proposal and entered isolated checks.
-This is not yet a claim that the full mission passed.
+truncating the available source list. The corrected documentation attempt passed source selection and generated its
+single-file proposal. Isolated lint then stopped on an existing JSX apostrophe
+error in `app/page.tsx`; no out-of-scope repair or publication occurred.
+
+A separate, explicitly approved repair mission
+`d8e67f3a-8410-4448-ae23-ab38ef52902a` completed the full local workflow. Plan
+`c303eaff-9d7e-4daa-b476-09c511f75c3c` allocated one engineer. Codex proposal
+`3ff41dea-d024-47a4-887f-68d62ab0ad76` changed only one apostrophe to an HTML
+entity in `app/page.tsx`; static comparison confirmed one replacement and equal
+HTML-decoded source. Verification `ab900f43-2a06-4031-a081-afb76f096b40` passed
+installation, browser runtime, lint, production build and root-route browser
+checks. The separate `chatgpt_plan` reviewer returned PASS, and the UI updated
+to 7/7 agent-reviewed criteria with the delivery summary and final PR review
+action. The draft-PR confirmation was inspected and cancelled without approving
+publication. This remains an unmerged retained proposal, not a change to the
+Portfolio repository. No human visual acceptance was fabricated.
+
+The final UI also removes the duplicate legacy build entry point for team
+missions and replaces the stale acceptance-waiting phase after a completed
+passing review with the actual owner-decision state. The free Render deployment
+passed health and chat-route requests, published the new assistant/reviewer
+contracts, applied the additive migration, and continued rejecting local-runtime
+access. It still has no transferred local provider/GitHub credentials or active
+hosted mission workers.
 
 Verification: the integrated backend/worker suite passed 423 tests, with the two
 opt-in live tests skipped. The final manifest-boundary and recovery suite passed
-11 tests; the web suite passed 210 tests. Python/TypeScript checks, lint and the
+11 tests; the final web suite passed 211 tests. Python/TypeScript checks, lint and the
 production build passed. The additive migration passed a fresh install,
 down/up round trip and schema drift check in a disposable database, and was
 applied to the local pilot. These checks do not substitute for the remaining
