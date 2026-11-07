@@ -104,9 +104,14 @@ with `uv run daftar-worker --setup-checkpoints`.
 
 ## Checks
 
-Start PostgreSQL and apply migrations before running the integration tests:
+Create a separate PostgreSQL database named `daftar_test` before running integration tests.
+The test runner refuses implicit database settings or names without a `test` segment.
+Point migrations and checkpoint setup at that disposable database:
 
 ```bash
+export DAFTAR_DATABASE_URL=postgresql+psycopg://daftar:daftar@localhost:5432/daftar_test
+uv run alembic -c services/api/alembic.ini upgrade head
+uv run daftar-worker --setup-checkpoints
 uv run ruff format --check .
 uv run ruff check .
 uv run mypy

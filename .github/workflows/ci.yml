@@ -8,17 +8,19 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      DAFTAR_DATABASE_URL: postgresql+psycopg://daftar:daftar@localhost:5432/daftar_test
     services:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: daftar
+          POSTGRES_DB: daftar_test
           POSTGRES_USER: daftar
           POSTGRES_PASSWORD: daftar
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U daftar -d daftar"
+          --health-cmd "pg_isready -U daftar -d daftar_test"
           --health-interval 2s
           --health-timeout 3s
           --health-retries 15
