@@ -17,6 +17,7 @@ import {
 import { StudioDialog } from "../components/StudioDialog";
 import { OfficePerson } from "../components/OfficePerson";
 import { OfficeMissionDesk } from "../components/OfficeMissionDesk";
+import { OfficeMissionPicker } from "../components/OfficeMissionPicker";
 import { OfficeMiniMap } from "../components/OfficeMiniMap";
 import { useOfficeMission } from "../components/useOfficeMission";
 import { generationDestination } from "../api/providerIdentity";
@@ -69,10 +70,6 @@ export const DedicatedOfficePage: React.FC = () => {
 
   const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
   const projectName = currentProject?.name || "Office";
-
-  const enabledRoleCount = Object.values(agentsState).filter(
-    (a) => a.status !== "NOT_ACTIVATED"
-  ).length;
 
   const activeAgentCount = Object.values(agentsState).filter(
     (a) => a.status === "ACTIVE"
@@ -206,7 +203,11 @@ export const DedicatedOfficePage: React.FC = () => {
   }, [searchParams, projectId, currentProject, setActiveRunId, enablePreviewMode, handleScenarioActiveEngineer, handleScenarioManagerApproval, handleScenarioWalk, handleScenarioReset]);
 
   const openOfficeInNewWindow = () => {
-    const url = `/app/projects/${effectiveProjectId}/office?window=true${previewMode ? "&preview=true" : ""}`;
+    const params = new URLSearchParams({ window: "true" });
+    const runId = searchParams.get("runId") || (runSnapshot?.run.project_id === effectiveProjectId ? runSnapshot.run.id : null);
+    if (runId) params.set("runId", runId);
+    if (previewMode) { params.set("preview", "true"); if (searchParams.get("scenario")) params.set("scenario", searchParams.get("scenario")!); }
+    const url = `/app/projects/${effectiveProjectId}/office?${params}`;
     const popup = window.open(
       url,
       `daftar_office_${effectiveProjectId}`,
@@ -303,8 +304,24 @@ export const DedicatedOfficePage: React.FC = () => {
           {!isPopup && <button type="button" className="office-window-button" aria-label="Open window" onClick={openOfficeInNewWindow}><ExternalLink size={16} /><span>Open window</span></button>}
         </div>
       </header>
-      <div className="office-body workroom-body">
-        <main className="office-room-column">
+      <main className="office-body workroom-body">
+        <section className="office-inspector workroom-inspector" aria-label="Work desk">
+          <div className="office-desk-heading"><h1>{projectName}</h1><span>{previewMode ? "Preview" : `${activeAgentCount} working${waitingApprovalCount ? ` · ${waitingApprovalCount} waiting` : ""}`}</span></div>
+          {!previewMode && <OfficeMissionPicker projectId={effectiveProjectId} current={runSnapshot?.run || null} pinned={Boolean(searchParams.get("runId"))} connected={isConnected} connecting={isConnecting} onSelect={id => {
+            setSearchParams(previous => { const next = new URLSearchParams(previous); if (id) next.set("runId", id); else next.delete("runId"); return next; });
+          }} />}
+          <OfficeMissionDesk snapshot={previewMode ? FIXTURE_RUN_SNAPSHOT : runSnapshot?.run.project_id === effectiveProjectId ? runSnapshot : null} projectId={effectiveProjectId}
+            connected={isConnected} preview={previewMode} role={selectedAgent?.role} />
+          <details className="office-event-log"><summary>Activity <span>{previewMode ? "Sample" : events.length}</span></summary>
+            {previewMode ? <p>Sample office — activity is illustrative.</p> : events.length ? <ol>{events.slice(-12).reverse().map(evt => <li key={`${evt.run_id}:${evt.run_seq}`}>
+              <time dateTime={evt.occurred_at}>{new Date(evt.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+              <p>{evt.payload.message || evt.type.replace(/[._]/g, " ")}</p>
+            </li>)}</ol> : <p>{isConnected ? "No activity yet" : "Activity unavailable offline"}</p>}
+          </details>
+          {showMiniMap && <OfficeMiniMap onClose={() => setShowMiniMap(false)} cameraState={cameraState} livePositions={livePositions}
+            onNavigateCamera={(x, y) => canvasRef.current?.setCameraPosition(x, y)} />}
+        </section>
+        <section className="office-room-column" aria-label="Live room">
           <div className="office-stage workroom-stage">
             <div className="office-room-tab"><span>Office</span><span>{previewMode ? "Sample" : `${isConnected ? activeAgentCount : 0} working`}</span></div>
             {!previewMode && !isBackendAvailable && !isLoading && <div className="office-disconnected" role="status">Office disconnected <button type="button" onClick={enablePreviewMode}>Explore sample</button></div>}
@@ -332,25 +349,13 @@ export const DedicatedOfficePage: React.FC = () => {
               <p>{isConnected || previewMode ? selectedAgent.currentActivity || "Idle" : "Disconnected"}</p>
               {selectedAgent.model && <span>{generationDestination(selectedAgent.providerId)} · {selectedAgent.model}</span>}
               <div className="office-selected-actions"><button type="button" onClick={() => canvasRef.current?.focusOnAgent(selectedAgent.id)}><Target size={15} />Locate</button>
+                {selectedAgent.activeRunId && <Link to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId}#tasks`}>Open agent mission</Link>}
                 <button type="button" onClick={() => { selectAgent(null); canvasRef.current?.resetCamera(); }}>Show whole team</button></div>
             </div>
             <button type="button" className="office-icon-button" aria-label="Close agent details" onClick={() => { selectAgent(null); canvasRef.current?.resetCamera(); }}><X size={18} /></button>
           </section>}
-        </main>
-        <aside className="office-inspector workroom-inspector" aria-label="Work desk">
-          <div className="office-desk-heading"><h1>{projectName}</h1><span>{previewMode ? "Preview" : `${enabledRoleCount} roles${waitingApprovalCount ? ` · ${waitingApprovalCount} waiting` : ""}`}</span></div>
-          <OfficeMissionDesk snapshot={previewMode ? FIXTURE_RUN_SNAPSHOT : runSnapshot} projectId={effectiveProjectId}
-            connected={isConnected} preview={previewMode} role={selectedAgent?.role} />
-          <details className="office-event-log"><summary>Activity <span>{previewMode ? "Sample" : events.length}</span></summary>
-            {previewMode ? <p>Sample office — activity is illustrative.</p> : events.length ? <ol>{events.slice(-12).reverse().map(evt => <li key={`${evt.run_id}:${evt.run_seq}`}>
-              <time dateTime={evt.occurred_at}>{new Date(evt.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
-              <p>{evt.payload.message || evt.type.replace(/[._]/g, " ")}</p>
-            </li>)}</ol> : <p>{isConnected ? "No activity yet" : "Activity unavailable offline"}</p>}
-          </details>
-          {showMiniMap && <OfficeMiniMap onClose={() => setShowMiniMap(false)} cameraState={cameraState} livePositions={livePositions}
-            onNavigateCamera={(x, y) => canvasRef.current?.setCameraPosition(x, y)} />}
-        </aside>
-      </div>
+        </section>
+      </main>
 
       {/* Settings Modal Dialog */}
       {showSettingsModal && (
@@ -383,12 +388,12 @@ export const DedicatedOfficePage: React.FC = () => {
                     reducedMotion ? "bg-studio-yellow text-black" : "bg-studio-paper text-studio-muted"
                   }`}
                 >
-                  {reducedMotion ? "ENABLED" : "DISABLED"}
+                  {reducedMotion ? "On" : "Off"}
                 </button>
               </div>
 
               <div className="flex items-center justify-between">
-                <span>Mini-Map Display</span>
+                <span>Map</span>
                 <button
                   type="button"
                   onClick={() => setShowMiniMap((prev) => !prev)}
@@ -398,7 +403,7 @@ export const DedicatedOfficePage: React.FC = () => {
                     showMiniMap ? "bg-studio-yellow text-black" : "bg-studio-paper text-studio-muted"
                   }`}
                 >
-                  {showMiniMap ? "VISIBLE" : "HIDDEN"}
+                  {showMiniMap ? "On" : "Off"}
                 </button>
               </div>
 

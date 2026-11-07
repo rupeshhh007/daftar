@@ -130,7 +130,7 @@ describe("ProjectsPage — Studio workspace", () => {
     for (const name of ["Active", "Planning", "Completed", "On Hold"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
-    expect(screen.getByRole("button", { name: "All" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "All" })).not.toBeInTheDocument();
   });
 
   it("keeps project input and allows retry after a failed create request", async () => {

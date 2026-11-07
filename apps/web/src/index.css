@@ -3742,3 +3742,27 @@ body {
 @media (max-width: 900px) { .assistant-history { position: absolute; top: 64px; bottom: 0; left: 0; z-index: 30; box-shadow: 8px 0 24px #24231f20; } .assistant-header { padding-top: 56px; padding-inline: 18px; flex-wrap: wrap; } .assistant-transcript { padding: 16px 20px; } .assistant-composer { padding: 10px 16px 18px; } }
 @media (prefers-reduced-motion: reduce) { .assistant-transcript { scroll-behavior: auto; } }
 @media (max-width: 520px) { .mission-resource-plan { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.studio-accent { object-fit: contain; user-select: none; pointer-events: none; }
+.assistant-empty .studio-accent { width: clamp(100px, 18vw, 180px); height: auto; }
+.archive-masthead { min-height: 148px; padding-bottom: 24px; }
+.archive-accent { width: 136px; height: 96px; flex-shrink: 0; }
+.archive-masthead .workspace-heading { gap: 18px; }
+.archive-masthead .workspace-heading h1 { font-size: clamp(44px, 5vw, 64px); }
+.assistant-history-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.studio-modal:has(.assistant-history-drawer) { width: min(320px, 90vw); height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0 16px 16px 0; }
+.studio-modal > .assistant-history-drawer:not(.studio-select-menu) { padding: 0; width: 100%; height: 100%; max-height: 100dvh; border-radius: 0 16px 16px 0; box-shadow: none; border-top: 1px solid var(--ink); }
+.assistant-history-drawer .assistant-history { position: static; width: 100%; height: 100%; border: 0; box-shadow: none; padding: 22px 18px; }
+.assistant-history-drawer nav { overflow-y: auto; max-height: calc(100dvh - 110px); }
+.office-mission-picker { display: grid; gap: 10px; margin-bottom: 24px; }
+.office-mission-picker .studio-select { width: 100%; min-width: 0; }
+.office-mission-picker .studio-select-trigger { width: 100%; }
+.office-mission-picker p { margin: 0; font-size: 13px; }
+.workroom-body { grid-template-areas: "room desk"; }
+.office-room-column { grid-area: room; }
+.workroom-inspector { grid-area: desk; }
+@media (max-width: 900px) {
+  .workroom-body { display: flex; flex-direction: column; overflow-y: auto; }
+  .workroom-inspector { flex: none; max-height: none; border-top: 0; }
+  .office-room-column { flex: none; overflow: visible; border-top: 1px solid var(--ink); }
+}
+@media (max-width: 600px) { .archive-accent { width: 96px; height: 80px; } .archive-masthead { min-height: 130px; gap: 12px; } }

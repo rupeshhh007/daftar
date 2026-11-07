@@ -69,6 +69,7 @@ export const MissionDetailPage: React.FC = () => {
     try {
       const snapshot = await api.getRun(runId);
       if (version === request.current) {
+        if (projectId && snapshot.run.project_id !== projectId) throw new Error("This mission belongs to a different project.");
         setSnapshot(snapshot);
         setActiveRunId(runId);
         setLoadedRunId(runId);
@@ -85,7 +86,7 @@ export const MissionDetailPage: React.FC = () => {
     } finally {
       if (version === request.current) setLoading(false);
     }
-  }, [runId, previewMode, currentProject?.id, setSnapshot, setActiveRunId]);
+  }, [runId, projectId, previewMode, currentProject?.id, setSnapshot, setActiveRunId]);
 
   useEffect(() => {
     void fetchMission();

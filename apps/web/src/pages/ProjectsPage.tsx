@@ -11,6 +11,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useProjects } from "../context/ProjectContext";
+import { StudioAccent } from "../components/StudioAccent";
 import { FIXTURE_PROJECT_METADATA } from "../fixtures/contractFixtures";
 import type { ProjectResponse } from "../types";
 
@@ -144,11 +145,7 @@ export const ProjectsPage: React.FC = () => {
             New project
           </button>
         </header>
-        <img
-          src="/assets/studio/project-archive.webp"
-          alt=""
-          className="archive-illustration"
-        />
+        <StudioAccent className="archive-accent" />
       </div>
       {previewMode ? (
         <div className="workspace-notice" role="status">
@@ -174,7 +171,7 @@ export const ProjectsPage: React.FC = () => {
       ) : null}
       <div className="projects-toolbar">
         <SearchField id="projects-search-input" className="project-search" label="Search projects" value={search} onChange={setSearch} />
-        <div className="project-filters" aria-label="Filter projects">
+        {previewMode && <div className="project-filters" aria-label="Filter projects">
           {(
             [
               { id: "all", label: "All" },
@@ -197,7 +194,7 @@ export const ProjectsPage: React.FC = () => {
               {tab.label}
             </button>
           ))}
-        </div>
+        </div>}
         <div className="archive-actions">
           <StudioSelect
             aria-label="Sort projects"

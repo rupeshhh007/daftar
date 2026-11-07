@@ -23,6 +23,7 @@ afterEach(() => { vi.clearAllMocks(); vi.useRealTimers(); });
 it("uses acceptance evidence, never proposal state, to tick tasks", async () => {
   const view = render(desk());
   await screen.findAllByText("Proposed");
+  expect(screen.getAllByRole("link", { name: /Not completed/ })[0]).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}#tasks`);
   expect(screen.getAllByLabelText("Not completed")).toHaveLength(3);
   expect(screen.getByRole("link", { name: /Review plan/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}`);
   view.unmount();
@@ -87,6 +88,7 @@ it("requires successful checks and a completed passing review before the final d
   const snapshot = { ...FIXTURE_RUN_SNAPSHOT, pending_approval: null };
   const view = render(desk({ snapshot }));
   await screen.findByText("Review pending");
+  expect(screen.getByRole("link", { name: /Inspect failed checks/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}#tasks`);
   expect(screen.queryByRole("link", { name: /Review changes/ })).not.toBeInTheDocument();
   view.unmount();
   vi.mocked(autopilotApi.status).mockResolvedValue({ ...status, latest: { ...latest, attempts: [{ ...latest.attempts[0], verification_state: "PASSED" }] } });

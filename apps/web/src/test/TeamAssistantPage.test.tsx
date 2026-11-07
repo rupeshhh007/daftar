@@ -86,6 +86,25 @@ describe("Workspace ChatGPT assistant", () => {
     await act(async () => resolve({ ...chat, messages: [user, answer] }));
     expect(screen.queryByText("Fixture answer")).not.toBeInTheDocument();
   });
+  it("closes mobile history with Escape and preserves a draft when choosing the current chat", async () => {
+    open("/app/chat/chat-1");
+    await screen.findByText("Fixture answer");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Unsent fixture draft" } });
+    const toggle = screen.getByRole("button", { name: "Toggle chat history" });
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(screen.getByRole("dialog", { name: "Chat history" })).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Fixture chat" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("Unsent fixture draft");
+    fireEvent.click(toggle);
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { bubbles: true, cancelable: true }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: "Close chat history" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
   it("does not send an abandoned draft when creation finishes after New chat", async () => {
     let resolve!: (value: AssistantChat) => void;
     vi.mocked(assistantApi.create).mockReturnValue(new Promise(value => { resolve = value; }));

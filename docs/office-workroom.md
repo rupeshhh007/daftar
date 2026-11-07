@@ -43,3 +43,14 @@ fallback uniqueness/selection. Existing lifecycle, navigation, event-adapter and
 checks remain required. Browser checks cover real Portfolio state, agent focus, task scopes,
 zoom, reduced motion, keyboard dismissal and list mode. The UI does not claim hosted execution
 availability; cloud provider/worker onboarding remains separate release work.
+
+## Navigation and artwork
+
+Office is an optional monitor of persisted work, with mission selection and direct task/review
+links. On narrow screens the work desk precedes the room; hidden tabs release monitoring
+connections and resume from the last applied event. Explicit reduced-motion choices persist.
+
+`apps/web/public/assets/studio/connected-loop.webp` is original OpenAI-generated artwork
+created for Daftar on 2026-11-08. The transparent paper-loop accent is decorative, contains no
+text or third-party branding, and is limited to the Projects header and empty assistant state.
+Missing artwork does not affect navigation or controls.

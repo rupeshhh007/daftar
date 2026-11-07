@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, Copy, MessageSquare, PanelLeft, Plus } from "lucide-react";
+import { Check, Copy, PanelLeft, Plus, X } from "lucide-react";
 import { assistantApi, type AssistantChat, type AssistantChatSummary, type AssistantStatus } from "../api/assistantClient";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -8,6 +8,8 @@ import { useProjects } from "../context/ProjectContext";
 import { AiChatInput } from "../components/AiChatInput";
 import { MarkdownContent } from "../components/MarkdownContent";
 import { StudioSelect } from "../components/StudioSelect";
+import { StudioDialog } from "../components/StudioDialog";
+import { StudioAccent } from "../components/StudioAccent";
 
 const active = (state: string) => state === "QUEUED" || state === "RUNNING";
 const failureMessages: Record<string, string> = { REAUTHENTICATION_REQUIRED: "Reconnect ChatGPT in Team → Connections", PROVIDER_DISCONNECTED: "Reconnect ChatGPT in Team → Connections", CHATGPT_RATE_LIMITED: "ChatGPT usage is temporarily limited", CHATGPT_USAGE_UNAVAILABLE: "ChatGPT allowance is unavailable; check the connected account", CHATGPT_CONNECTION_LOST: "The connection to ChatGPT was interrupted", ASSISTANT_WORKER_INTERRUPTED: "The assistant restarted before finishing", CHATGPT_MODEL_UNAVAILABLE: "The selected ChatGPT model is unavailable" };
@@ -28,6 +30,7 @@ export function TeamAssistantPage() {
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(() => window.matchMedia("(min-width: 1100px)").matches);
+  const [compact, setCompact] = useState(() => !window.matchMedia("(min-width: 1100px)").matches);
   const [copied, setCopied] = useState<string | null>(null);
   const [targets, setTargets] = useState<Record<string, string>>({});
   const epoch = useRef(0);
@@ -37,6 +40,12 @@ export function TeamAssistantPage() {
   const current = chat?.id === conversationId ? chat : null;
   const waiting = current?.messages.find(message => active(message.state));
   useEffect(() => { setText(""); setBusy(false); pending.current = null; setTargets({}); }, [workspace, conversationId]);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1100px)");
+    const resize = () => { setCompact(!media.matches); setHistoryOpen(media.matches); };
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
 
   useEffect(() => {
     if (!workspace) return;
@@ -111,15 +120,16 @@ export function TeamAssistantPage() {
     finally { if (request === epoch.current) setBusy(false); }
   }
   function newChat() { epoch.current++; pending.current = null; setText(""); setBusy(false); setChat(null); setActionError(null); navigate("/app/chat"); setReload(value => value + 1); }
+  const historyPanel = <aside className="assistant-history" aria-label="Chat history"><div className="assistant-history-actions"><button className="studio-button" onClick={() => { newChat(); if (compact) setHistoryOpen(false); }}><Plus size={16} /> New chat</button>{compact && <button className="icon-button" aria-label="Close chat history" onClick={() => setHistoryOpen(false)}><X size={18} /></button>}</div><nav>{history.map(item => <Link key={item.id} to={`/app/chat/${item.id}`} aria-current={item.id === conversationId ? "page" : undefined} onClick={() => { if (item.id !== conversationId) { setText(""); setBusy(false); pending.current = null; } if (compact) setHistoryOpen(false); }}>{item.title}</Link>)}</nav></aside>;
   return <section className="assistant-chat" aria-label="ChatGPT assistant">
-    {historyOpen && <aside className="assistant-history" aria-label="Chat history"><button className="studio-button" onClick={newChat}><Plus size={16} /> New chat</button><nav>{history.map(item => <Link key={item.id} to={`/app/chat/${item.id}`} aria-current={item.id === conversationId ? "page" : undefined} onClick={() => { setText(""); setBusy(false); pending.current = null; }}>{item.title}</Link>)}</nav></aside>}
+    {historyOpen && (compact ? <StudioDialog label="Chat history" onClose={() => setHistoryOpen(false)}><div className="assistant-history-drawer">{historyPanel}</div></StudioDialog> : historyPanel)}
     <div className="assistant-main">
       <header className="assistant-header"><button className="icon-button" aria-label="Toggle chat history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(value => !value)}><PanelLeft size={20} /></button><h1>ChatGPT</h1>{!conversationId && <StudioSelect aria-label="Project context" value={project} onValueChange={setProject}><option value="">No project</option>{projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</StudioSelect>}{current?.project_id && <Link className="studio-button" to={`/app/projects/${current.project_id}`}>{projects.find(item => item.id === current.project_id)?.name || "Project"}</Link>}<button className="icon-button" aria-label="New chat" onClick={newChat}><Plus size={20} /></button></header>
       {(error || actionError) && <div role="alert" className="assistant-error">{actionError || error}<button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh</button></div>}
       {status && !status.configured && <div role="status" className="assistant-error">Assistant needs setup<Link to="/app/team" className="studio-button">Connections</Link></div>}
       {status?.configured && !status.worker_online && <div role="status" className="assistant-error">Assistant offline<button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh</button></div>}
       <div className="assistant-transcript" ref={scroll} onScroll={() => { const el = scroll.current; if (el) nearBottom.current = el.scrollHeight-el.scrollTop-el.clientHeight < 100; }}>
-        {!conversationId && <div className="assistant-empty" aria-hidden="true"><MessageSquare size={32} /></div>}
+        {!conversationId && <div className="assistant-empty" aria-hidden="true"><StudioAccent /></div>}
         {conversationId && !current && !error && <p role="status">Loading chat…</p>}
         {current?.messages.map(message => <article key={message.id} className={`assistant-message assistant-${message.role}`} aria-label={message.role === "user" ? "Your message" : "ChatGPT response"}>
           {message.body && (message.role === "assistant" ? <MarkdownContent content={message.body} /> : <p>{message.body}</p>)}

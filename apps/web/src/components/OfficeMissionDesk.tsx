@@ -71,7 +71,7 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
       {[{ label: "Plan", done: snapshot.run.state === "PLAN_APPROVED" },
         { label: "Patch", done: attempt?.build_state === "REVIEW" },
         { label: "Checks", done: attempt?.verification_state === "PASSED" },
-        { label: "Review", done: attempt?.review?.assessment?.verdict === "PASS" }].map(stage =>
+        { label: "Review", done: attempt?.review?.state === "COMPLETED" && attempt.review.assessment?.verdict === "PASS" }].map(stage =>
         <li key={stage.label} data-done={stage.done || undefined}><span>{stage.done ? <Check size={15} /> : <Circle size={15} />}</span>{stage.label}</li>)}
     </ol>}
     {plan && <div className="office-plan-tasks">
@@ -81,14 +81,14 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
         const progress = connected && !error && !preview ? currentData?.progress.tasks.find(p => p.task_id === task.id) : null;
         const evidence = preview ? "Sample" : !connected ? "Offline" : error ? "Unavailable" : !currentData && isTeamMode() ? "Loading…" : progress ? taskEvidence(progress.criteria, task.acceptance_criteria.length) : "Pending";
         const checked = evidence === "Reviewed" || evidence === "Verified";
-        return <Link className="office-plan-task" to={href} key={task.id}>
+        return <Link className="office-plan-task" to={`${href}#tasks`} key={task.id}>
           <span className={`office-task-check${checked ? " is-checked" : ""}`} aria-label={checked ? evidence : "Not completed"}>{checked ? <Check size={14} /> : task.ordinal}</span>
           <span><strong>{task.title}</strong><small>{task.assignee_role.toLowerCase().replaceAll("_", " ")}</small></span>
           <span className="office-evidence">{evidence}</span>
         </Link>;
       })}
     </div>}
-    <Link className="office-primary" to={needsReview ? `${href}#review` : href}>{snapshot.pending_approval ? "Review plan" : ready ? "Review changes" : needsReview ? "Review requested input" : "Open mission"}<ArrowUpRight size={18} /></Link>
+    <Link className="office-primary" to={needsReview ? `${href}#review` : snapshot.pending_approval ? href : `${href}#tasks`}>{snapshot.pending_approval ? "Review plan" : ready ? "Review changes" : needsReview ? "Review requested input" : attempt?.verification_state === "FAILED" ? "Inspect failed checks" : "Open mission"}<ArrowUpRight size={18} /></Link>
     {attempt?.tasks && <EngineeringTeam office tasks={connected && !error ? attempt.tasks : attempt.tasks.map(task => ({ ...task, active: false }))} />}
   </section>;
 }

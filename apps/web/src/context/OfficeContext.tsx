@@ -43,6 +43,13 @@ interface OfficeContextValue {
 
 const OfficeContext = createContext<OfficeContextValue | null>(null);
 
+function storedMotionPreference(): boolean | null {
+  try {
+    const value = window.localStorage.getItem("daftar_reduced_motion");
+    return value === "true" ? true : value === "false" ? false : null;
+  } catch { return null; }
+}
+
 function acceptSnapshot(current: RunSnapshotResponse | null, next: RunSnapshotResponse | null) {
   return current && next && current.run.id === next.run.id && current.run.next_seq > next.run.next_seq
     ? current
@@ -51,6 +58,13 @@ function acceptSnapshot(current: RunSnapshotResponse | null, next: RunSnapshotRe
 
 export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolean }> = ({ children, live = true }) => {
   const { agents, currentProject, previewMode, isBackendAvailable } = useProjects();
+  const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
+  const monitoring = live && visible;
+  useEffect(() => {
+    const change = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [runSnapshot, setRunSnapshot] = useState<RunSnapshotResponse | null>(null);
@@ -59,11 +73,19 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
   const [cameraState, setCameraState] = useState<CameraState | null>(null);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    const saved = storedMotionPreference();
+    if (saved !== null) return saved;
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     }
     return false;
   });
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => { if (storedMotionPreference() === null) setReducedMotion(media.matches); };
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
 
   const [agentsState, setAgentsState] = useState<AgentVisualStateMap>({});
   const [roster, setRoster] = useState<AgentResponse[] | null>(null);
@@ -71,6 +93,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
   const [rosterAvailable, setRosterAvailable] = useState<boolean | null>(null);
   const subscriberRef = useRef<RunEventSubscriber | null>(null);
   const appliedEventKeys = useRef<Set<string>>(new Set());
+  const eventCursors = useRef(new Map<string, number>());
 
   // Clear events and run state when switching projects to prevent state leakage
   useEffect(() => {
@@ -81,6 +104,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
     setRoster(null);
     setRosterAvailable(null);
     appliedEventKeys.current.clear();
+    eventCursors.current.clear();
     if (subscriberRef.current) {
       subscriberRef.current.disconnect();
       subscriberRef.current = null;
@@ -90,7 +114,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
   // Roster polling also discovers work started by another teammate/window and expires
   // abandoned worker leases even when no new mission event arrives.
   useEffect(() => {
-    if (!live || previewMode || !currentProject?.id || !isBackendAvailable) return;
+    if (!monitoring || previewMode || !currentProject?.id || !isBackendAvailable) return;
     const projectId = currentProject.id;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -106,16 +130,16 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
     };
     void refresh();
     return () => { active = false; clearTimeout(timer); };
-  }, [live, currentProject?.id, previewMode, isBackendAvailable, rosterRevision]);
+  }, [monitoring, currentProject?.id, previewMode, isBackendAvailable, rosterRevision]);
 
   useEffect(() => {
-    if (!live || previewMode || activeRunId || !currentProject?.id || !isBackendAvailable) return;
+    if (!monitoring || previewMode || activeRunId || !currentProject?.id || !isBackendAvailable) return;
     let active = true;
     void api.listRuns(currentProject.id).then(({ items }) => {
       if (active && items[0]) setActiveRunId(items[0].id);
     }).catch(() => { if (active) setConnectionStatus("disconnected"); });
     return () => { active = false; };
-  }, [live, currentProject?.id, activeRunId, previewMode, isBackendAvailable]);
+  }, [monitoring, currentProject?.id, activeRunId, previewMode, isBackendAvailable]);
 
   // Initialize and reconcile visual state from agents and current snapshot
   useEffect(() => {
@@ -150,7 +174,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
 
   // Wire live event subscriber lifecycle when activeRunId is set and not in preview mode
   useEffect(() => {
-    if (!live || previewMode || !activeRunId || !isBackendAvailable) {
+    if (!monitoring || previewMode || !activeRunId || !isBackendAvailable) {
       if (subscriberRef.current) {
         subscriberRef.current.disconnect();
         subscriberRef.current = null;
@@ -174,6 +198,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
     };
     const subscriber = new RunEventSubscriber({
       runId: activeRunId,
+      initialSeq: eventCursors.current.get(activeRunId) || 0,
       onEvent: (event) => {
         applyEvent(event);
         if (/^(agent\.|build\.|verification\.|publication\.)/.test(event.type)) {
@@ -207,7 +232,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
       subscriber.disconnect();
       subscriberRef.current = null;
     };
-  }, [live, activeRunId, previewMode, isBackendAvailable]);
+  }, [monitoring, activeRunId, previewMode, isBackendAvailable]);
 
   const selectAgent = useCallback((agentId: string | null) => {
     setSelectedAgentId(agentId);
@@ -220,6 +245,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
       return;
     }
     appliedEventKeys.current.add(key);
+    eventCursors.current.set(event.run_id, Math.max(eventCursors.current.get(event.run_id) || 0, event.run_seq));
 
     setEvents((prev) => {
       if (prev.some((e) => `${e.run_id}:${e.run_seq}` === key)) return prev;
@@ -237,8 +263,10 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
   );
 
   const toggleReducedMotion = useCallback(() => {
-    setReducedMotion((prev) => !prev);
-  }, []);
+    const next = !reducedMotion;
+    setReducedMotion(next);
+    try { window.localStorage.setItem("daftar_reduced_motion", String(next)); } catch { /* The current preference still works without browser storage. */ }
+  }, [reducedMotion]);
 
   const selectedAgent = selectedAgentId ? agentsState[selectedAgentId] || null : null;
   const isApprovalPending = runSnapshot?.run.state === "AWAITING_APPROVAL";

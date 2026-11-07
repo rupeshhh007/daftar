@@ -13,6 +13,7 @@ import type {
   RunSnapshotResponse,
 } from "../types";
 import { sessionExpired, teamHeaders } from "./teamClient";
+import { withRequestDeadline } from "./requestDeadline";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
 
@@ -39,54 +40,56 @@ export class ApiClientError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE}${path}`;
-  const headers = new Headers({
-    ...teamHeaders(),
-    ...Object.fromEntries(new Headers(options.headers || {})),
-  });
+  return withRequestDeadline(async (signal) => {
+    const url = `${API_BASE}${path}`;
+    const headers = new Headers({
+      ...teamHeaders(),
+      ...Object.fromEntries(new Headers(options.headers || {})),
+    });
 
-  if (
-    !headers.has("Content-Type") &&
-    options.body &&
-    typeof options.body === "string"
-  ) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  let res: Response;
-  try {
-    res = await fetch(url, { ...options, credentials: "include", headers });
-  } catch (err) {
-    throw new ApiClientError(
-      0,
-      `Network connection failed: ${(err as Error).message}`,
-    );
-  }
-
-  if (!res.ok) {
-    if (res.status === 401) sessionExpired();
-    let errorDetail: { code?: string; message?: string; request_id?: string } =
-      {};
-    try {
-      const json = await res.json();
-      if (json.error) {
-        errorDetail = json.error;
-      } else if (json.detail) {
-        errorDetail = { message: String(json.detail) };
-      }
-    } catch {
-      // Body not JSON
+    if (
+      !headers.has("Content-Type") &&
+      options.body &&
+      typeof options.body === "string"
+    ) {
+      headers.set("Content-Type", "application/json");
     }
 
-    throw new ApiClientError(
-      res.status,
-      errorDetail.message || `Request failed with HTTP status ${res.status}`,
-      errorDetail.code,
-      errorDetail.request_id,
-    );
-  }
+    let res: Response;
+    try {
+      res = await fetch(url, { ...options, signal, credentials: "include", headers });
+    } catch (err) {
+      throw new ApiClientError(
+        0,
+        `Network connection failed: ${(err as Error).message}`,
+      );
+    }
 
-  return (await res.json()) as T;
+    if (!res.ok) {
+      if (res.status === 401) sessionExpired();
+      let errorDetail: { code?: string; message?: string; request_id?: string } =
+        {};
+      try {
+        const json = await res.json();
+        if (json.error) {
+          errorDetail = json.error;
+        } else if (json.detail) {
+          errorDetail = { message: String(json.detail) };
+        }
+      } catch {
+        // Body not JSON
+      }
+
+      throw new ApiClientError(
+        res.status,
+        errorDetail.message || `Request failed with HTTP status ${res.status}`,
+        errorDetail.code,
+        errorDetail.request_id,
+      );
+    }
+
+    return (await res.json()) as T;
+  }, options.signal);
 }
 
 export const api = {

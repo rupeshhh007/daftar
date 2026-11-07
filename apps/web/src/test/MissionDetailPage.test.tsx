@@ -15,7 +15,7 @@ vi.mock("../components/PlanSummary", () => ({ PlanSummary: () => <p>Loaded plan 
 vi.mock("../components/LiveActivityTimeline", () => ({ LiveActivityTimeline: () => null }));
 vi.mock("../components/MissionAutopilot", () => ({ MissionAutopilot: () => <button>Start mission fixture</button> }));
 vi.mock("../components/MissionTaskProgress", () => ({ MissionTaskProgress: ({ reviewOnly }: { reviewOnly?: boolean }) => <p>{reviewOnly ? "Review evidence fixture" : "Task progress fixture"}</p> }));
-function view(hash = "") { return <MemoryRouter initialEntries={[`/app/projects/project-1/missions/${FIXTURE_RUN_SNAPSHOT.run.id}${hash}`]}><Routes><Route path="/app/projects/:projectId/missions/:runId" element={<MissionDetailPage />} /></Routes></MemoryRouter>; }
+function view(hash = "") { return <MemoryRouter initialEntries={[`/app/projects/${FIXTURE_RUN_SNAPSHOT.run.project_id}/missions/${FIXTURE_RUN_SNAPSHOT.run.id}${hash}`]}><Routes><Route path="/app/projects/:projectId/missions/:runId" element={<MissionDetailPage />} /></Routes></MemoryRouter>; }
 
 describe("Mission initialization", () => {
   beforeEach(() => {
@@ -26,7 +26,7 @@ describe("Mission initialization", () => {
   it("reloads and restores the mission after project initialization clears office state", async () => {
     const { rerender } = render(view());
     expect(await screen.findByText("Loaded plan fixture")).toBeVisible();
-    state.projectId = "project-1"; state.snapshot = null;
+    state.projectId = FIXTURE_RUN_SNAPSHOT.run.project_id; state.snapshot = null;
     rerender(view());
     await waitFor(() => expect(api.getRun).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("Loaded plan fixture")).toBeVisible();
@@ -49,5 +49,14 @@ describe("Mission initialization", () => {
     expect(await screen.findByRole("button", { name: "Start mission fixture" })).toBeVisible();
     expect(screen.queryByRole("link", { name: /Build this plan/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Plan approved")).not.toBeInTheDocument();
+  });
+  it("rejects a mission from a different project instead of attaching it to this office", async () => {
+    state.setActiveRunId.mockClear(); state.setSnapshot.mockClear();
+    vi.mocked(api.getRun).mockResolvedValue({ ...FIXTURE_RUN_SNAPSHOT, run: { ...FIXTURE_RUN_SNAPSHOT.run, project_id: "another-project" } });
+    render(view());
+    expect(await screen.findByRole("alert")).toHaveTextContent("This mission belongs to a different project");
+    expect(screen.queryByText("Loaded plan fixture")).not.toBeInTheDocument();
+    expect(state.setActiveRunId).not.toHaveBeenCalled();
+    expect(state.setSnapshot).not.toHaveBeenCalled();
   });
 });

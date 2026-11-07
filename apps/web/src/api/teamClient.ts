@@ -1,4 +1,5 @@
 import type { components } from "@daftar/contracts";
+import { withRequestDeadline } from "./requestDeadline";
 
 export type AuthSession = components["schemas"]["AuthSessionResponse"];
 export type TeamWorkspace = components["schemas"]["WorkspaceResponse"];
@@ -45,31 +46,34 @@ export async function teamRequest<T>(
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch(`${base}${path}`, {
-    method,
-    credentials: "include",
-    headers: {
-      ...teamHeaders(),
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  return withRequestDeadline(async (signal) => {
+    const response = await fetch(`${base}${path}`, {
+      signal,
+      method,
+      credentials: "include",
+      headers: {
+        ...teamHeaders(),
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!response.ok) {
+      if (response.status === 401) sessionExpired();
+      const payload = await response.json().catch(() => null);
+      const retry = Number(response.headers.get("Retry-After"));
+      throw new TeamRequestError(
+        payload?.error?.message || "The request failed. Try again.",
+        payload?.error?.code || "REQUEST_FAILED",
+        response.status === 429
+          ? Number.isFinite(retry) && retry > 0
+            ? Math.min(retry, 3600)
+            : 60
+          : null,
+      );
+    }
+    if (response.status === 204) return undefined as T;
+    return response.json() as Promise<T>;
   });
-  if (!response.ok) {
-    if (response.status === 401) sessionExpired();
-    const payload = await response.json().catch(() => null);
-    const retry = Number(response.headers.get("Retry-After"));
-    throw new TeamRequestError(
-      payload?.error?.message || "The request failed. Try again.",
-      payload?.error?.code || "REQUEST_FAILED",
-      response.status === 429
-        ? Number.isFinite(retry) && retry > 0
-          ? Math.min(retry, 3600)
-          : 60
-        : null,
-    );
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
 }
 
 const request = teamRequest;

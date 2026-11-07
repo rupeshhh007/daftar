@@ -6,7 +6,7 @@ import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtur
 import type { EventEnvelope, RunSnapshotResponse } from "../types";
 import { OfficeEventAdapter } from "@daftar/office-scene";
 
-const subscription = vi.hoisted(() => ({ onEvent: null as null | ((event: EventEnvelope) => void), connect: vi.fn(), disconnect: vi.fn() }));
+const subscription = vi.hoisted(() => ({ onEvent: null as null | ((event: EventEnvelope) => void), connect: vi.fn(), disconnect: vi.fn(), cursors: [] as number[] }));
 vi.mock("@daftar/office-scene", () => ({
   OfficeEventAdapter: { reconcileFromSnapshot: vi.fn(() => ({})), applyEvent: vi.fn(() => ({})) },
 }));
@@ -16,8 +16,9 @@ vi.mock("../context/ProjectContext", () => {
 });
 vi.mock("../api/events", () => ({
   RunEventSubscriber: class {
-    constructor(private options: { onEvent: (event: EventEnvelope) => void; onStatusChange: (status: string) => void }) {
+    constructor(private options: { onEvent: (event: EventEnvelope) => void; onStatusChange: (status: string) => void; initialSeq?: number }) {
       subscription.onEvent = options.onEvent;
+      subscription.cursors.push(options.initialSeq ?? 0);
     }
     connect() { subscription.connect(); this.options.onStatusChange("connected"); }
     disconnect() { subscription.disconnect(); }
@@ -31,6 +32,10 @@ function Harness() {
   const { runSnapshot, setSnapshot, setActiveRunId, connectionStatus } = useOffice();
   return <><button onClick={() => { setSnapshot(queued); setActiveRunId(queued.run.id); }}>Start</button><p>{runSnapshot?.run.state}</p><output>{connectionStatus}</output></>;
 }
+function MotionPreference() {
+  const { reducedMotion, toggleReducedMotion } = useOffice();
+  return <button aria-pressed={reducedMotion} onClick={toggleReducedMotion}>Motion preference fixture</button>;
+}
 
 function event(seq: number): EventEnvelope {
   return { event_id: `event-${seq}`, run_id: queued.run.id, run_seq: seq, type: "run.state_changed", occurred_at: new Date().toISOString(), payload: { state: "AWAITING_APPROVAL" } } as EventEnvelope;
@@ -39,9 +44,25 @@ function event(seq: number): EventEnvelope {
 describe("Live mission snapshot", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    subscription.connect.mockClear(); subscription.disconnect.mockClear(); subscription.onEvent = null;
+    subscription.connect.mockClear(); subscription.disconnect.mockClear(); subscription.onEvent = null; subscription.cursors = [];
+    const preferences = new Map<string, string>();
+    Object.defineProperty(window, "localStorage", { configurable: true, value: {
+      getItem: (key: string) => preferences.get(key) ?? null,
+      setItem: (key: string, value: string) => preferences.set(key, value),
+      removeItem: (key: string) => preferences.delete(key),
+    } });
     vi.spyOn(api, "getAgents").mockResolvedValue({ project_id: "project", agents: [] });
     vi.spyOn(api, "listRuns").mockResolvedValue({ project_id: "project", items: [] });
+  });
+  it("retains an explicit reduced-motion preference after reopening the office", () => {
+    const view = render(<OfficeProvider live={false}><MotionPreference /></OfficeProvider>);
+    const toggle = screen.getByRole("button", { name: "Motion preference fixture" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    view.unmount();
+    render(<OfficeProvider live={false}><MotionPreference /></OfficeProvider>);
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("releases Office streams and polling on chat-only screens and reconnects on return", async () => {
@@ -57,6 +78,22 @@ describe("Live mission snapshot", () => {
     expect(subscription.disconnect).toHaveBeenCalledTimes(1);
     view.rerender(<OfficeProvider live><Harness /></OfficeProvider>);
     await waitFor(() => expect(subscription.connect).toHaveBeenCalledTimes(2));
+  });
+
+  it("releases hidden-tab connections and resumes from the last applied event", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    vi.spyOn(api, "getRun").mockResolvedValue(queued);
+    render(<OfficeProvider><Harness /></OfficeProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(subscription.connect).toHaveBeenCalledTimes(1));
+    act(() => subscription.onEvent?.(event(2)));
+    visibility.mockReturnValue("hidden");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(subscription.disconnect).toHaveBeenCalledTimes(1);
+    visibility.mockReturnValue("visible");
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    await waitFor(() => expect(subscription.connect).toHaveBeenCalledTimes(2));
+    expect(subscription.cursors).toEqual([0, 2]);
   });
 
   it("refreshes the authoritative roster on worker events and while no events arrive", async () => {

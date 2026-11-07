@@ -122,7 +122,7 @@ function AppContent() {
             : "local"
         }
       >
-        <OfficeProvider live={!pathname.startsWith("/app/chat") && pathname !== "/app/team" && pathname !== "/app/new-workspace"}>
+        <OfficeProvider live={pathname.startsWith("/app/projects/") || pathname.startsWith("/app/build")}>
           <AppRoutes />
         </OfficeProvider>
       </ProjectProvider>
