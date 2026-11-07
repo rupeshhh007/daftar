@@ -755,6 +755,16 @@
               }
             ]
           },
+          "retained_build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamBuildSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "worker_online": {
             "title": "Worker Online",
             "type": "boolean"
@@ -10074,6 +10084,59 @@
         "summary": "Stop",
         "tags": [
           "publication"
+        ]
+      }
+    },
+    "/api/v1/team-builds/{build_id}/resume": {
+      "post": {
+        "operationId": "resume_retained_build_api_v1_team_builds__build_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutopilotCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Resume Retained Build",
+        "tags": [
+          "mission-autopilot"
         ]
       }
     },

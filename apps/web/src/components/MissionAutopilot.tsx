@@ -21,6 +21,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState(false);
+  const [resumeBuildId, setResumeBuildId] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [budget, setBudget] = useState(2);
   const [parallelTasks, setParallelTasks] = useState(true);
@@ -37,7 +38,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
     && attempt.review.assessment?.verdict === "PASS";
   useEffect(() => { setSelectedBuild(null); }, [latest?.id]);
   useEffect(() => {
-    setStatus(null); setDialog(false); setConsent(false); setView("checks"); setPatch(null);
+    setStatus(null); setDialog(false); setConsent(false); setView("checks"); setPatch(null); setResumeBuildId(null);
   }, [planId, auth?.workspace?.id]);
   useEffect(() => {
     let mounted = true;
@@ -72,12 +73,18 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
       .catch(cause => { if (mounted) setError(cause instanceof Error ? cause.message : "Couldn’t load changes."); });
     return () => { mounted = false; };
   }, [attempt?.build_id, attempt?.build_state, showPatch, readyForDecision]);
+  function prepareStart(retained: string | null = null) {
+    if (retained !== resumeBuildId) key.current = crypto.randomUUID();
+    setResumeBuildId(retained); setConsent(false); setDialog(true);
+  }
   async function start() {
     if (!consent || busy) return;
     const request = scope.current;
     setBusy(true); setError(null);
     try {
-      const value = await autopilotApi.start(planId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks);
+      const value = resumeBuildId
+        ? await autopilotApi.resume(resumeBuildId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks)
+        : await autopilotApi.start(planId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks);
       key.current = crypto.randomUUID();
       if (request === scope.current) { setStatus(current => current ? { ...current, latest: value } : current); setDialog(false); setConsent(false); setReload(v => v + 1); }
     } catch (cause) { if (request === scope.current) setError(cause instanceof Error ? cause.message : "Couldn’t start the mission."); }
@@ -109,7 +116,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
   }
   return <section className="mission-autopilot" aria-label="Mission autopilot">
     <header><h2>Autopilot</h2><span role="status">{(latest?.phase.startsWith("Reviewer:") ? "Independent review needs input" : latest?.phase.replace("in 1 attempts", "in 1 attempt")) || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
-      {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <button className="studio-button studio-button-primary" disabled={!status?.configured || !status.worker_online || busy} onClick={() => { setConsent(false); setDialog(true); }}>{latest ? "Run again" : "Start"}</button>)}
+      {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <><button className="studio-button studio-button-primary" disabled={!status?.configured || !status.worker_online || busy} onClick={() => prepareStart()}>{latest ? "Run again" : "Start"}</button>{status?.retained_build && <button className="studio-button" disabled={!status.configured || !status.worker_online || busy} onClick={() => prepareStart(status.retained_build!.id)}>Use retained patch</button>}</>)}
     </header>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh mission</button></p>}
     {!!attempt?.tasks?.length && <EngineeringTeam tasks={attempt.tasks} />}
@@ -153,7 +160,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
       {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
     </div>
     {dialog && <StudioDialog label="Start mission autopilot" busy={busy} onClose={() => setDialog(false)}><form className="task-review-form" onSubmit={event => { event.preventDefault(); void start(); }}>
-      <h2>Start autopilot</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes and independent review, then {status?.execution_backend === "local_docker" ? "run filtered source/assets and each patch in Docker on this Mac" : "send filtered source/assets and each patch to Vercel"} for isolated checks. Failed checks and uncovered criteria feed the next attempt. The current patch is checked first when available. Generation uses the selected account’s allowance; each check is limited to ten minutes. GitHub publishing and browser acceptance remain separate review steps.</p>
+      <h2>{resumeBuildId ? "Resume retained patch" : "Start autopilot"}</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes and independent review, then {status?.execution_backend === "local_docker" ? "run filtered source/assets and each patch in Docker on this Mac" : "send filtered source/assets and each patch to Vercel"} for isolated checks. Failed checks and uncovered criteria feed the next attempt. {resumeBuildId ? "Your retained patch is checked first, without regenerating it." : "The current patch is checked first when available."} Generation uses the selected account’s allowance; each check is limited to ten minutes. GitHub publishing and browser acceptance remain separate review steps.</p>
       <div className="attempt-budget" role="group" aria-label="Attempt limit">{[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value} disabled={busy} onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>{value} {value === 1 ? "attempt" : "attempts"}</button>)}</div>
       {status?.resources && <dl className="mission-resource-plan" aria-label="Mission resource plan">
         <div><dt>Engineering agents</dt><dd>{parallelTasks ? Math.max(1, status.resources.engineering_tasks) : 1}</dd></div>
@@ -163,7 +170,7 @@ export function MissionAutopilot({ planId, onOpenTasks }: { planId: string; miss
       </dl>}
       {status?.resources?.rationale && <p>{status.resources.rationale}</p>}
       <label className="verification-consent"><input type="checkbox" checked={parallelTasks} disabled={busy} onChange={event => { setParallelTasks(event.target.checked); key.current = crypto.randomUUID(); }} /> Task specialists (up to {status?.resources?.max_parallel_engineers || 2} at once)</label>
-      <p>{parallelTasks ? `Planned engineering requests: ${2 * Math.max(1, status?.resources?.engineering_tasks ?? 1)} per attempt.` : "One engineer handles the plan with two planned generation requests per attempt."} Review and provider retries use additional allowance. Dependencies and shared files run in order.</p>
+      <p>{resumeBuildId ? "The first attempt reuses saved changes. Engineering requests apply only to later repairs." : parallelTasks ? `Planned engineering requests: ${2 * Math.max(1, status?.resources?.engineering_tasks ?? 1)} per attempt.` : "One engineer handles the plan with two planned generation requests per attempt."} Review and provider retries use additional allowance. Dependencies and shared files run in order.</p>
       <label className="verification-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> Allow generation and isolated checks</label>
       {error && <p role="alert">{error}</p>}<div><button type="button" className="studio-button" disabled={busy} onClick={() => setDialog(false)}>Cancel</button><button className="studio-button studio-button-primary" disabled={!consent || busy}>{busy ? "Starting…" : "Start mission"}</button></div>
     </form></StudioDialog>}

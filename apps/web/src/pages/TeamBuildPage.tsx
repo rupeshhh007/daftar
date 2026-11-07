@@ -127,7 +127,7 @@ export function TeamBuildPage() {
       </section>}
       {build && <>
         {active(build) && <div className="team-build-progress" role="status"><Loader2 className="animate-spin" size={20} /><span>{labels[build.state]}</span>{owner && <button className="studio-button" disabled={busy} onClick={() => void cancel()}><Square size={14} /> Cancel</button>}</div>}
-        {build.error_message && <p role="alert" className="team-build-error">{build.error_message}</p>}
+        {build.error_message && <div role="alert" className="team-build-error">{build.error_message}{missionId && <Link className="studio-button" to={`/app/projects/${projectId}/missions/${missionId}`}>Recover mission</Link>}</div>}
         <div className="team-build-verification"><span>Tests: {testState}</span><span>Repository: unchanged</span></div>
         {build.state === "REVIEW" && <><VerificationPanel key={build.id} buildId={build.id} owner={owner} onChange={setVerification} /><p className="team-build-summary">{build.summary}</p><button className="studio-button" onClick={download}><Download size={16} /> Download patch</button><div className="team-build-diff"><DiffViewer diffText={build.patch} diffStat={null} /></div></>}
         {!active(build) && owner && missionId && planId && mission?.run.state === "PLAN_APPROVED" && mission.current_plan?.id === planId && <button className="studio-button" disabled={busy || !capability?.configured || !capability.worker_online} onClick={() => void generate()}>{busy ? "Starting…" : `New attempt with ${generationDestination(capability?.provider_id)}`}</button>}

@@ -9,6 +9,7 @@ from pydantic import Field
 from daftar_api.review_schemas import ReviewResponse
 from daftar_api.schemas import ApiModel
 from daftar_api.task_execution import BuildTaskResponse
+from daftar_api.team_build_schemas import TeamBuildSummary
 
 
 class AutopilotCreate(ApiModel):
@@ -52,6 +53,7 @@ class MissionResources(ApiModel):
 
 
 class AutopilotStatus(ApiModel):
+    retained_build: TeamBuildSummary | None = None
     resources: MissionResources | None = None
     execution_backend: Literal["vercel", "local_docker"] = "vercel"
     configured: bool

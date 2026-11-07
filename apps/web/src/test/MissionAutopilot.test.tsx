@@ -20,6 +20,27 @@ describe("Mission autopilot", () => {
     vi.spyOn(autopilotApi, "start").mockResolvedValue(running);
     vi.spyOn(autopilotApi, "stop").mockResolvedValue({ ...running, state: "CANCELLED", phase: "Mission stopped" });
   });
+  it("resumes an explicitly chosen retained patch and retries a lost response with the same key", async () => {
+    vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, retained_build: {
+      id: "retained-1", plan_id: "plan-1", project_id: "project-1", state: "REVIEW",
+      created_at: "2026-11-04T12:00:00Z",
+    } });
+    const resume = vi.spyOn(autopilotApi, "resume").mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(running);
+    render(view());
+    fireEvent.click(await screen.findByRole("button", { name: "Use retained patch" }));
+    expect(screen.getByRole("heading", { name: "Resume retained patch" })).toBeVisible();
+    expect(screen.getByText(/without regenerating it/)).toBeVisible();
+    expect(resume).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
+    await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start mission" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
+    await waitFor(() => expect(resume).toHaveBeenCalledTimes(2));
+    expect(resume.mock.calls[1]).toEqual(resume.mock.calls[0]);
+    expect(resume).toHaveBeenCalledWith("retained-1", expect.any(String), 2, "chatgpt_plan", "vercel", true);
+    expect(autopilotApi.start).not.toHaveBeenCalled();
+  });
   it("does not launch on navigation and requires consent before starting", async () => {
     render(view());
     const start = await screen.findByRole("button", { name: /^Start$/ });

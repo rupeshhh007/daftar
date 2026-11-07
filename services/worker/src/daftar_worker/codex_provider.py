@@ -230,6 +230,9 @@ class CodexSourceProvider(ChatGPTPlanningProvider):
         received = 0
         deadline = asyncio.get_running_loop().time() + self._timeout_seconds
         final = ""
+        retry_notices = 0
+        thread_id: str | None = None
+        turn_id: str | None = None
 
         async def send(body: dict[str, Any]) -> None:
             assert process.stdin is not None
@@ -242,7 +245,7 @@ class CodexSourceProvider(ChatGPTPlanningProvider):
                 raise failure("CODEX_TIMEOUT", "Codex exceeded its time limit") from None
 
         async def receive() -> dict[str, Any]:
-            nonlocal received, final
+            nonlocal received, final, retry_notices
             assert process.stdout is not None
             while True:
                 if self._cancelled():
@@ -285,7 +288,26 @@ class CodexSourceProvider(ChatGPTPlanningProvider):
                     )
                     raise failure("CODEX_TOOL_BLOCKED", "Codex requested an unavailable tool")
                 if message.get("method") == "error":
-                    raise response_failure(message.get("params", {}).get("error"))
+                    params = message.get("params", {})
+                    if (
+                        params.get("willRetry") is True
+                        and thread_id is not None
+                        and params.get("threadId") == thread_id
+                        and isinstance(params.get("turnId"), str)
+                        and (turn_id is None or params["turnId"] == turn_id)
+                    ):
+                        retry_notices += 1
+                        if retry_notices <= 2:
+                            # The runtime is already retrying this turn. Do not
+                            # launch a duplicate request or accept an earlier result.
+                            final = ""
+                            continue
+                        raise ProviderError(
+                            "CODEX_STREAM_INTERRUPTED",
+                            "Codex could not recover its response; retry this stage later",
+                            transient=True,
+                        )
+                    raise response_failure(params.get("error"))
                 if message.get("method") == "item/completed":
                     item = message.get("params", {}).get("item", {})
                     if item.get("type") == "agentMessage":

@@ -1240,6 +1240,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team-builds/{build_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Retained Build */
+        post: operations["resume_retained_build_api_v1_team_builds__build_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team-builds/{build_id}/tasks": {
         parameters: {
             query?: never;
@@ -1884,6 +1901,7 @@ export interface components {
             /** Provider Id */
             provider_id?: string | null;
             resources?: components["schemas"]["MissionResources"] | null;
+            retained_build?: components["schemas"]["TeamBuildSummary"] | null;
             /** Worker Online */
             worker_online: boolean;
         };
@@ -6700,6 +6718,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicationResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    resume_retained_build_api_v1_team_builds__build_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutopilotCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutopilotResponse"];
                 };
             };
             /** @description Unprocessable Content */

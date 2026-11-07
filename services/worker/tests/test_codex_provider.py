@@ -46,6 +46,25 @@ for line in sys.stdin:
     print(json.dumps({"id":request["id"], "result":result}), flush=True)
     if method == "turn/start":
         text = params["input"][0]["text"]
+        if text.startswith("retry-"):
+            count = 3 if text == "retry-exhausted" else 2 if text == "retry-twice" else 1
+            if text == "retry-no-final":
+                print(json.dumps({"method":"item/completed","params":{"threadId":"thread-fixture",
+                    "item":{"type":"agentMessage","text":json.dumps({"answer":"discard"})}}}),flush=True)
+            for index in range(count):
+                print(json.dumps({"method":"error","params":{
+                    "threadId":"other-thread" if text == "retry-other-thread" else "thread-fixture",
+                    "turnId":"turn-fixture", "willRetry":text != "retry-terminal",
+                    "error":{"codexErrorInfo":{"other":{}},
+                             "message":"private source and credential"}
+                }}),flush=True)
+            if text == "retry-timeout":
+                import time
+                time.sleep(30)
+            if text == "retry-no-final":
+                print(json.dumps({"method":"turn/completed","params":{"threadId":"thread-fixture",
+                    "turn":{"id":"turn-fixture","status":"completed"}}}),flush=True)
+                continue
         if text == "tool":
             print(json.dumps({"id":90,"method":"item/commandExecution/requestApproval","params":{}}),flush=True)
             continue
@@ -107,6 +126,11 @@ def test_protocol_uses_selected_account_without_host_credentials_or_tools(
         ("disconnect", "CODEX_INCOMPLETE"),
         ("failed", "CODEX_INCOMPLETE"),
         ("timeout", "CODEX_TIMEOUT"),
+        ("retry-exhausted", "CODEX_STREAM_INTERRUPTED"),
+        ("retry-other-thread", "CODEX_RESPONSE_FAILED"),
+        ("retry-terminal", "CODEX_RESPONSE_FAILED"),
+        ("retry-no-final", "CODEX_INCOMPLETE"),
+        ("retry-timeout", "CODEX_TIMEOUT"),
     ],
 )
 def test_tools_partial_results_and_timeout_fail_closed(
@@ -118,12 +142,23 @@ def test_tools_partial_results_and_timeout_fail_closed(
     provider = CodexSourceProvider(
         settings,
         token_loader=lambda: "fixture-token",
-        timeout_seconds=0.5 if prompt == "timeout" else 5,
+        timeout_seconds=0.5 if prompt in {"timeout", "retry-timeout"} else 5,
     )
     with pytest.raises(ProviderError) as raised:
         provider._generate(prompt, Result)
     assert raised.value.code == code
     assert "private" not in str(raised.value)
+
+
+@pytest.mark.parametrize("prompt", ["retry-success", "retry-twice"])
+def test_runtime_retry_notification_can_complete_without_a_duplicate_model_request(
+    harness: tuple[Settings, Path],
+    prompt: str,
+) -> None:
+    settings, _ = harness
+    provider = CodexSourceProvider(settings, token_loader=lambda: "fixture-token")
+    assert provider._generate(prompt, Result).value.answer == "fixture"
+    assert provider._calls_used == 1
 
 
 def test_cancellation_does_not_load_credentials(harness: tuple[Settings, Path]) -> None:

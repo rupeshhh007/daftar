@@ -10,6 +10,7 @@ from daftar_api.models import (
     BuildAgentReview,
     BuildTaskExecution,
     BuildWorkerPresence,
+    MissionAutopilot,
     Plan,
     RunEvent,
     TeamBuild,
@@ -450,6 +451,103 @@ def test_rechecking_an_existing_patch_retains_its_original_provider_identity(
         assert retained and retained.provider_policy == original
         assert autopilot and autopilot.provider_policy is not None
         assert autopilot.provider_policy["model"] == "future-repair-model"
+
+
+def test_failed_generation_can_resume_an_older_patch_without_regenerating(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    parent_id = uuid.UUID(team[7]["id"])
+    with SessionLocal() as db, db.begin():
+        presence = db.get(BuildWorkerPresence, uuid.UUID(team[3]))
+        assert presence
+        presence.autopilot_last_seen = presence.execution_last_seen = datetime.now(UTC)
+        parent = db.get(TeamBuild, parent_id)
+        assert parent
+        failed = TeamBuild(
+            project_id=parent.project_id,
+            plan_id=parent.plan_id,
+            requested_by=parent.requested_by,
+            idempotency_key="failed-recovery-fixture",
+            repository_id=parent.repository_id,
+            repository_name=parent.repository_name,
+            state="FAILED",
+            error_code="CODEX_RESPONSE_FAILED",
+        )
+        db.add(failed)
+        db.flush()
+        failed_id = failed.id
+        original_patch = parent.patch
+    status = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()
+    assert status["retained_build"]["id"] == str(parent_id)
+    url = f"/api/v1/team-builds/{parent_id}/resume"
+    payload = {"idempotency_key": "resume-fixture", "source_transfer_approved": True}
+    assert team[1].post(url, json=payload).status_code == 403
+    assert team[2].post(url, json=payload).status_code == 404
+    assert team[0].post(url, json={"idempotency_key": "missing-consent"}).status_code == 422
+    response = team[0].post(url, json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["attempts"][0]["build_state"] == "REVIEW"
+    assert team[0].post(url, json=payload).json()["id"] == result["id"]
+    assert team[0].post(url, json={**payload, "max_attempts": 3}).status_code == 409
+    with SessionLocal() as db:
+        resumed = db.get(TeamBuild, uuid.UUID(result["attempts"][0]["build_id"]))
+        saved_failure = db.get(TeamBuild, failed_id)
+        assert resumed and resumed.parent_build_id == parent_id and resumed.patch == original_patch
+        assert saved_failure and saved_failure.state == "FAILED"
+        assert saved_failure.error_code == "CODEX_RESPONSE_FAILED"
+    AutopilotCoordinator(uuid.UUID(team[3])).tick()
+    current = team[0].get(f"/api/v1/plans/{team[6]}/autopilot").json()["latest"]
+    assert current["state"] == "CHECKING" and len(current["attempts"]) == 1
+
+
+@pytest.mark.parametrize("invalid", ["repository", "state", "source", "reopened"])
+def test_resume_rejects_unusable_or_reopened_retained_patches(
+    verification_team: tuple[Any, ...],
+    invalid: str,
+) -> None:
+    from daftar_api.models import TaskCriterionReview
+
+    team = verification_team
+    with SessionLocal() as db, db.begin():
+        presence = db.get(BuildWorkerPresence, uuid.UUID(team[3]))
+        assert presence
+        presence.autopilot_last_seen = presence.execution_last_seen = datetime.now(UTC)
+        parent = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
+        assert parent
+        if invalid == "repository":
+            parent.repository_id += 1
+        elif invalid == "state":
+            parent.state = "FAILED"
+        elif invalid == "source":
+            parent.source_inspections = []
+        else:
+            db.add(
+                TaskCriterionReview(
+                    build_id=parent.id,
+                    task_id=uuid.UUID(parent.task_results[0]["task_id"]),
+                    criterion_index=0,
+                    verified=False,
+                    evidence="Reopened fixture criterion",
+                    reviewed_by=parent.requested_by,
+                )
+            )
+    result = team[0].post(
+        f"/api/v1/team-builds/{team[7]['id']}/resume",
+        json={
+            "idempotency_key": "invalid-resume-fixture",
+            "source_transfer_approved": True,
+        },
+    )
+    assert result.status_code == 409, result.text
+    with SessionLocal() as db:
+        assert (
+            db.scalar(
+                select(MissionAutopilot.id).where(MissionAutopilot.plan_id == uuid.UUID(team[6]))
+            )
+            is None
+        )
 
 
 def test_autopilot_checks_remain_on_consented_backend(

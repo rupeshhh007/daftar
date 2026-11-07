@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -45,6 +46,7 @@ from daftar_api.task_collaboration import accessible_plan
 from daftar_api.task_execution import task_executions
 from daftar_api.task_progress import latest_build
 from daftar_api.team_api import CurrentUser, DbSession
+from daftar_api.team_build_schemas import TeamBuildSummary
 from daftar_api.team_build_service import configured as generation_configured
 from daftar_api.team_build_service import provider_policy, require_provider_consent
 from daftar_api.verification_service import configured as execution_configured
@@ -98,7 +100,47 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
         .order_by(MissionAutopilot.created_at.desc(), MissionAutopilot.id.desc())
         .limit(1)
     )
+    current_state = db.scalar(
+        select(TeamBuild.state)
+        .where(TeamBuild.plan_id == plan.id)
+        .order_by(TeamBuild.created_at.desc(), TeamBuild.id.desc())
+        .limit(1)
+    )
+    link = db.get(ProjectRepository, project.id)
+    retained = None
+    if current_state in {"FAILED", "INTERRUPTED", "CANCELLED"} and link:
+        retained = (
+            db.execute(
+                select(
+                    TeamBuild.id,
+                    TeamBuild.project_id,
+                    TeamBuild.plan_id,
+                    TeamBuild.state,
+                    TeamBuild.created_at,
+                )
+                .where(
+                    TeamBuild.plan_id == plan.id,
+                    TeamBuild.project_id == project.id,
+                    TeamBuild.repository_id == link.repository_id,
+                    TeamBuild.state == "REVIEW",
+                    TeamBuild.patch != "",
+                    TeamBuild.base_commit.is_not(None),
+                    TeamBuild.source_inspections != [],
+                    ~select(TaskCriterionReview.build_id)
+                    .where(
+                        TaskCriterionReview.build_id == TeamBuild.id,
+                        TaskCriterionReview.verified.is_(False),
+                    )
+                    .exists(),
+                )
+                .order_by(TeamBuild.created_at.desc(), TeamBuild.id.desc())
+                .limit(1)
+            )
+            .mappings()
+            .first()
+        )
     return AutopilotStatus(
+        retained_build=TeamBuildSummary.model_validate(retained) if retained else None,
         resources=MissionResources(
             engineering_tasks=engineer_count,
             max_parallel_engineers=min(
@@ -130,6 +172,38 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
 def start(
     plan_id: uuid.UUID, payload: AutopilotCreate, identity: CurrentUser, db: DbSession
 ) -> AutopilotResponse:
+    return _start(plan_id, payload, identity, db)
+
+
+@router.post("/team-builds/{build_id}/resume", response_model=AutopilotResponse)
+def resume_retained_build(
+    build_id: uuid.UUID, payload: AutopilotCreate, identity: CurrentUser, db: DbSession
+) -> AutopilotResponse:
+    build = db.get(TeamBuild, build_id)
+    if build is None:
+        raise ApiError(404, "BUILD_NOT_FOUND", "Retained patch was not found")
+    # This endpoint scopes idempotency to the retained patch. A lost response
+    # retries this action, rather than creating another mission run.
+    request_key = (
+        "resume-" + hashlib.sha256(f"{build_id}:{payload.idempotency_key}".encode()).hexdigest()
+    )
+    return _start(
+        build.plan_id,
+        payload.model_copy(update={"idempotency_key": request_key}),
+        identity,
+        db,
+        retained_build_id=build_id,
+    )
+
+
+def _start(
+    plan_id: uuid.UUID,
+    payload: AutopilotCreate,
+    identity: CurrentUser,
+    db: DbSession,
+    *,
+    retained_build_id: uuid.UUID | None = None,
+) -> AutopilotResponse:
     plan, project = accessible_plan(db, plan_id, identity.user_id)
     from daftar_api.team_access import require_member
 
@@ -142,6 +216,7 @@ def start(
         )
     )
     if prior:
+        children = attempts(db, prior.id) if retained_build_id else []
         if (
             prior.parallel_tasks != payload.parallel_tasks
             or prior.execution_backend != payload.execution_backend
@@ -150,6 +225,10 @@ def start(
             or (
                 prior.provider_policy
                 and prior.provider_policy["provider_id"] != payload.provider_id
+            )
+            or (
+                retained_build_id
+                and (not children or children[0].parent_build_id != retained_build_id)
             )
         ):
             raise ApiError(
@@ -209,7 +288,24 @@ def start(
     )
     db.add(row)
     db.flush()
-    parent = latest_build(db, plan.id)
+    parent = (
+        db.get(TeamBuild, retained_build_id) if retained_build_id else latest_build(db, plan.id)
+    )
+    if retained_build_id and (
+        not parent
+        or parent.plan_id != plan.id
+        or parent.project_id != project.id
+        or parent.state != "REVIEW"
+        or parent.repository_id != link.repository_id
+        or not parent.patch
+        or not parent.base_commit
+        or not parent.source_inspections
+    ):
+        raise ApiError(
+            409,
+            "RETAINED_PATCH_UNAVAILABLE",
+            "Choose a retained patch from this approved plan and repository",
+        )
     if parent and (parent.state != "REVIEW" or parent.repository_id != link.repository_id):
         parent = None
     reopened = bool(
@@ -222,6 +318,12 @@ def start(
             .limit(1)
         )
     )
+    if retained_build_id and reopened:
+        raise ApiError(
+            409,
+            "RETAINED_PATCH_REOPENED",
+            "This patch has reopened criteria; start a repair mission",
+        )
     queue_build(
         db,
         row,

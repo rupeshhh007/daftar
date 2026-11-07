@@ -56,6 +56,16 @@ describe("Team Build", () => {
     open(attempt.id);
     expect(await screen.findByRole("combobox", { name: "Build attempt" })).toHaveTextContent("Review changes");
   });
+  it("returns a failed attempt to its mission recovery controls without regenerating", async () => {
+    vi.mocked(teamBuildApi.get).mockResolvedValue({ ...attempt, state: "FAILED", summary: null,
+      changes: [], patch: "", error_code: "CODEX_RESPONSE_FAILED", error_message: "Generation did not complete" });
+    const create = vi.spyOn(teamBuildApi, "create");
+    open(attempt.id);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Generation did not complete");
+    expect(screen.getByRole("link", { name: "Recover mission" })).toHaveAttribute("href",
+      `/app/projects/${snapshot.run.project_id}/missions/${snapshot.run.id}`);
+    expect(create).not.toHaveBeenCalled();
+  });
 
   it("names the actual destination before creating another attempt", async () => {
     vi.mocked(teamBuildApi.capability).mockResolvedValue({ configured: true, worker_online: true, model: "account-model", provider_id: "codex_chatgpt_plan", execution_available: false });

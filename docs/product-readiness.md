@@ -164,3 +164,39 @@ The Portfolio source attempt `9f68c82f-eff6-48c3-887e-d38551bc91bc` failed with
 `CODEX_RESPONSE_FAILED` before returning a new proposal. It produced no browser
 probe evidence. The prior patch and checks remain retained; this is not a passing
 Portfolio end-to-end rehearsal of the new probes.
+
+## Retained-patch recovery — 7 November 2026
+
+After a failed, cancelled or interrupted generation, mission status can offer a
+retained proposal from the same approved plan and currently linked repository.
+**Use retained patch** explicitly starts fresh isolated checks on that proposal.
+The failed-build page links back to mission recovery. The resume action is
+owner-only, requires execution/source consent, serializes against project work
+and is idempotent within the selected patch. Reopened criteria, missing pinned
+source evidence and mismatched repositories are rejected. Failed attempts remain
+in history; neither their state nor an older approval is rewritten.
+
+Live Portfolio recovery `9023e8c5-50fb-44d5-b040-f458a51c1718` reused parent
+`633a2be8-73ab-4f04-b395-3a897bcae8e1` as attempt
+`7668a9a7-89ef-4de9-8b4e-42345e4d13f0`. The patch digest was identical and no
+generation request was made for that first attempt. Verification
+`053f00f9-a927-4c50-8547-948b494aeec3` passed dependency/runtime installation,
+lint, production build and root-route browser smoke checks. Independent review
+completed with NEEDS_INPUT for keyboard/accessibility and visual-comparison
+evidence. Publication remains gated; no PR or deployment was requested. The
+earlier failed generation remains FAILED with its original error code.
+
+The Codex adapter now handles the installed app-server protocol's `willRetry`
+notification. It waits for at most two matching thread/turn retry notices within
+the existing timeout, clears earlier output and requires a completed final
+result. Terminal errors, unrelated-thread errors, timeout, cancellation and
+exhausted recovery remain failures. This does not launch a second model request
+from Daftar. It fixes an adapter behavior reproduced with protocol fixtures; it
+does not establish the cause of the earlier Portfolio generation failure. A
+small live check using the full proposal schema passed without repository source.
+
+Release verification: 412 backend/worker tests passed with the two opt-in live
+tests skipped, 197 web tests passed, and type checking, lint and production build
+passed. The final metadata-only recovery query also passed its focused workflow
+regressions. This release does not activate hosted workers or remove the remaining
+browser acceptance and hosted onboarding requirements.
