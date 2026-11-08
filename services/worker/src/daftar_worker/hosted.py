@@ -79,17 +79,28 @@ def supervise(commands: list[tuple[str, list[str]]], stop: threading.Event) -> i
     return result
 
 
+def migrate_database(roles: list[str]) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    command.upgrade(Config("services/api/alembic.ini"), "head")
+    if "planning" in roles:
+        # Checkpoint tables belong to LangGraph, not the application's Alembic schema.
+        # Finish their idempotent setup before starting the API or claiming any jobs.
+        subprocess.run(
+            [sys.executable, "-m", "daftar_worker.cli", "--setup-checkpoints"], check=True
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--roles", default=os.environ.get("DAFTAR_SERVICE_ROLES", "api"))
     parser.add_argument("--migrate", action="store_true")
     args = parser.parse_args()
-    commands = service_commands(args.roles.split(","), int(os.environ.get("PORT", "8000")))
+    roles = args.roles.split(",")
+    commands = service_commands(roles, int(os.environ.get("PORT", "8000")))
     if args.migrate:
-        from alembic import command
-        from alembic.config import Config
-
-        command.upgrade(Config("services/api/alembic.ini"), "head")
+        migrate_database(roles)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())

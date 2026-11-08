@@ -27,7 +27,9 @@ services:
       - key: DAFTAR_AUTH_GITHUB_ENABLED
         value: "true"
       - key: DAFTAR_SERVICE_ROLES
-        value: api
+        value: api,planning
+      - key: DAFTAR_PLANNING_PROVIDER
+        value: workspace
       - key: DAFTAR_AUTH_COOKIE_SECURE
         value: "true"
       - key: DAFTAR_RUNTIME_CREDENTIAL_BACKEND

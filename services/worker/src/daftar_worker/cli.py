@@ -41,7 +41,9 @@ def main() -> None:
             checkpointer.setup()
             logging.getLogger(__name__).info("LangGraph checkpoint schema is ready")
             return
-        provider = planning_provider(settings)
+        provider = (
+            None if settings.planning_provider == "workspace" else planning_provider(settings)
+        )
         worker = PlanningWorker(
             typed_session_factory(SessionLocal),
             provider,

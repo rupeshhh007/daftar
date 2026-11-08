@@ -134,7 +134,7 @@ class PlanningWorker:
     def __init__(
         self,
         session_factory: sessionmaker[Session],
-        provider: PlanningProvider,
+        provider: PlanningProvider | None,
         checkpointer: PostgresSaver,
         settings: Settings,
         *,
@@ -157,6 +157,7 @@ class PlanningWorker:
                 self.worker_id,
                 lease_duration=timedelta(seconds=self._settings.worker_lease_seconds),
                 workspace_id=self._settings.planning_workspace_id,
+                require_chatgpt_policies=self._settings.planning_provider == "workspace",
             )
             if job is None:
                 return None
@@ -215,11 +216,28 @@ class PlanningWorker:
             with self._session_factory() as db:
                 validate_connection(db, workspace_id, policies[role])
 
-        provider: PlanningProvider = (
-            RolePlanningProvider(self._settings, policies, authorize_role)
+        if self._settings.planning_provider == "workspace":
+            if (
+                not policies
+                or workspace_id is None
+                or any(
+                    policies.get(role, {}).get("provider_id") != "chatgpt_plan"
+                    for role in ("MANAGER", "PRODUCT_MANAGER")
+                )
+            ):
+                raise ApiError(409, "AGENT_SETUP_REQUIRED", "Choose hosted planning accounts")
+            scoped_settings = self._settings.model_copy(
+                update={"planning_workspace_id": workspace_id}
+            )
+        else:
+            scoped_settings = self._settings
+        provider = (
+            RolePlanningProvider(scoped_settings, policies, authorize_role)
             if policies
             else self._provider
         )
+        if provider is None:
+            raise ApiError(409, "AGENT_SETUP_REQUIRED", "Choose planning accounts for this mission")
         graph = build_planning_graph(provider, self._checkpointer, observer=observer)
         provider.start_run()
         config: RunnableConfig = {"configurable": {"thread_id": str(run_id)}}

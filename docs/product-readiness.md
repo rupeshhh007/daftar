@@ -18,10 +18,17 @@ checklist presented to each teammate. The local checkout and transfer scripts
 are pilot/operator tools, not the final hosted onboarding experience.
 
 The free hosted frontend/API currently has a separate database from Testing-2.
-Provider pairing is implemented, but a paired account alone does not activate
-hosted mission workers. The current worker scope is one explicitly configured
-workspace. Multi-workspace hosted scheduling, customer-facing account onboarding
-and a completed hosted mission rehearsal remain release requirements.
+Provider pairing is implemented. Hosted planning can use `DAFTAR_PLANNING_PROVIDER=workspace`
+with the protected database vault and `DAFTAR_SERVICE_ROLES=api,planning`. Each workspace owner
+must select Manager and Product Manager accounts in Team → Connections. New missions pin both
+accounts; the shared planning worker never falls back to an operator account, a different
+workspace or a local CLI profile. Legacy and non-ChatGPT jobs remain outside this worker's queue.
+The supervisor initializes LangGraph checkpoints before accepting jobs.
+
+Source generation, assistant replies, independent review, sandbox checks and publication workers
+still use the explicitly configured single-workspace execution path. Hosted planning does not
+make those stages available. Customer-facing account onboarding and a completed hosted mission
+rehearsal remain release requirements.
 
 ## Agent decisions and resource control
 
@@ -277,3 +284,16 @@ production build passed. The additive migration passed a fresh install,
 down/up round trip and schema drift check in a disposable database, and was
 applied to the local pilot. These checks do not substitute for the remaining
 hosted execution, real teammate and browser-acceptance release requirements.
+
+## Hosted planning configuration
+
+The free web service can run its planning process alongside the API while it is awake. This is
+not an always-on worker guarantee: idle suspension pauses processing; durable queued jobs and
+leases allow recovery after startup. Running without the planning role does not execute jobs.
+
+Workspace mode requires an encrypted database credential store and an existing protected vault
+key. It accepts no global planning account or model. Connecting a local account to the hosted
+vault remains an explicit owner-approved transfer; deploying this mode transfers no credentials.
+Missing role selections fail before creating a queued mission. Owner/account authorization is
+checked again before each role's inference. Existing local single-workspace configuration is
+unchanged, and workspace mode does not enable hosted builds or grant repository access.

@@ -78,6 +78,12 @@ def default_policy(settings: Settings | None = None) -> dict[str, str]:
 
 def policy_for(db: Session, workspace_id: uuid.UUID, role: ProviderRole) -> dict[str, str]:
     row = db.get(AgentProviderAssignment, (workspace_id, role))
+    if row is None and get_settings().planning_provider == "workspace":
+        raise ApiError(
+            409,
+            "AGENT_SETUP_REQUIRED",
+            f"Choose an account for {role.replace('_', ' ').title()} in Team → Connections",
+        )
     policy = dict(row.provider_policy) if row else default_policy()
     validate_connection(db, workspace_id, policy)
     return policy
@@ -199,12 +205,21 @@ def account_catalog(
 
 def planning_policies(db: Session, workspace_id: uuid.UUID) -> dict[str, dict[str, str]] | None:
     settings = get_settings()
-    if settings.planning_workspace_id != workspace_id:
-        return None
-    if settings.planning_provider not in {"chatgpt", "claude_subscription"}:
+    workspace_mode = settings.planning_provider == "workspace"
+    if not workspace_mode and (
+        settings.planning_workspace_id != workspace_id
+        or settings.planning_provider not in {"chatgpt", "claude_subscription"}
+    ):
         return None
     roles: tuple[ProviderRole, ...] = ("MANAGER", "PRODUCT_MANAGER")
-    return {role: policy_for(db, workspace_id, role) for role in roles}
+    policies: dict[str, dict[str, str]] = {
+        role: policy_for(db, workspace_id, role) for role in roles
+    }
+    if workspace_mode and any(p["provider_id"] != "chatgpt_plan" for p in policies.values()):
+        raise ApiError(
+            409, "PROVIDER_ROLE_UNSUPPORTED", "Hosted planning requires ChatGPT accounts"
+        )
+    return policies
 
 
 def register_native_account(

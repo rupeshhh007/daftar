@@ -29,7 +29,13 @@ def _clear_lease(job: Job) -> None:
     job.lease_token = None
 
 
-def _fail_exhausted_jobs(db: Session, now: datetime, workspace_id: uuid.UUID | None = None) -> None:
+def _fail_exhausted_jobs(
+    db: Session,
+    now: datetime,
+    workspace_id: uuid.UUID | None = None,
+    *,
+    require_chatgpt_policies: bool = False,
+) -> None:
     exhausted = list(
         db.scalars(
             select(Job)
@@ -37,6 +43,18 @@ def _fail_exhausted_jobs(db: Session, now: datetime, workspace_id: uuid.UUID | N
             .join(Project, Project.id == Run.project_id)
             .where(
                 *([Project.workspace_id == workspace_id] if workspace_id else []),
+                *(
+                    [
+                        Run.provider_policies.contains(
+                            {
+                                "MANAGER": {"provider_id": "chatgpt_plan"},
+                                "PRODUCT_MANAGER": {"provider_id": "chatgpt_plan"},
+                            }
+                        )
+                    ]
+                    if require_chatgpt_policies
+                    else []
+                ),
                 Job.state == JobState.RUNNING.value,
                 Job.lease_until <= now,
                 Job.attempts >= Job.max_attempts,
@@ -75,6 +93,7 @@ def claim_next_job(
     lease_duration: timedelta = timedelta(seconds=30),
     now: datetime | None = None,
     workspace_id: uuid.UUID | None = None,
+    require_chatgpt_policies: bool = False,
 ) -> Job | None:
     if not worker_id or len(worker_id) > 100:
         raise ValueError("worker_id must contain between 1 and 100 characters")
@@ -82,7 +101,9 @@ def claim_next_job(
         raise ValueError("lease_duration must be positive")
 
     claim_time = now or _utcnow()
-    _fail_exhausted_jobs(db, claim_time, workspace_id)
+    _fail_exhausted_jobs(
+        db, claim_time, workspace_id, require_chatgpt_policies=require_chatgpt_policies
+    )
 
     job = db.scalar(
         select(Job)
@@ -90,6 +111,18 @@ def claim_next_job(
         .join(Project, Project.id == Run.project_id)
         .where(
             *([Project.workspace_id == workspace_id] if workspace_id else []),
+            *(
+                [
+                    Run.provider_policies.contains(
+                        {
+                            "MANAGER": {"provider_id": "chatgpt_plan"},
+                            "PRODUCT_MANAGER": {"provider_id": "chatgpt_plan"},
+                        }
+                    )
+                ]
+                if require_chatgpt_policies
+                else []
+            ),
             Job.attempts < Job.max_attempts,
             or_(
                 and_(

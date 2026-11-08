@@ -28,3 +28,24 @@ def test_failed_requested_worker_stops_the_service_instead_of_claiming_health() 
         )
         == 1
     )
+
+
+@pytest.mark.parametrize("roles", [["api"], ["api", "planning"]])
+def test_migration_initializes_planning_checkpoints_before_starting_workers(
+    roles: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from daftar_worker.hosted import migrate_database
+
+    upgrade, run = Mock(), Mock()
+    monkeypatch.setattr("alembic.command.upgrade", upgrade)
+    monkeypatch.setattr("daftar_worker.hosted.subprocess.run", run)
+    migrate_database(roles)
+    upgrade.assert_called_once()
+    if "planning" in roles:
+        run.assert_called_once_with(
+            [sys.executable, "-m", "daftar_worker.cli", "--setup-checkpoints"], check=True
+        )
+    else:
+        run.assert_not_called()

@@ -39,14 +39,25 @@ def create_queued_job(
         return run.id, job.id
 
 
+@pytest.mark.parametrize("require_chatgpt_policies", [False, True])
 def test_concurrent_workers_cannot_claim_the_same_lease(
     committed_project_id: uuid.UUID,
+    require_chatgpt_policies: bool,
 ) -> None:
-    _run_id, job_id = create_queued_job(committed_project_id)
+    run_id, job_id = create_queued_job(committed_project_id)
+    if require_chatgpt_policies:
+        with Session(app_engine) as db, db.begin():
+            run = db.get(Run, run_id)
+            assert run is not None
+            run.provider_policies = {
+                role: {"provider_id": "chatgpt_plan"} for role in ("MANAGER", "PRODUCT_MANAGER")
+            }
 
     def claim(worker_id: str) -> tuple[uuid.UUID, uuid.UUID] | None:
         with Session(app_engine) as session, session.begin():
-            job = claim_next_job(session, worker_id)
+            job = claim_next_job(
+                session, worker_id, require_chatgpt_policies=require_chatgpt_policies
+            )
             if job is None:
                 return None
             assert job.lease_token is not None

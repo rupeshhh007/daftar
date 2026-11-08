@@ -124,7 +124,7 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
     gemini_model: str = "gemini-3.8-flash"
     planning_provider: Literal[
-        "gemini", "chatgpt", "gemini_subscription", "claude_subscription"
+        "gemini", "chatgpt", "gemini_subscription", "claude_subscription", "workspace"
     ] = "gemini"
     planning_account_id: UUID | None = None
     planning_workspace_id: UUID | None = None
@@ -138,6 +138,16 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_planning_provider(self) -> Settings:
+        if self.planning_provider == "workspace":
+            if (
+                self.runtime_credential_backend != "encrypted_database"
+                or self.runtime_provider_token_key is None
+            ):
+                raise ValueError(
+                    "Workspace planning requires a protected database credential vault"
+                )
+            if self.planning_account_id is not None or self.planning_model is not None:
+                raise ValueError("Workspace planning uses role assignments, not operator accounts")
         if self.team_execution_enabled and not self.planning_workspace_id:
             raise ValueError("Team execution requires an authorized workspace")
         if (
