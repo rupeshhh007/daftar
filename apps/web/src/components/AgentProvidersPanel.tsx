@@ -75,7 +75,7 @@ export function AgentProvidersPanel() {
     {!settings && !error && <p role="status">Loading accounts…</p>}
     {settings && <>
       {settings.hosted_connection_available && <button type="button" className="studio-button" disabled={!!busy} onClick={() => { setError(null); setDialog(true); }}>Connect ChatGPT</button>}
-      {Array.from(new Map(settings.accounts.filter(account => account.managed).map(account => [account.account_id, account])).values()).map(account => <div className="provider-account-row" key={account.account_id}>
+      {settings.accounts.filter(account => account.managed && account.provider_id === "chatgpt_plan").map(account => <div className="provider-account-row" key={account.account_id}>
         <span>{account.label}</span><button type="button" className="studio-button" disabled={!!busy} onClick={() => { setError(null); setDisconnecting(account.account_id); }}>Disconnect account</button>
       </div>)}
       <div className="team-account-assignments">{settings.agents.map(agent => <label key={agent.role}>
@@ -83,7 +83,7 @@ export function AgentProvidersPanel() {
         <StudioSelect aria-label={`${roles[agent.role]} account for future runs`} value={agent.selection ? choiceKey(agent.selection) : ""}
           disabled={!!busy || settings.accounts.length === 0}
           onValueChange={value => { void assign(agent.role, value, agent.revision); }}>
-          {!settings.accounts.some(account => agent.selection && choiceKey(account) === choiceKey(agent.selection)) && <option value={agent.selection ? choiceKey(agent.selection) : ""} disabled>{agent.selection ? "Assigned account unavailable" : "No verified account"}</option>}
+          {!settings.accounts.some(account => agent.selection && choiceKey(account) === choiceKey(agent.selection)) && <option value={agent.selection ? choiceKey(agent.selection) : ""} disabled>{agent.selection ? "Assigned account unavailable" : settings.accounts.length ? "Choose account" : "No verified account"}</option>}
           {settings.accounts.filter(account => agent.role === "ENGINEER" || account.provider_id !== "codex_chatgpt_plan").map(account => <option key={choiceKey(account)} value={choiceKey(account)}>{account.label} · {account.model}</option>)}
         </StudioSelect>
       </label>)}</div>

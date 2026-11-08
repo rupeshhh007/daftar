@@ -27,6 +27,15 @@ import { useProjects } from "../context/ProjectContext";
 
 type DemoScenario = "idle" | "engineer" | "approval" | "walk";
 
+const activityLabels: Record<string, string> = {
+  awaiting_approval: "Awaiting approval", outlining: "Outlining plan",
+  drafting_tasks: "Drafting tasks", revising_plan: "Revising plan",
+  writing_tests: "Writing tests", standby: "Standby", working: "Working",
+};
+function activityLabel(activity: string | null | undefined) {
+  return activity ? activityLabels[activity] || activity : "Idle";
+}
+
 export const DedicatedOfficePage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -333,7 +342,7 @@ export const DedicatedOfficePage: React.FC = () => {
           <section className="office-people-dock" aria-label="Office team">
             {agents.map(agent => {
               const live = agentsState[agent.id];
-              const activity = previewMode ? "Sample agent" : !isConnected ? "Disconnected" : live?.currentActivity || "Idle";
+              const activity = previewMode ? "Sample agent" : !isConnected ? "Disconnected" : activityLabel(live?.currentActivity);
               return <button key={agent.id} type="button" aria-pressed={selectedAgentId === agent.id}
                 onClick={() => focusAgent(agent.id)} className="office-person-button">
                 <OfficePerson role={agent.role} />
@@ -346,7 +355,7 @@ export const DedicatedOfficePage: React.FC = () => {
           {selectedAgent && <section className="office-selected-person" aria-label="Selected agent">
             <OfficePerson role={selectedAgent.role} large />
             <div className="office-selected-details"><h2>{selectedAgent.displayName}</h2>
-              <p>{isConnected || previewMode ? selectedAgent.currentActivity || "Idle" : "Disconnected"}</p>
+              <p>{isConnected || previewMode ? activityLabel(selectedAgent.currentActivity) : "Disconnected"}</p>
               {selectedAgent.model && <span>{generationDestination(selectedAgent.providerId)} · {selectedAgent.model}</span>}
               <div className="office-selected-actions"><button type="button" onClick={() => canvasRef.current?.focusOnAgent(selectedAgent.id)}><Target size={15} />Locate</button>
                 {selectedAgent.activeRunId && <Link to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId}#tasks`}>Open agent mission</Link>}

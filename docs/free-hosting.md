@@ -1,8 +1,8 @@
 # Free hosting foundation
 
 `render.yaml` declares one free Docker web service. `infrastructure/Dockerfile`
-builds the team frontend and Python API together. Only the API role is enabled by
-default. `python -m daftar_worker.hosted --roles api,planning,source --migrate`
+builds the team frontend and Python API together. The API and workspace-routed
+planning roles are enabled by default. Source and verification workers are not enabled. `python -m daftar_worker.hosted --roles api,planning,source --migrate`
 also supervises the selected real queue workers; a requested worker exiting stops
 the service. Shutdown signals reach each process group. Migrations run before
 startup, and unknown API routes never fall back to successful HTML pages.

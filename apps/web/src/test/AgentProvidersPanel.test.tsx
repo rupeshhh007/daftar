@@ -93,3 +93,16 @@ it("disconnects a managed account only after confirmation", async () => {
   fireEvent.click(screen.getByRole("button", { name: /^Disconnect$/ }));
   await waitFor(() => expect(disconnect).toHaveBeenCalledWith("workspace", managed.account_id));
 });
+
+
+it("names a managed ChatGPT connection correctly when Codex shares the same account", async () => {
+  const chatgpt = { ...settings.accounts[0], managed: true };
+  const codex = { ...chatgpt, provider_id: "codex_chatgpt_plan" as const, label: "Codex" };
+  vi.mocked(agentProviderApi.get).mockResolvedValue({ ...settings, accounts: [chatgpt, codex], agents: [{ ...settings.agents[0], selection: null }] });
+  render(<AgentProvidersPanel />);
+  expect(await screen.findByText("ChatGPT", { exact: true })).toBeInTheDocument();
+  expect(screen.queryByText("Codex", { exact: true })).not.toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Disconnect account" })).toHaveLength(1);
+  expect(screen.getByRole("combobox", { name: "Manager account for future runs" })).toHaveTextContent("Choose account");
+  expect(screen.queryByText("No verified account")).not.toBeInTheDocument();
+});

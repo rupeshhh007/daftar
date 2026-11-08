@@ -297,3 +297,18 @@ vault remains an explicit owner-approved transfer; deploying this mode transfers
 Missing role selections fail before creating a queued mission. Owner/account authorization is
 checked again before each role's inference. Existing local single-workspace configuration is
 unchanged, and workspace mode does not enable hosted builds or grant repository access.
+
+## Verified hosted planning rehearsal — 8 November 2026
+
+The owner explicitly moved the selected ChatGPT connection into the protected hosted vault for
+Daftar Team. The transfer helper confirmed import before removing local access; the local
+registration is now disconnected. Manager and Product Manager assignments both retain
+`chatgpt_plan` with `gpt-6.1-sol`. No GitHub credentials were transferred.
+
+Hosted project `7f0ddc12-c89c-4b99-a125-7eba20d82cc3` contains mission
+`b9610429-1fc7-4b8c-93f9-1394941df9d2`, a concise React stopwatch planning request with no
+repository attached. Its queue job succeeded on attempt one. Retained events show Manager then
+Product Manager activity using the selected ChatGPT provider. Plan
+`4d206d27-c03f-4537-bfc5-cbe9fa6f7fd8` has one engineering task and eight acceptance criteria.
+The mission reached AWAITING_APPROVAL; the owner decision was left untouched. No task completion,
+implementation, source inspection, isolated checks, PR or deployment is claimed by this rehearsal.
