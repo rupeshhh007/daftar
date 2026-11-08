@@ -310,5 +310,8 @@ Hosted project `7f0ddc12-c89c-4b99-a125-7eba20d82cc3` contains mission
 repository attached. Its queue job succeeded on attempt one. Retained events show Manager then
 Product Manager activity using the selected ChatGPT provider. Plan
 `4d206d27-c03f-4537-bfc5-cbe9fa6f7fd8` has one engineering task and eight acceptance criteria.
-The mission reached AWAITING_APPROVAL; the owner decision was left untouched. No task completion,
-implementation, source inspection, isolated checks, PR or deployment is claimed by this rehearsal.
+The mission reached AWAITING_APPROVAL without the assistant deciding the approval. The owner
+subsequently approved it at 11:53 UTC; its persisted state is PLAN_APPROVED. The hosted UI still
+shows no build attempt and disabled Autopilot because hosted engineering is not configured.
+No task completion, implementation, source inspection, isolated checks, PR or deployment is
+claimed by this rehearsal.
