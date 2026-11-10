@@ -156,7 +156,9 @@ class PlanningWorker:
                 db,
                 self.worker_id,
                 lease_duration=timedelta(seconds=self._settings.worker_lease_seconds),
-                workspace_id=self._settings.planning_workspace_id,
+                workspace_id=None
+                if self._settings.planning_provider == "workspace"
+                else self._settings.planning_workspace_id,
                 require_chatgpt_policies=self._settings.planning_provider == "workspace",
             )
             if job is None:

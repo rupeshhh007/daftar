@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 import { ProjectSidebar } from "./ProjectSidebar";
 import { CommandPalette } from "./CommandPalette";
 import { ToastStack } from "./ToastStack";
+import { StudioDialog } from "./StudioDialog";
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -19,6 +20,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const resized = () => { if (window.innerWidth >= 768) setMobileMenuOpen(false); };
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, [mobileMenuOpen]);
 
   // Global Cmd+K / Ctrl+K shortcut for CommandPalette
   useEffect(() => {
@@ -43,26 +51,26 @@ export const AppShell: React.FC<AppShellProps> = ({ children, hideSidebar = fals
 
       {/* Mobile Slide-out Drawer */}
       {mobileMenuOpen && !hideSidebar && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <StudioDialog label="Navigation" className="studio-mobile-navigation" onClose={() => setMobileMenuOpen(false)}>
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
+            className="mobile-navigation-backdrop"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-[240px] max-w-[80vw] h-full flex flex-col bg-studio-paper shadow-2xl">
+          <div className="mobile-navigation-panel relative z-10 w-[240px] max-w-[80vw] h-full flex flex-col bg-studio-paper shadow-2xl">
             <div className="absolute top-3 right-3 z-20">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg text-studio-muted hover:text-studio-ink hover:bg-studio-paper"
+                className="p-2 rounded-lg bg-studio-paper text-studio-ink border border-studio-line"
                 aria-label="Close menu"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <ProjectSidebar />
+            <ProjectSidebar mobile />
           </div>
-        </div>
+        </StudioDialog>
       )}
 
       {/* Mobile Hamburger Floating Button */}

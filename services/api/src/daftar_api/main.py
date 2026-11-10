@@ -14,6 +14,7 @@ from daftar_api.codex_runtime import recover_interrupted_runtime
 from daftar_api.config import get_settings
 from daftar_api.errors import RedactAuthCallbackQuery, RequestIdMiddleware, register_error_handlers
 from daftar_api.github_api import router as github_router
+from daftar_api.project_team import router as project_team_router
 from daftar_api.provider_api import router as provider_router
 from daftar_api.provider_pairing import PairingBodyLimit
 from daftar_api.provider_pairing import router as provider_pairing_router
@@ -75,6 +76,7 @@ def create_app() -> FastAPI:
     app.include_router(github_router)
     app.include_router(team_build_router)
     app.include_router(provider_router)
+    app.include_router(project_team_router)
     app.include_router(provider_pairing_router)
     app.include_router(workspace_chat_router)
     app.include_router(assistant_router)

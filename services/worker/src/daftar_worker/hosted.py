@@ -15,12 +15,13 @@ ROLES = {
     "planning": "daftar_worker.cli",
     "source": "daftar_worker.team_build_worker",
     "verification": "daftar_worker.verification_worker",
+    "pipeline": "daftar_worker.pipeline",
 }
 
 
 def service_commands(roles: list[str], port: int) -> list[tuple[str, list[str]]]:
     if not roles or len(set(roles)) != len(roles) or any(r not in {"api", *ROLES} for r in roles):
-        raise ValueError("Select unique api/planning/source/verification roles")
+        raise ValueError("Select unique api/planning/source/verification/pipeline roles")
     if not 1 <= port <= 65535:
         raise ValueError("PORT must be a valid TCP port")
     return [
@@ -84,7 +85,7 @@ def migrate_database(roles: list[str]) -> None:
     from alembic.config import Config
 
     command.upgrade(Config("services/api/alembic.ini"), "head")
-    if "planning" in roles:
+    if "planning" in roles or "pipeline" in roles:
         # Checkpoint tables belong to LangGraph, not the application's Alembic schema.
         # Finish their idempotent setup before starting the API or claiming any jobs.
         subprocess.run(

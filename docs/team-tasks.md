@@ -1,5 +1,23 @@
 # Team task handoff
 
+## Project teams
+
+Authenticated projects have a Team tab. The creator joins automatically. Existing projects
+include current workspace owners and current members already assigned project tasks. Owners
+can add existing workspace members; members can join or leave themselves. Inviting a new
+person uses the existing workspace invitation flow. Assigning a task also joins its assignee
+to that project's team.
+
+Leaving a project releases that person's project tasks, increments their assignment revisions,
+and retains discussions and task history. Removing workspace access also removes their project
+participation through database constraints. Project teams coordinate work; they do not make
+projects private from other members of the same workspace.
+
+Membership mutations serialize with workspace access changes and recheck the acting user's
+current role after acquiring the workspace lock. Composite foreign keys prevent a participant
+from another workspace, including users who belong to both. Migration `2784d0e709ab` is additive
+and includes an index for workspace-member removal.
+
 The mission Tasks view supports human ownership and shared discussions in authenticated team mode.
 These are separate from the plan's agent role and evidence-backed acceptance criteria. Assigning a
 teammate or posting a comment does not mark a criterion complete or launch generation/execution.

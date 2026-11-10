@@ -18,22 +18,25 @@ import { useAuth } from "../context/AuthContext";
 
 export interface ProjectSidebarProps {
   onCollapseChange?: (collapsed: boolean) => void;
+  mobile?: boolean;
 }
 
 export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
   onCollapseChange,
+  mobile = false,
 }) => {
   const auth = useAuth();
   const { pathname, hash } = useLocation();
   const { currentProject, projects, selectProject, previewMode } =
     useProjects();
-  const [collapsed, setCollapsed] = useState(() => {
+  const [storedCollapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem("daftar_sidebar_collapsed") === "true";
     } catch {
       return false;
     }
   });
+  const collapsed = !mobile && storedCollapsed;
   const project = currentProject || projects[0];
   const inProject = pathname.startsWith("/app/projects/");
   const withPreview = (path: string) => {
@@ -90,7 +93,7 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
         <Link to="/" className="studio-wordmark" title="Daftar Home">
           {collapsed ? "d." : "daftar."}
         </Link>
-        <button
+        {!mobile && <button
           type="button"
           className="sidebar-collapse"
           onClick={toggle}
@@ -101,7 +104,7 @@ export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
           ) : (
             <PanelLeftClose size={16} />
           )}
-        </button>
+        </button>}
       </div>
       {auth?.enabled && auth.workspace && !collapsed && (
         <div className="sidebar-switcher sidebar-workspace-switcher">

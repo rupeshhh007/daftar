@@ -711,3 +711,58 @@ def test_conflicting_concurrent_reviews_cannot_overwrite_each_other(
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(decide, [1, 2])) == [200, 409]
+
+
+def test_workspace_source_worker_uses_role_accounts_without_an_operator_default(
+    build_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from cryptography.fernet import Fernet
+    from daftar_api.models import AgentProviderAssignment, ProviderConnection, WorkspaceMember
+
+    settings = get_settings()
+    account, model = settings.planning_account_id, settings.planning_model
+    assert account is not None and model is not None
+    wid = uuid.UUID(build_team[3])
+    with SessionLocal() as db, db.begin():
+        owner = db.scalar(
+            select(WorkspaceMember.user_id).where(
+                WorkspaceMember.workspace_id == wid, WorkspaceMember.role == "owner"
+            )
+        )
+        assert owner is not None
+        db.add(
+            ProviderConnection(
+                id=account,
+                workspace_id=wid,
+                owner_id=owner,
+                provider_id="chatgpt_plan",
+                model=model,
+                label="Hosted fixture",
+                verified_at=datetime.now(UTC),
+            )
+        )
+        db.add(
+            AgentProviderAssignment(
+                workspace_id=wid,
+                role="ENGINEER",
+                revision=1,
+                provider_policy={
+                    "provider_id": "chatgpt_plan",
+                    "account_id": str(account),
+                    "model": model,
+                },
+                updated_by=owner,
+            )
+        )
+    monkeypatch.setenv("DAFTAR_PLANNING_PROVIDER", "workspace")
+    monkeypatch.delenv("DAFTAR_PLANNING_ACCOUNT_ID")
+    monkeypatch.delenv("DAFTAR_PLANNING_MODEL")
+    monkeypatch.setenv("DAFTAR_RUNTIME_CREDENTIAL_BACKEND", "encrypted_database")
+    monkeypatch.setenv("DAFTAR_RUNTIME_PROVIDER_TOKEN_KEY", Fernet.generate_key().decode())
+    get_settings.cache_clear()
+    build = start(build_team)
+    assert TeamBuildWorker().run_once()
+    result = build_team[0].get(f"/api/v1/team-builds/{build['id']}").json()
+    assert result["state"] == "REVIEW" and result["provider_id"] == "chatgpt_plan"
+    assert result["model"] == model

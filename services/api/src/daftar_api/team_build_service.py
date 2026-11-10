@@ -41,7 +41,7 @@ def configured(workspace_id: uuid.UUID) -> bool:
     settings = get_settings()
     return bool(
         settings.team_builds_enabled
-        and settings.planning_provider in {"chatgpt", "claude_subscription"}
+        and settings.planning_provider in {"chatgpt", "claude_subscription", "workspace"}
         and settings.planning_workspace_id == workspace_id
     )
 

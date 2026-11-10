@@ -75,6 +75,7 @@ def test_hosted_worker_routes_two_workspaces_and_leaves_legacy_jobs_untouched(
         settings = Settings(
             _env_file=None,
             planning_provider="workspace",
+            planning_workspace_id=other_workspace,
             runtime_credential_backend="encrypted_database",
             runtime_provider_token_key="fixture-not-used",
             worker_lease_seconds=30,

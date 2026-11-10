@@ -23,6 +23,7 @@ from daftar_api.models import (
     Workspace,
     WorkspaceMember,
 )
+from daftar_api.project_team import enroll
 from daftar_api.schemas import ApiModel, EventPayload
 from daftar_api.team_api import CurrentUser, DbSession
 from daftar_api.team_schemas import MemberResponse
@@ -164,6 +165,8 @@ def assign_task(
         raise ApiError(
             409, "TASK_ASSIGNMENT_CHANGED", "Task ownership changed; refresh and try again"
         )
+    if payload.assigned_user_id is not None:
+        enroll(db, project, payload.assigned_user_id)
     task.assigned_user_id = payload.assigned_user_id
     task.assignment_revision += 1
     append_run_event(

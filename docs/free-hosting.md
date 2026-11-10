@@ -1,5 +1,26 @@
 # Free hosting foundation
 
+## Scoped pipeline option
+
+`DAFTAR_SERVICE_ROLES=api,pipeline` runs the API and one execution process, rather than
+starting separate Python processes for every queue on the small free instance. The pipeline
+polls planning, source generation, isolated verification, independent review and approved
+publication in order. It also serves assistant requests and maintains worker availability
+heartbeats. Each underlying worker retains its own durable jobs, leases and consent checks.
+An unavailable stage is never counted as successful work.
+
+This option requires an explicit `DAFTAR_PLANNING_WORKSPACE_ID` and enabled team builds.
+Source generation and execution remain restricted to that workspace. With planning provider
+`workspace`, planning still uses each requesting workspace's pinned role accounts; the
+execution workspace does not redirect other workspaces onto its provider connection.
+Verification and publication are included only when team execution is enabled. Configure
+and verify the GitHub connection, Engineer/Reviewer role accounts and isolated sandbox first.
+Deploying this code alone neither transfers credentials nor enables those capabilities.
+
+This reduces process duplication; it is not a proven capacity or always-on guarantee.
+Long jobs share the execution loop. Free-service suspension and free sandbox quotas still
+apply, and a real hosted build rehearsal remains required before claiming hosted readiness.
+
 `render.yaml` declares one free Docker web service. `infrastructure/Dockerfile`
 builds the team frontend and Python API together. The API and workspace-routed
 planning roles are enabled by default. Source and verification workers are not enabled. `python -m daftar_worker.hosted --roles api,planning,source --migrate`

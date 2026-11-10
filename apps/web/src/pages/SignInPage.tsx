@@ -23,7 +23,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | "github" | "email">(false);
   const [error, setError] = useState<string | null>(initialError || null);
   const [github, setGithub] = useState(false);
   useEffect(() => {
@@ -51,7 +51,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
   }, []);
   async function signInWithGithub() {
     if (busy) return;
-    setBusy(true);
+    setBusy("github");
     setError(null);
     try {
       const started = await teamApi.githubSignIn(returnTo);
@@ -97,7 +97,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
   async function send(event?: React.FormEvent) {
     event?.preventDefault();
     if (busy || remaining > 0) return;
-    setBusy(true);
+    setBusy("email");
     setError(null);
     try {
       await teamApi.sendCode(email.trim().toLowerCase(), returnTo);
@@ -126,11 +126,11 @@ export function SignInPage({ initialError }: { initialError?: string }) {
           <button
             type="button"
             className="studio-button"
-            disabled={busy}
+            disabled={!!busy}
             onClick={() => void signInWithGithub()}
           >
             <Github size={18} />
-            Continue with GitHub
+            {busy === "github" ? "Opening GitHub…" : "Continue with GitHub"}
           </button>
         )}
         <form onSubmit={(event) => void send(event)} className="team-form">
@@ -142,7 +142,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
             required
             maxLength={320}
             value={email}
-            disabled={sent || busy}
+            disabled={sent || !!busy}
             onChange={(event) => setEmail(event.target.value)}
           />
           {sent && (
@@ -158,10 +158,10 @@ export function SignInPage({ initialError }: { initialError?: string }) {
           {!sent && (
             <button
               className="studio-button studio-button-primary"
-              disabled={busy || remaining > 0}
+              disabled={!!busy || remaining > 0}
               type="submit"
             >
-              {busy ? "Sending…" : "Email sign-in link"}
+              {busy === "email" ? "Sending…" : "Email sign-in link"}
               <ArrowRight size={18} />
             </button>
           )}
@@ -170,7 +170,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
               <button
                 type="button"
                 className="studio-button"
-                disabled={busy}
+                disabled={!!busy}
                 onClick={() => {
                   void auth?.refresh();
                 }}
@@ -181,7 +181,7 @@ export function SignInPage({ initialError }: { initialError?: string }) {
               <button
                 className="subsection-link"
                 type="button"
-                disabled={busy || remaining > 0}
+                disabled={!!busy || remaining > 0}
                 onClick={() => {
                   setSent(false);
                   setError(null);

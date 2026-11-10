@@ -358,7 +358,7 @@ export const DedicatedOfficePage: React.FC = () => {
               <p>{isConnected || previewMode ? activityLabel(selectedAgent.currentActivity) : "Disconnected"}</p>
               {selectedAgent.model && <span>{generationDestination(selectedAgent.providerId)} · {selectedAgent.model}</span>}
               <div className="office-selected-actions"><button type="button" onClick={() => canvasRef.current?.focusOnAgent(selectedAgent.id)}><Target size={15} />Locate</button>
-                {selectedAgent.activeRunId && <Link to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId}#tasks`}>Open agent mission</Link>}
+                {selectedAgent.activeRunId && <Link to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId}${previewMode ? "?preview=true" : ""}#tasks`}>Open agent mission</Link>}
                 <button type="button" onClick={() => { selectAgent(null); canvasRef.current?.resetCamera(); }}>Show whole team</button></div>
             </div>
             <button type="button" className="office-icon-button" aria-label="Close agent details" onClick={() => { selectAgent(null); canvasRef.current?.resetCamera(); }}><X size={18} /></button>

@@ -48,6 +48,8 @@ it("filters the mission desk by the selected agent role", async () => {
 it("keeps sample scenes explicit and makes no live progress requests", () => {
   render(desk({ preview: true }));
   expect(screen.getByRole("status")).toHaveTextContent("Sample mission");
+  expect(screen.getByRole("link", { name: /All missions/ })).toHaveAttribute("href", "/app/projects/project?preview=true#missions");
+  expect(screen.getByRole("link", { name: /Review plan/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}?preview=true`);
   expect(teamBuildApi.progress).not.toHaveBeenCalled();
   expect(autopilotApi.status).not.toHaveBeenCalled();
 });

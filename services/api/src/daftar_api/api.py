@@ -27,7 +27,15 @@ from daftar_api.missions import (
     list_project_runs,
     run_snapshot,
 )
-from daftar_api.models import LOCAL_WORKSPACE_ID, Agent, Job, Project, Run, RunEvent
+from daftar_api.models import (
+    LOCAL_WORKSPACE_ID,
+    Agent,
+    Job,
+    Project,
+    ProjectParticipant,
+    Run,
+    RunEvent,
+)
 from daftar_api.planning_service import decide_approval, list_plan_history
 from daftar_api.schemas import (
     AgentResponse,
@@ -168,6 +176,14 @@ def create_project(payload: ProjectCreate, request: Request, db: DbSession) -> P
             )
         )
     db.add(project)
+    db.flush()
+    identity = getattr(request.state, "identity", None)
+    if identity is not None:
+        db.add(
+            ProjectParticipant(
+                project_id=project.id, workspace_id=project.workspace_id, user_id=identity.user_id
+            )
+        )
     db.commit()
     db.refresh(project)
     return project

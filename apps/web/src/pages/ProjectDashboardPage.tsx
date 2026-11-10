@@ -13,6 +13,7 @@ import { api } from "../api/client";
 import { RepositoryBrowser } from "../components/RepositoryBrowser";
 import { useAuth } from "../context/AuthContext";
 import { ProjectReferenceIndex } from "../components/ProjectReferenceIndex";
+import { ProjectTeamPanel } from "../components/ProjectTeamPanel";
 import { ProjectSettingsSheet } from "../components/ProjectSettingsSheet";
 import { SubsectionArt } from "../components/SubsectionArt";
 import { AgentDetailsPanel } from "../components/AgentDetailsPanel";
@@ -42,7 +43,7 @@ export const ProjectDashboardPage: React.FC = () => {
   const { runSnapshot, events, isApprovalPending, selectedAgentId, setActiveRunId } = useOffice();
 
   const [activeTab, setActiveTab] = useState<
-    "overview" | "missions" | "agents" | "activity" | "files" | "settings"
+    "overview" | "missions" | "agents" | "activity" | "files" | "settings" | "team"
   >("overview");
 
   const tabStrip = useRef<HTMLDivElement>(null);
@@ -143,6 +144,10 @@ export const ProjectDashboardPage: React.FC = () => {
   // Sync hash routing if user clicked sidebar links like #missions, #agents, #files, #activity
   useEffect(() => {
     const hash = location.hash.replace("#", "");
+    if (hash === "team" && (!auth?.enabled || previewMode)) {
+      setActiveTab("overview");
+      return;
+    }
     if (
       [
         "overview",
@@ -151,13 +156,14 @@ export const ProjectDashboardPage: React.FC = () => {
         "activity",
         "files",
         "settings",
+        "team",
       ].includes(hash)
     ) {
       setActiveTab(hash as typeof activeTab);
     } else if (!hash || hash === "composer") {
       setActiveTab("overview");
     }
-  }, [location.hash]);
+  }, [location.hash, auth?.enabled, previewMode]);
 
   useEffect(() => {
     if (location.hash !== "#composer" || activeTab !== "overview") return;
@@ -391,6 +397,8 @@ export const ProjectDashboardPage: React.FC = () => {
           >
             Files
           </button>
+          {auth?.enabled && !previewMode && <button type="button" aria-pressed={activeTab === "team"} onClick={() => selectTab("team")}
+            className={`pb-3 font-medium transition-colors whitespace-nowrap ${activeTab === "team" ? "text-studio-ink border-b-2 border-studio-ink font-bold" : "text-studio-muted hover:text-studio-ink"}`}>Team</button>}
           <button
             type="button"
             aria-pressed={activeTab === "settings"}
@@ -988,6 +996,7 @@ export const ProjectDashboardPage: React.FC = () => {
         ) : (
           <ProjectReferenceIndex />
         ))}
+      {activeTab === "team" && auth?.enabled && !previewMode && <ProjectTeamPanel key={effectiveProjectId} projectId={effectiveProjectId} />}
       {activeTab === "settings" && (
         <ProjectSettingsSheet project={currentProject} />
       )}

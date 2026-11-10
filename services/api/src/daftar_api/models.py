@@ -10,6 +10,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
@@ -125,7 +126,10 @@ class SignInAttempt(TimestampMixin, Base):
 
 class Project(TimestampMixin, Base):
     __tablename__ = "projects"
-    __table_args__ = (Index("ix_projects_workspace_created", "workspace_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_projects_workspace_created", "workspace_id", "created_at"),
+        UniqueConstraint("id", "workspace_id", name="uq_projects_id_workspace"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     workspace_id: Mapped[uuid.UUID] = mapped_column(
@@ -141,6 +145,28 @@ class Project(TimestampMixin, Base):
         back_populates="project", cascade="all, delete-orphan", order_by="Agent.created_at"
     )
     runs: Mapped[list[Run]] = relationship(back_populates="project")
+
+
+class ProjectParticipant(TimestampMixin, Base):
+    __tablename__ = "project_participants"
+    __table_args__ = (
+        Index("ix_project_participants_workspace_user", "workspace_id", "user_id"),
+        ForeignKeyConstraint(
+            ["project_id", "workspace_id"],
+            ["projects.id", "projects.workspace_id"],
+            ondelete="CASCADE",
+            name="fk_project_participants_project_workspace",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["workspace_members.workspace_id", "workspace_members.user_id"],
+            ondelete="CASCADE",
+            name="fk_project_participants_workspace_member",
+        ),
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
 
 
 class GitHubConnection(TimestampMixin, Base):

@@ -125,6 +125,21 @@ describe("Team accounts", () => {
     expect(start).toHaveBeenCalledWith("/app");
   });
 
+  it("labels the active sign-in method and recovers after a GitHub failure", async () => {
+    vi.mocked(teamApi.session).mockResolvedValue({ mode: "hosted", user: null, workspaces: [] });
+    vi.mocked(teamApi.signInOptions).mockResolvedValue({ github: true });
+    let fail!: (error: Error) => void;
+    vi.spyOn(teamApi, "githubSignIn").mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
+    expect(screen.getByRole("button", { name: "Opening GitHub…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Email sign-in link" })).toBeDisabled();
+    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
+    await act(async () => fail(new Error("Sign-in unavailable")));
+    expect(screen.getByRole("alert")).toHaveTextContent("Sign-in unavailable");
+    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeEnabled();
+  });
+
   it("honors email retry limits across remounts while keeping GitHub sign-in available", async () => {
     vi.mocked(teamApi.session).mockResolvedValue({
       mode: "hosted",

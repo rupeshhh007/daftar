@@ -39,10 +39,11 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
     void refresh();
     return () => { alive = false; clearTimeout(timer); };
   }, [plan?.id, connected, preview]);
-  const href = `/app/projects/${projectId}/missions/${snapshot?.run.id}`;
+  const projectHref = `/app/projects/${projectId}${preview ? "?preview=true" : ""}`;
+  const href = `/app/projects/${projectId}/missions/${snapshot?.run.id}${preview ? "?preview=true" : ""}`;
   if (!snapshot) return <section className="office-mission-desk">
     <h2>No mission selected</h2>
-    <Link className="office-primary" to={`/app/projects/${projectId}#missions`}>Choose a mission <ArrowUpRight size={18} /></Link>
+    <Link className="office-primary" to={`${projectHref}#missions`}>Choose a mission <ArrowUpRight size={18} /></Link>
   </section>;
   const currentData = data?.progress.plan_id === plan?.id ? data : null;
   const latest = currentData?.status.latest;
@@ -61,7 +62,7 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
     : latest?.state === "CANCELLED" ? "Stopped"
     : snapshot.run.state === "PLAN_APPROVED" ? "Plan approved" : snapshot.run.state.toLowerCase().replaceAll("_", " ");
   return <section className="office-mission-desk" aria-label="Mission desk">
-    <div className="office-section-line"><span>Mission</span><Link to={`/app/projects/${projectId}#missions`}>All missions <ArrowUpRight size={14} /></Link></div>
+    <div className="office-section-line"><span>Mission</span><Link to={`${projectHref}#missions`}>All missions <ArrowUpRight size={14} /></Link></div>
     <h2>{snapshot.run.title || snapshot.run.request_text.split("\n").find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 120) || "Mission"}</h2>
     <div className={`office-mission-state${!connected || error ? " is-offline" : ""}`} role="status">
       {!connected || error ? <AlertCircle size={17} /> : <Circle size={15} />}

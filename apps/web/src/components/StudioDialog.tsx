@@ -4,6 +4,7 @@ interface StudioDialogProps {
   label: string;
   onClose: () => void;
   busy?: boolean;
+  className?: string;
   children: ReactNode;
 }
 
@@ -12,6 +13,7 @@ export function StudioDialog({
   label,
   onClose,
   busy = false,
+  className = "",
   children,
 }: StudioDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,7 +36,7 @@ export function StudioDialog({
       ref={dialog}
       aria-label={label}
       aria-busy={busy || undefined}
-      className="studio-modal"
+      className={className || "studio-modal"}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onClose();

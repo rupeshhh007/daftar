@@ -1,5 +1,31 @@
 # Daftar pilot readiness
 
+## Integration checkpoint — 10 November 2026
+
+Project teams now have a persisted roster, owner add/remove, self-join/leave and assignment
+enrollment. Membership changes retain discussions and release tasks with revisioned events.
+Composite workspace constraints and authorization-race regressions cover cross-workspace and
+revoked-member writes. This is project coordination, not private project access control.
+
+The scoped hosted pipeline can supervise planning, source, checks, review, assistant and
+approved publication without a separate Python process per stage. It retains existing
+consent and evidence gates; installing it does not activate hosted execution. GitHub and
+sandbox configuration, role selection and a live hosted execution rehearsal remain required.
+
+UI verification found and fixed misleading sign-in pending labels, mobile navigation focus
+escape, overlapping mobile collapse controls and Office sample links losing preview mode.
+Native navigation now contains keyboard focus, closes with Escape and returns focus to its
+opener. Project-team loading/error states, failed writes, permissions and stale responses
+have component tests. Browser checks exercised the explicitly labeled sample dashboard and
+Office; those fixtures are not live agent evidence.
+
+The integrated backend suite passed 440 tests, with the two opt-in provider/browser sandbox
+tests skipped. The web suite passed 236 tests, plus 11 Office tests. Python/TypeScript checks,
+lint, contracts generation and the production build passed. The additive migration passed
+down/up and schema-drift checks against the disposable test database. Existing large bundle
+and React Router future-version warnings remain. These results do not establish a completed
+hosted mission or a real two-person team rehearsal.
+
 Daftar is an owner-controlled engineering workspace, with a dashboard and Office
 showing the same persisted mission, specialist, review and check records.
 A generated patch is a proposal. Task ticks require retained review evidence;
