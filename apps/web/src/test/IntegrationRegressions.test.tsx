@@ -256,16 +256,15 @@ describe("Integration Regressions: Review Comment Verification", () => {
       });
 
       // The model selector pill shows the conversation's model (gpt-5-mini)
-      const modelPickerButton = screen.getByTitle(
-        /Locked to gpt-5-mini for this conversation/i,
-      );
-      expect(modelPickerButton).toBeInTheDocument();
+      const modelPickerButton = screen.getByRole("combobox", { name: "Conversation model" });
+      expect(modelPickerButton).toHaveAttribute("title", "Locked to gpt-5-mini for this conversation");
+      await waitFor(() => expect(modelPickerButton).toHaveTextContent("GPT-5 Mini"));
 
       // Click to open model picker dropdown
       fireEvent.click(modelPickerButton);
 
       // Click a different model (GPT-5.2 Codex)
-      const otherModelOption = screen.getByText("GPT-5.2 Codex");
+      const otherModelOption = await screen.findByRole("option", { name: "GPT-5.2 Codex" });
       fireEvent.click(otherModelOption);
 
       // Modal prompt appears
