@@ -63,17 +63,17 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
   };
 
   return (
-    <div className="border border-[#282e42] bg-[#0c0e14] rounded-lg p-3 space-y-2 font-sans select-none shadow-xl">
-      <div className="flex items-center justify-between pb-1.5 border-b border-[#1e2333]">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-[#edebe6]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#d2f832]" />
-          <span>Office Map (Real-Time)</span>
+    <div className="border border-studio-line bg-studio-paper rounded-lg p-3 space-y-2 font-sans select-none shadow-xl">
+      <div className="flex items-center justify-between pb-1.5 border-b border-studio-line">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-studio-ink">
+          <span className="w-1.5 h-1.5 rounded-full bg-studio-yellow" />
+          <span>Office map</span>
         </div>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="text-[#5a627a] hover:text-white transition-colors p-0.5"
+            className="text-studio-muted hover:text-studio-ink transition-colors p-0.5"
             title="Close mini-map"
           >
             <X className="w-3.5 h-3.5" />
@@ -82,7 +82,7 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
       </div>
 
       {/* Blueprint Mini-Map Canvas bound to live room coordinates */}
-      <div className="relative w-full h-36 bg-[#10131d] border border-[#222738] rounded overflow-hidden">
+      <div className="relative w-full h-36 bg-studio-paper border border-studio-line rounded overflow-hidden">
         <svg
           ref={svgRef}
           data-testid="minimap-svg"
@@ -92,7 +92,7 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
           style={{ shapeRendering: "crispEdges" }}
         >
           {/* Subtle architectural grid */}
-          <g stroke="#1a2030" strokeWidth="0.5">
+          <g stroke="#bab7a4" strokeWidth="0.5">
             <line x1="0" y1="28" x2={mapW} y2="28" />
             <line x1="0" y1="56" x2={mapW} y2="56" />
             <line x1="0" y1="84" x2={mapW} y2="84" />
@@ -161,7 +161,7 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
                   cy={my}
                   r={isSelected ? 4 : 3}
                   fill={color}
-                  stroke="#0c0e14"
+                  stroke="#f5f1df"
                   strokeWidth={1}
                 />
               </g>
@@ -184,7 +184,7 @@ export const OfficeMiniMap: React.FC<OfficeMiniMapProps> = ({
         </svg>
 
         {/* Live Viewport & Coordinates Info */}
-        <div className="absolute bottom-1 right-2 text-[9px] font-mono text-[#d2f832] font-semibold bg-[#0c0e14]/80 px-1.5 py-0.5 rounded border border-[#222738]/60">
+        <div className="absolute bottom-1 right-2 text-[9px] font-mono text-studio-blue font-semibold bg-studio-paper/80 px-1.5 py-0.5 rounded border border-studio-line/60">
           Viewport: {zoomLabel}
         </div>
       </div>

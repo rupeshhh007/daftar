@@ -18,11 +18,11 @@ export const EventConnectionStatus: React.FC<EventConnectionStatusProps> = ({
   if (status === "connecting") {
     label = "Connecting";
     dotColor = "bg-sky-400";
-    textColor = "text-sky-400";
+    textColor = "text-sky-700";
   } else if (status === "reconnecting") {
     label = "Reconnecting";
     dotColor = "bg-amber-400";
-    textColor = "text-amber-400";
+    textColor = "text-amber-700";
   } else if (status === "disconnected") {
     label = "Offline";
     dotColor = "bg-zinc-500";
@@ -31,7 +31,7 @@ export const EventConnectionStatus: React.FC<EventConnectionStatusProps> = ({
   } else if (status === "preview_mode") {
     label = "Contract Fixture";
     dotColor = "bg-purple-400";
-    textColor = "text-purple-400";
+    textColor = "text-purple-700";
     pulse = false;
   }
 

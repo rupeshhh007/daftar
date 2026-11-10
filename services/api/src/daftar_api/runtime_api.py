@@ -10,10 +10,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from daftar_api.build_context import approved_build_context
 from daftar_api.chat_runtime import chat_runtime, create_message_pair
 from daftar_api.codex_runtime import append_coding_event, coding_runtime
 from daftar_api.config import get_settings
@@ -21,14 +22,23 @@ from daftar_api.db import SessionLocal, get_db
 from daftar_api.domain import (
     CodingEventType,
     CodingSessionState,
+    ExecutionRequestState,
     RuntimeAccountState,
     ToolApprovalState,
 )
 from daftar_api.errors import ApiError
+from daftar_api.execution_service import (
+    capability_set_fingerprint,
+    confirm_execution_request,
+    create_execution_request,
+    lock_execution_slot,
+)
+from daftar_api.executors import executor_registry
 from daftar_api.models import (
     ChatConversation,
     CodingEvent,
     CodingSession,
+    ExecutionRequest,
     RepositoryRegistration,
     RuntimeAccount,
     ToolApproval,
@@ -52,6 +62,13 @@ from daftar_api.runtime_schemas import (
     ConversationListResponse,
     ConversationRename,
     ConversationResponse,
+    ExecutionConfirmation,
+    ExecutionConfirmationResponse,
+    ExecutionEvidenceResponse,
+    ExecutionRecommendationCreate,
+    ExecutionRequestResponse,
+    ExecutorCapabilityResponse,
+    ExecutorListResponse,
     LocalSessionResponse,
     ModelChoice,
     ModelListResponse,
@@ -73,8 +90,13 @@ from daftar_api.runtime_security import (
     require_runtime_session,
     require_trusted_origin,
 )
+from daftar_api.team_access import require_local_runtime
 
-router = APIRouter(prefix="/api/v1/runtime", tags=["subscription-runtime"])
+router = APIRouter(
+    prefix="/api/v1/runtime",
+    tags=["subscription-runtime"],
+    dependencies=[Depends(require_local_runtime)],
+)
 DbSession = Annotated[Session, Depends(get_db)]
 WriteSession = Annotated[LocalSession, Depends(require_runtime_session)]
 ReadSession = Annotated[LocalSession, Depends(require_runtime_read_session)]
@@ -96,6 +118,19 @@ def _repository_response(repository: RepositoryRegistration) -> RepositoryRespon
             "created_at": repository.created_at,
         }
     )
+
+
+def _codex_authenticated(db: Session) -> bool:
+    account = db.scalar(select(RuntimeAccount).where(RuntimeAccount.active.is_(True)))
+    return bool(
+        account
+        and account.state == RuntimeAccountState.CONNECTED.value
+        and REQUIRED_SCOPE in account.scopes
+    )
+
+
+def _execution_request_response(item: ExecutionRequest) -> ExecutionRequestResponse:
+    return ExecutionRequestResponse.model_validate(item)
 
 
 @router.post("/session", response_model=LocalSessionResponse)
@@ -141,6 +176,27 @@ async def capabilities(_session: ReadSession) -> RuntimeCapabilitiesResponse:
             ),
         ],
     )
+
+
+@router.get("/executors", response_model=ExecutorListResponse)
+async def list_executors(db: DbSession, _session: ReadSession) -> ExecutorListResponse:
+    capabilities = await executor_registry.list(codex_authenticated=_codex_authenticated(db))
+    return ExecutorListResponse(
+        items=[
+            ExecutorCapabilityResponse.model_validate(item, from_attributes=True)
+            for item in capabilities
+        ]
+    )
+
+
+@router.get("/executors/{provider_id}", response_model=ExecutorCapabilityResponse)
+async def get_executor(
+    provider_id: str, db: DbSession, _session: ReadSession
+) -> ExecutorCapabilityResponse:
+    capability = await executor_registry.get(
+        provider_id, codex_authenticated=_codex_authenticated(db)
+    )
+    return ExecutorCapabilityResponse.model_validate(capability, from_attributes=True)
 
 
 @router.get("/connection", response_model=ConnectionStatusResponse)
@@ -351,6 +407,155 @@ def remove_repository(repository_id: uuid.UUID, db: DbSession, _session: WriteSe
     return Response(status_code=204)
 
 
+@router.post("/execution-recommendations", response_model=ExecutionRequestResponse, status_code=201)
+async def recommend_execution(
+    payload: ExecutionRecommendationCreate, db: DbSession, _session: WriteSession
+) -> ExecutionRequestResponse:
+    repository = db.get(RepositoryRegistration, payload.repository_id)
+    if repository is None:
+        raise ApiError(404, "REPOSITORY_NOT_FOUND", "Repository was not found")
+    executor_capabilities = await executor_registry.list(
+        codex_authenticated=_codex_authenticated(db)
+    )
+    with db.begin_nested():
+        request = create_execution_request(
+            db,
+            repository=repository,
+            task=payload.task,
+            mode=payload.mode,
+            preferred_provider=payload.preferred_provider,
+            capabilities=executor_capabilities,
+        )
+    db.commit()
+    return _execution_request_response(request)
+
+
+@router.get("/execution-requests/{request_id}", response_model=ExecutionRequestResponse)
+def get_execution_request(
+    request_id: uuid.UUID, db: DbSession, _session: ReadSession
+) -> ExecutionRequestResponse:
+    request = db.get(ExecutionRequest, request_id)
+    if request is None:
+        raise ApiError(404, "EXECUTION_REQUEST_NOT_FOUND", "Execution request was not found")
+    return _execution_request_response(request)
+
+
+@router.post("/execution-requests/{request_id}/cancel", response_model=ExecutionRequestResponse)
+def cancel_execution_request(
+    request_id: uuid.UUID, db: DbSession, _session: WriteSession
+) -> ExecutionRequestResponse:
+    db.rollback()
+    with db.begin():
+        request = db.scalar(
+            select(ExecutionRequest).where(ExecutionRequest.id == request_id).with_for_update()
+        )
+        if request is None:
+            raise ApiError(404, "EXECUTION_REQUEST_NOT_FOUND", "Execution request was not found")
+        if request.state == ExecutionRequestState.CONFIRMED.value:
+            raise ApiError(
+                409,
+                "EXECUTION_ALREADY_CONFIRMED",
+                "Cancel the created coding session instead",
+            )
+        request.state = ExecutionRequestState.CANCELLED.value
+    return _execution_request_response(request)
+
+
+@router.post(
+    "/execution-requests/{request_id}/confirm",
+    response_model=ExecutionConfirmationResponse,
+    status_code=202,
+)
+async def confirm_execution(
+    request_id: uuid.UUID,
+    payload: ExecutionConfirmation,
+    db: DbSession,
+    _session: WriteSession,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
+) -> ExecutionConfirmationResponse:
+    authenticated = _codex_authenticated(db)
+    current_capabilities = await executor_registry.list(codex_authenticated=authenticated)
+    provider = next(
+        (item for item in current_capabilities if item.provider_id == payload.provider_id), None
+    )
+    if provider is None:
+        raise ApiError(404, "EXECUTOR_NOT_FOUND", "Executor was not found")
+    if provider.provider_id != "codex":
+        raise ApiError(
+            409,
+            "PROVIDER_UNAVAILABLE",
+            "Antigravity launch is disabled until authentication and safety are verifiable",
+        )
+    if payload.max_duration_seconds > get_settings().runtime_session_duration_seconds:
+        raise ApiError(
+            409,
+            "EXECUTION_LIMIT_EXCEEDS_POLICY",
+            "Requested duration exceeds the configured runtime limit",
+        )
+    db.rollback()
+    with db.begin():
+        request, coding_session, replay = confirm_execution_request(
+            db,
+            request_id=request_id,
+            provider=provider,
+            model=payload.model,
+            max_duration_seconds=payload.max_duration_seconds,
+            supplied_fingerprint=payload.capability_fingerprint,
+            current_fingerprint=capability_set_fingerprint(current_capabilities),
+            idempotency_key=idempotency_key,
+        )
+        session_id = coding_session.id
+    if not replay:
+        coding_runtime.launch(session_id)
+    return ExecutionConfirmationResponse(
+        request=_execution_request_response(request),
+        session=CodingSessionResponse.model_validate(coding_session),
+        idempotent_replay=replay,
+    )
+
+
+@router.post(
+    "/coding-sessions/{session_id}/handoff-recommendations",
+    response_model=ExecutionRequestResponse,
+    status_code=201,
+)
+async def recommend_handoff(
+    session_id: uuid.UUID,
+    db: DbSession,
+    _session: WriteSession,
+) -> ExecutionRequestResponse:
+    source = db.get(CodingSession, session_id)
+    if source is None:
+        raise ApiError(404, "CODING_SESSION_NOT_FOUND", "Coding session was not found")
+    if source.state not in {
+        CodingSessionState.COMPLETED.value,
+        CodingSessionState.FAILED.value,
+        CodingSessionState.CANCELLED.value,
+    }:
+        raise ApiError(409, "HANDOFF_SOURCE_ACTIVE", "Stop the source session before a handoff")
+    executor_capabilities = await executor_registry.list(
+        codex_authenticated=_codex_authenticated(db)
+    )
+    alternatives = [
+        item for item in executor_capabilities if item.provider_id != source.provider_id
+    ]
+    db.rollback()
+    with db.begin():
+        repository = db.get(RepositoryRegistration, source.repository_id)
+        assert repository is not None
+        request = create_execution_request(
+            db,
+            repository=repository,
+            task=source.task,
+            mode=source.mode,
+            preferred_provider=None,
+            capabilities=alternatives,
+            fingerprint_capabilities=executor_capabilities,
+            parent_session_id=source.id,
+        )
+    return _execution_request_response(request)
+
+
 @router.post("/coding-sessions", response_model=CodingSessionResponse, status_code=202)
 async def create_coding_session(
     payload: CodingSessionCreate, db: DbSession, _session: WriteSession
@@ -358,30 +563,20 @@ async def create_coding_session(
     if shutil.which(get_settings().runtime_codex_binary) is None:
         raise ApiError(503, "CODEX_BINARY_UNAVAILABLE", "Install the official Codex CLI")
     with db.begin():
-        db.execute(text("SELECT pg_advisory_xact_lock(hashtext('daftar-coding-runtime'))"))
-        active_count = db.scalar(
-            select(CodingSession.id)
-            .where(CodingSession.state.in_(["CREATED", "RUNNING", "WAITING_FOR_APPROVAL"]))
-            .limit(1)
-        )
-        if active_count is not None:
-            raise ApiError(
-                409, "CODING_CONCURRENCY_LIMIT", "Only one coding session may run at a time"
-            )
-        repository = db.get(RepositoryRegistration, payload.repository_id)
-        if repository is None:
-            raise ApiError(404, "REPOSITORY_NOT_FOUND", "Repository was not found")
-        if payload.mode == "workspace_write" and repository.write_approved_at is None:
-            raise ApiError(
-                403,
-                "REPOSITORY_WRITE_NOT_APPROVED",
-                "Run the local approve-repository command before enabling writes",
-            )
+        repository = lock_execution_slot(db, payload.repository_id, mode=payload.mode)
+        source_run_id = None
+        task = payload.task
+        if payload.source_plan_id is not None:
+            source_run_id, task = approved_build_context(db, payload.source_plan_id, task)
         coding_session = CodingSession(
             repository_id=repository.id,
-            task=payload.task,
+            source_run_id=source_run_id,
+            source_plan_id=payload.source_plan_id,
+            task=task,
             model=payload.model,
             mode=payload.mode,
+            provider_id="codex",
+            max_duration_seconds=get_settings().runtime_session_duration_seconds,
             state=CodingSessionState.CREATED.value,
         )
         db.add(coding_session)
@@ -399,6 +594,51 @@ def get_coding_session(
     if coding_session is None:
         raise ApiError(404, "CODING_SESSION_NOT_FOUND", "Coding session was not found")
     return coding_session
+
+
+@router.get("/coding-sessions/{session_id}/evidence", response_model=ExecutionEvidenceResponse)
+def get_execution_evidence(
+    session_id: uuid.UUID, db: DbSession, _session: ReadSession
+) -> ExecutionEvidenceResponse:
+    coding_session = db.get(CodingSession, session_id)
+    if coding_session is None:
+        raise ApiError(404, "CODING_SESSION_NOT_FOUND", "Coding session was not found")
+    events = db.scalars(
+        select(CodingEvent).where(CodingEvent.session_id == session_id).order_by(CodingEvent.seq)
+    ).all()
+    commands = sum(item.event_type == CodingEventType.COMMAND_COMPLETED.value for item in events)
+    tests = sum(item.event_type == CodingEventType.TEST_COMPLETED.value for item in events)
+    approvals = sum(item.event_type == CodingEventType.APPROVAL_RESOLVED.value for item in events)
+    errors = [
+        str(item.payload.get("error_code"))
+        for item in events
+        if item.event_type == CodingEventType.SESSION_FAILED.value
+        and item.payload.get("error_code")
+    ]
+    terminal = coding_session.state in {
+        CodingSessionState.COMPLETED.value,
+        CodingSessionState.FAILED.value,
+        CodingSessionState.CANCELLED.value,
+    }
+    checks = ["session_terminal" if terminal else "session_active"]
+    if coding_session.diff_stat is not None:
+        checks.append("git_evidence_retained")
+    if tests:
+        checks.append("test_events_observed")
+    return ExecutionEvidenceResponse(
+        session_id=coding_session.id,
+        provider_id=coding_session.provider_id,
+        terminal_state=CodingSessionState(coding_session.state),
+        changed_files_manifest=coding_session.diff_stat,
+        diff_text=coding_session.diff_text,
+        final_message=coding_session.final_message,
+        commands_observed=commands,
+        tests_observed=tests,
+        approvals_observed=approvals,
+        provider_errors=errors,
+        deterministic_checks=checks,
+        evidence_complete=terminal and coding_session.diff_stat is not None,
+    )
 
 
 def _load_coding_events(session_id: uuid.UUID, after_seq: int) -> list[CodingEventResponse]:

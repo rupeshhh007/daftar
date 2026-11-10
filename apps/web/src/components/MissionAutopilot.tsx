@@ -1,0 +1,181 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Code2, ShieldCheck, GitPullRequest, ArrowUpRight } from "lucide-react";
+import { autopilotApi, type AutopilotStatus } from "../api/autopilotClient";
+import { generationDestination } from "../api/providerIdentity";
+import { teamBuildApi, type TeamBuild } from "../api/teamBuildClient";
+import { useAuth } from "../context/AuthContext";
+import { StudioDialog } from "./StudioDialog";
+import { PublicationPanel } from "./PublicationPanel";
+import { VerificationPanel } from "./VerificationPanel";
+import { EngineeringTeam } from "./EngineeringTeam";
+
+const DiffViewer = lazy(() => import("./DiffViewer").then(module => ({ default: module.DiffViewer })));
+const noop = () => {};
+const active = (state?: string) => state === "BUILDING" || state === "CHECKING";
+
+export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId: string; missionId: string; onOpenTasks?: () => void; onOpenReview?: () => void }) {
+  const auth = useAuth();
+  const owner = auth?.workspace?.role === "owner";
+  const [status, setStatus] = useState<AutopilotStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState(false);
+  const [resumeBuildId, setResumeBuildId] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [budget, setBudget] = useState(2);
+  const [parallelTasks, setParallelTasks] = useState(true);
+  const [view, setView] = useState<"changes" | "checks" | "publish">("checks");
+  const [selectedBuild, setSelectedBuild] = useState<string | null>(null);
+  const showPatch = view === "changes";
+  const [patch, setPatch] = useState<TeamBuild | null>(null);
+  const key = useRef(crypto.randomUUID());
+  const scope = useRef(0);
+  const latest = status?.latest;
+  const attempt = latest?.attempts.find(item => item.build_id === selectedBuild) || latest?.attempts[latest.attempts.length - 1];
+  const readyForDecision = latest?.state === "REVIEW" && attempt === latest.attempts.at(-1)
+    && attempt?.verification_state === "PASSED" && attempt.review?.state === "COMPLETED"
+    && attempt.review.assessment?.verdict === "PASS";
+  const reviewSummary = attempt?.review?.assessment?.summary || "";
+  const reviewLead = reviewSummary.split(/(?<=[.!?])\s+/)[0];
+  useEffect(() => { setSelectedBuild(null); }, [latest?.id]);
+  useEffect(() => {
+    setStatus(null); setDialog(false); setConsent(false); setView("checks"); setPatch(null); setResumeBuildId(null);
+  }, [planId, auth?.workspace?.id]);
+  useEffect(() => {
+    let mounted = true;
+    const request = ++scope.current;
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const value = await autopilotApi.status(planId);
+        if (!mounted || request !== scope.current) return;
+        setStatus(value); setError(null);
+        if (active(value.latest?.state)) timer = setTimeout(() => void load(), 2500);
+      } catch (cause) {
+        if (mounted && request === scope.current) {
+          setError(cause instanceof Error ? cause.message : "Mission connection lost.");
+          if (cause instanceof TypeError) timer = setTimeout(() => void load(), 5000);
+        }
+      }
+    }
+    void load();
+    return () => { mounted = false; scope.current++; clearTimeout(timer); };
+  }, [planId, reload, auth?.workspace?.id]);
+  useEffect(() => {
+    const refresh = () => setReload(value => value + 1);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
+  useEffect(() => {
+    setPatch(null);
+    if ((!showPatch && !readyForDecision) || !attempt || attempt.build_state !== "REVIEW") return;
+    let mounted = true;
+    void teamBuildApi.get(attempt.build_id).then(value => { if (mounted) setPatch(value); })
+      .catch(cause => { if (mounted) setError(cause instanceof Error ? cause.message : "Couldn’t load changes."); });
+    return () => { mounted = false; };
+  }, [attempt?.build_id, attempt?.build_state, showPatch, readyForDecision]);
+  function prepareStart(retained: string | null = null) {
+    if (retained !== resumeBuildId) key.current = crypto.randomUUID();
+    setResumeBuildId(retained); setConsent(false); setDialog(true);
+  }
+  async function start() {
+    if (!consent || busy) return;
+    const request = scope.current;
+    setBusy(true); setError(null);
+    try {
+      const value = resumeBuildId
+        ? await autopilotApi.resume(resumeBuildId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks, status?.reviewer_provider_id ?? undefined)
+        : await autopilotApi.start(planId, key.current, budget, status?.provider_id || "chatgpt_plan", status?.execution_backend || "vercel", parallelTasks, status?.reviewer_provider_id ?? undefined);
+      key.current = crypto.randomUUID();
+      if (request === scope.current) { setStatus(current => current ? { ...current, latest: value } : current); setDialog(false); setConsent(false); setReload(v => v + 1); }
+    } catch (cause) { if (request === scope.current) setError(cause instanceof Error ? cause.message : "Couldn’t start the mission."); }
+    finally { setBusy(false); }
+  }
+  async function stop() {
+    if (!latest || busy) return;
+    const request = scope.current;
+    setBusy(true); setError(null);
+    try {
+      const value = await autopilotApi.stop(planId, latest.id);
+      if (request === scope.current) { setStatus(current => current ? { ...current, latest: value } : current); setReload(v => v + 1); }
+    } catch (cause) { if (request === scope.current) setError(cause instanceof Error ? cause.message : "Couldn’t stop the mission."); }
+    finally { setBusy(false); }
+  }
+  async function retryReview() {
+    if (!latest || busy) return;
+    const request = scope.current;
+    setBusy(true); setError(null);
+    try {
+      const value = await autopilotApi.retryReview(planId, latest.id);
+      if (request === scope.current) {
+        setStatus(current => current ? { ...current, latest: value } : current);
+        setReload(value => value + 1);
+      }
+    } catch (cause) {
+      if (request === scope.current) setError(cause instanceof Error ? cause.message : "Couldn’t retry review.");
+    } finally { setBusy(false); }
+  }
+  return <section className={`mission-autopilot${readyForDecision ? " is-ready" : ""}`} aria-label="Mission autopilot">
+    <header><h2>Autopilot</h2><span role="status">{readyForDecision ? "Ready for your decision" : (latest?.phase.startsWith("Reviewer:") ? "Independent review needs input" : latest?.phase.replace("in 1 attempts", "in 1 attempt")) || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
+      {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <><button className="studio-button studio-button-primary" disabled={!status?.configured || !status.worker_online || busy} onClick={() => prepareStart()}>{latest ? "Run again" : "Start"}</button>{status?.retained_build && <button className="studio-button" disabled={!status.configured || !status.worker_online || busy} onClick={() => prepareStart(status.retained_build!.id)}>Use retained patch</button>}</>)}
+    </header>
+    {error && <p role="alert">{error} <button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh mission</button></p>}
+    {!!attempt?.tasks?.length && (readyForDecision ? <details className="mission-agent-history"><summary>{attempt.tasks.length} {attempt.tasks.length === 1 ? "engineer" : "engineers"}</summary><EngineeringTeam tasks={attempt.tasks} /></details> : <EngineeringTeam tasks={attempt.tasks} />)}
+    {readyForDecision && patch?.id === attempt?.build_id && <section className="verification-panel" aria-label="Delivery summary">
+      <p>{reviewLead}</p>
+      {reviewLead !== reviewSummary && <details className="mission-review-details"><summary>Review details</summary><p>{reviewSummary}</p></details>}
+      <ul>{patch.changes.map(change => <li key={change.path}><code>{change.path}</code></li>)}</ul>
+      {owner && view !== "publish" && <button className="studio-button studio-button-primary" onClick={() => setView("publish")}>Review draft PR <ArrowUpRight size={16} /></button>}
+    </section>}
+    <div className="mission-stagebar" role="group" aria-label="Work sections">
+      <button aria-pressed={view === "changes"} onClick={() => setView("changes")}><Code2 size={22} /><strong>Changes</strong><span>{attempt ? attempt.build_state === "REVIEW" ? "Ready" : attempt.build_state.toLowerCase() : "Pending"}</span></button>
+      <button aria-pressed={view === "checks"} onClick={() => setView("checks")}><ShieldCheck size={22} /><strong>Checks</strong><span>{attempt?.verification_state?.toLowerCase() || "Pending"}</span></button>
+      <button aria-pressed={view === "publish"} onClick={() => setView("publish")}><GitPullRequest size={22} /><strong>Publish</strong><span>Draft PR</span></button>
+    </div>
+    {attempt?.review && !readyForDecision && <section className="verification-panel" aria-label="Independent review">
+      <header><h2>Reviewer</h2><span role="status">{attempt.review.state === "COMPLETED" ? attempt.review.assessment?.verdict.replaceAll("_", " ").toLowerCase() : attempt.review.state.toLowerCase()}</span></header>
+      {attempt.review.error_message && <p role="alert">{attempt.review.error_message}</p>}
+      {onOpenReview && owner && latest?.state === "NEEDS_INPUT" && attempt.review.assessment?.verdict === "NEEDS_INPUT" && <button className="studio-button studio-button-primary" onClick={onOpenReview}>Review requested input</button>}
+      {owner && latest?.state === "NEEDS_INPUT" && attempt === latest.attempts.at(-1)
+        && ["FAILED", "INTERRUPTED"].includes(attempt.review.state)
+        && <button className="studio-button" disabled={busy || !status?.worker_online} onClick={() => void retryReview()}>Retry review</button>}
+      {owner && latest?.state === "NEEDS_INPUT" && attempt === latest.attempts.at(-1)
+        && attempt.review.state === "COMPLETED" && attempt.review.assessment?.verdict === "PASS"
+        && <button className="studio-button" disabled={busy || !status?.worker_online} onClick={() => void retryReview()}>Refresh task evidence</button>}
+      {owner && latest?.state === "NEEDS_INPUT" && attempt === latest.attempts.at(-1)
+        && attempt.review.state === "COMPLETED" && attempt.review.assessment?.verdict === "NEEDS_INPUT"
+        && <button className="studio-button" disabled={busy || !status?.worker_online} onClick={() => void retryReview()}>Review again</button>}
+      {attempt.review.assessment && <>
+        {!readyForDecision && <p>{attempt.review.assessment.summary}</p>}
+        {!!attempt.review.assessment.findings.length && <ol>{attempt.review.assessment.findings.map((finding, index) => <li key={index}><strong>{finding.path}</strong><p>{finding.problem}</p><p>{finding.requested_change}</p></li>)}</ol>}
+        {!!attempt.review.assessment.remaining_requirements.length && <ul>{attempt.review.assessment.remaining_requirements.map((requirement, index) => <li key={index}>{requirement}</li>)}</ul>}
+      </>}
+    </section>}
+    <div className="mission-work-toolbar">
+      {!!latest?.attempts.length && <div role="group" aria-label="Mission attempts">{latest.attempts.map(item => <button key={item.build_id} className="attempt-chip" aria-pressed={attempt?.build_id === item.build_id} onClick={() => setSelectedBuild(item.build_id)}>Attempt {item.iteration}</button>)}</div>}
+      {onOpenTasks && <button className="studio-button" onClick={onOpenTasks}>Review tasks <ArrowUpRight size={16} /></button>}
+    </div>
+    <div className="mission-work-pane" key={`${view}-${attempt?.build_id || "none"}`}>
+      {!attempt && <p role="status">{status?.configured ? "Ready to start" : "Setup required"}</p>}
+      {attempt && view === "checks" && (attempt.build_state === "REVIEW" ? <VerificationPanel key={attempt.build_id} buildId={attempt.build_id} owner={false} embedded onChange={noop} refreshToken={`${attempt.verification_id}:${attempt.verification_state}`} /> : null)}
+      {attempt && view === "changes" && (attempt.build_state !== "REVIEW" ? null : patch ? <Suspense fallback={<p role="status">Opening changes…</p>}><div className="team-build-diff"><DiffViewer diffText={patch.patch} diffStat={null} /></div></Suspense> : <p role="status">Loading changes…</p>)}
+      {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
+    </div>
+    {dialog && <StudioDialog label="Start mission autopilot" busy={busy} onClose={() => setDialog(false)}><form className="task-review-form" onSubmit={event => { event.preventDefault(); void start(); }}>
+      <h2>{resumeBuildId ? "Resume retained patch" : "Start autopilot"}</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes, and to {generationDestination(status?.reviewer_provider_id || status?.provider_id)} for independent review; {status?.execution_backend === "local_docker" ? "run filtered source/assets and each patch in Docker on this Mac" : "send filtered source/assets and each patch to Vercel"} for isolated checks. Failed checks and uncovered criteria feed the next attempt. {resumeBuildId ? "Your retained patch is checked first, without regenerating it." : "The current patch is checked first when available."} Generation uses the selected account’s allowance; each check is limited to ten minutes. GitHub publishing and browser acceptance remain separate review steps.</p>
+      <div className="attempt-budget" role="group" aria-label="Attempt limit">{[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value} disabled={busy} onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>{value} {value === 1 ? "attempt" : "attempts"}</button>)}</div>
+      {status?.resources && <dl className="mission-resource-plan" aria-label="Mission resource plan">
+        <div><dt>Engineering agents</dt><dd>{parallelTasks ? Math.max(1, status.resources.engineering_tasks) : 1}</dd></div>
+        <div><dt>Concurrent</dt><dd>{parallelTasks ? Math.max(1, status.resources.max_parallel_engineers) : 1}</dd></div>
+        <div><dt>Reviewer</dt><dd>Independent</dd></div>
+        <div><dt>Attempt limit</dt><dd>{budget}</dd></div>
+      </dl>}
+      {status?.resources?.rationale && <p>{status.resources.rationale}</p>}
+      <label className="verification-consent"><input type="checkbox" checked={parallelTasks} disabled={busy} onChange={event => { setParallelTasks(event.target.checked); key.current = crypto.randomUUID(); }} /> Task specialists (up to {status?.resources?.max_parallel_engineers || 2} at once)</label>
+      <p>{resumeBuildId ? "The first attempt reuses saved changes. Engineering requests apply only to later repairs." : parallelTasks ? `Planned engineering requests: ${2 * Math.max(1, status?.resources?.engineering_tasks ?? 1)} per attempt.` : "One engineer handles the plan with two planned generation requests per attempt."} Review and provider retries use additional allowance. Dependencies and shared files run in order.</p>
+      <label className="verification-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> Allow generation and isolated checks</label>
+      {error && <p role="alert">{error}</p>}<div><button type="button" className="studio-button" disabled={busy} onClick={() => setDialog(false)}>Cancel</button><button className="studio-button studio-button-primary" disabled={!consent || busy}>{busy ? "Starting…" : "Start mission"}</button></div>
+    </form></StudioDialog>}
+  </section>;
+}

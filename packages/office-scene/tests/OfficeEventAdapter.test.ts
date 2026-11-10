@@ -67,6 +67,26 @@ describe("OfficeEventAdapter", () => {
     expect(states["agent-4"].enabled).toBe(false);
   });
 
+  it("restores real engineering and automated verification activity from the roster", () => {
+    const states = OfficeEventAdapter.reconcileFromSnapshot(mockRoster.map((agent) => {
+      if (agent.role === "ENGINEER") return {
+        ...agent, enabled: true, status: "WAITING_FOR_APPROVAL" as const,
+        activity: "Patch ready for human review", active_run_id: "run-build",
+      };
+      if (agent.role === "REVIEWER") return {
+        ...agent, enabled: true, status: "ACTIVE" as const,
+        activity: "Running lint", active_run_id: "run-check",
+      };
+      return agent;
+    }));
+    expect(states["agent-3"].bubbleText).toBe("Patch ready for human review");
+    expect(states["agent-3"].bubbleType).toBe("waiting");
+    expect(states["agent-3"].activeRunId).toBe("run-build");
+    expect(states["agent-4"].currentActivity).toBe("Running lint");
+    expect(states["agent-4"].bubbleType).toBe("working");
+    expect(states["agent-1"].activeRunId).toBeNull();
+  });
+
   it("transitions Manager to ACTIVE when agent.started(outlining) is received", () => {
     const initial = OfficeEventAdapter.reconcileFromSnapshot(mockRoster);
 
@@ -91,6 +111,24 @@ describe("OfficeEventAdapter", () => {
     expect(next["agent-1"].targetPosition).toEqual(
       DEFAULT_STATION_COORDINATES.MANAGER.working
     );
+  });
+
+  it("restores provider identity from actual state and clears it for an unknown run", () => {
+    const initial = OfficeEventAdapter.reconcileFromSnapshot(mockRoster.map(agent =>
+      agent.id === "agent-1" ? { ...agent, provider_id: "chatgpt_plan", model: "pinned-model" } : agent
+    ));
+    expect(initial["agent-1"].providerId).toBe("chatgpt_plan");
+    expect(initial["agent-1"].model).toBe("pinned-model");
+    const event: EventEnvelope = {
+      schema_version: "1", event_id: "identity-event", run_id: "new-run", run_seq: 1,
+      type: "agent.started", agent_id: "agent-1", occurred_at: "2026-10-28T08:00:00Z",
+      payload: { role: "MANAGER", activity: "outlining", provider_id: "chatgpt_plan", model: "new-model" },
+    };
+    const updated = OfficeEventAdapter.applyEvent(initial, event);
+    expect(updated["agent-1"].model).toBe("new-model");
+    const legacy = OfficeEventAdapter.applyEvent(updated, { ...event, payload: { role: "MANAGER", activity: "outlining" } });
+    expect(legacy["agent-1"].providerId).toBeNull();
+    expect(legacy["agent-1"].model).toBeNull();
   });
 
   it("moves active planners to approval podium when approval.requested occurs", () => {

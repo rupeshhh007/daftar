@@ -10,7 +10,7 @@ from daftar_api.domain import EventType, JobState, RunState
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
 from daftar_api.missions import NONTERMINAL_RUN_STATES, get_run_or_404, transition_run
-from daftar_api.models import Job, Run
+from daftar_api.models import Job, Project, Run
 from daftar_api.schemas import EventPayload
 
 
@@ -29,17 +29,38 @@ def _clear_lease(job: Job) -> None:
     job.lease_token = None
 
 
-def _fail_exhausted_jobs(db: Session, now: datetime) -> None:
+def _fail_exhausted_jobs(
+    db: Session,
+    now: datetime,
+    workspace_id: uuid.UUID | None = None,
+    *,
+    require_chatgpt_policies: bool = False,
+) -> None:
     exhausted = list(
         db.scalars(
             select(Job)
+            .join(Run, Run.id == Job.run_id)
+            .join(Project, Project.id == Run.project_id)
             .where(
+                *([Project.workspace_id == workspace_id] if workspace_id else []),
+                *(
+                    [
+                        Run.provider_policies.contains(
+                            {
+                                "MANAGER": {"provider_id": "chatgpt_plan"},
+                                "PRODUCT_MANAGER": {"provider_id": "chatgpt_plan"},
+                            }
+                        )
+                    ]
+                    if require_chatgpt_policies
+                    else []
+                ),
                 Job.state == JobState.RUNNING.value,
                 Job.lease_until <= now,
                 Job.attempts >= Job.max_attempts,
             )
             .order_by(Job.id)
-            .with_for_update(skip_locked=True)
+            .with_for_update(of=Job, skip_locked=True)
         ).all()
     )
     for job in exhausted:
@@ -71,6 +92,8 @@ def claim_next_job(
     *,
     lease_duration: timedelta = timedelta(seconds=30),
     now: datetime | None = None,
+    workspace_id: uuid.UUID | None = None,
+    require_chatgpt_policies: bool = False,
 ) -> Job | None:
     if not worker_id or len(worker_id) > 100:
         raise ValueError("worker_id must contain between 1 and 100 characters")
@@ -78,12 +101,28 @@ def claim_next_job(
         raise ValueError("lease_duration must be positive")
 
     claim_time = now or _utcnow()
-    _fail_exhausted_jobs(db, claim_time)
+    _fail_exhausted_jobs(
+        db, claim_time, workspace_id, require_chatgpt_policies=require_chatgpt_policies
+    )
 
     job = db.scalar(
         select(Job)
         .join(Run, Run.id == Job.run_id)
+        .join(Project, Project.id == Run.project_id)
         .where(
+            *([Project.workspace_id == workspace_id] if workspace_id else []),
+            *(
+                [
+                    Run.provider_policies.contains(
+                        {
+                            "MANAGER": {"provider_id": "chatgpt_plan"},
+                            "PRODUCT_MANAGER": {"provider_id": "chatgpt_plan"},
+                        }
+                    )
+                ]
+                if require_chatgpt_policies
+                else []
+            ),
             Job.attempts < Job.max_attempts,
             or_(
                 and_(
@@ -216,5 +255,40 @@ def release_job_for_retry(
                 EventType.RUN_QUEUED,
                 message="Planning job scheduled for retry",
             )
+    db.flush()
+    return job
+
+
+def fail_job(
+    db: Session,
+    job_id: uuid.UUID,
+    worker_id: str,
+    lease_token: uuid.UUID,
+    error: str,
+    error_code: str,
+    *,
+    now: datetime | None = None,
+) -> Job:
+    job = lock_owned_job(db, job_id, worker_id, lease_token, now=now)
+    job.state = JobState.FAILED.value
+    job.attempts = job.max_attempts
+    job.last_error = error[:10_000]
+    _clear_lease(job)
+    run = get_run_or_404(db, job.run_id, for_update=True)
+    current = RunState(run.state)
+    if current in NONTERMINAL_RUN_STATES:
+        run.state = RunState.FAILED.value
+        run.error_code = error_code[:80]
+        append_run_event(
+            db,
+            run.id,
+            EventType.RUN_FAILED,
+            EventPayload(
+                previous_state=current,
+                state=RunState.FAILED,
+                error_code=run.error_code,
+                message=job.last_error,
+            ),
+        )
     db.flush()
     return job

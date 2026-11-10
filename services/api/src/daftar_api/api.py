@@ -1,19 +1,25 @@
 from __future__ import annotations
 
+import logging
 import uuid
-from typing import Annotated, Any
+from datetime import UTC, datetime
+from typing import Annotated
 
+from daftar_worker.checkpoints import finalize_terminal_checkpoint
 from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from daftar_api import __version__
+from daftar_api.agent_activity import operational_agent
+from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal, get_db
-from daftar_api.domain import AgentRole, AgentStatus
+from daftar_api.domain import AgentRole, AgentStatus, JobState, RunState
 from daftar_api.errors import ApiError
-from daftar_api.events import stream_run_events
+from daftar_api.events import event_envelope, stream_run_events
 from daftar_api.missions import (
     cancel_mission,
     create_mission,
@@ -21,13 +27,21 @@ from daftar_api.missions import (
     list_project_runs,
     run_snapshot,
 )
-from daftar_api.models import LOCAL_WORKSPACE_ID, Agent, Project
+from daftar_api.models import (
+    LOCAL_WORKSPACE_ID,
+    Agent,
+    Job,
+    Project,
+    ProjectParticipant,
+    Run,
+    RunEvent,
+)
+from daftar_api.planning_service import decide_approval, list_plan_history
 from daftar_api.schemas import (
     AgentResponse,
     AgentRosterResponse,
     ApprovalDecisionRequest,
     ApprovalResponse,
-    ContractNotImplementedResponse,
     ErrorEnvelope,
     HealthResponse,
     PlanHistoryResponse,
@@ -40,8 +54,11 @@ from daftar_api.schemas import (
     RunResponse,
     RunSnapshotResponse,
 )
+from daftar_api.team_access import authorize_project_request
 
-router = APIRouter(prefix="/api/v1")
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(authorize_project_request)])
 DbSession = Annotated[Session, Depends(get_db)]
 
 AGENT_SEED = (
@@ -61,8 +78,49 @@ def get_project_or_404(db: Session, project_id: uuid.UUID) -> Project:
     return project
 
 
-def agent_response(agent: Agent) -> AgentResponse:
+def agent_responses(db: Session, agents: list[Agent]) -> list[AgentResponse]:
+    if not agents:
+        return []
+    latest_events = list(
+        db.scalars(
+            select(RunEvent)
+            .where(RunEvent.agent_id.in_([agent.id for agent in agents]))
+            .order_by(RunEvent.agent_id, RunEvent.occurred_at.desc(), RunEvent.run_seq.desc())
+            .ext(distinct_on(RunEvent.agent_id))
+        ).all()
+    )
+    event_by_agent = {event.agent_id: event for event in latest_events}
+    active_run_ids = set(
+        db.scalars(
+            select(Run.id)
+            .join(Job, Job.run_id == Run.id)
+            .where(
+                Run.id.in_([event.run_id for event in latest_events]),
+                Run.state == RunState.PLANNING.value,
+                Job.state == JobState.RUNNING.value,
+                Job.lease_until > datetime.now(UTC),
+            )
+        ).all()
+    )
+    return [
+        operational_agent(db, agent)
+        or agent_response(agent, event_by_agent.get(agent.id), active_run_ids)
+        for agent in agents
+    ]
+
+
+def agent_response(
+    agent: Agent, latest_event: RunEvent | None, active_run_ids: set[uuid.UUID]
+) -> AgentResponse:
     effective_status = AgentStatus.IDLE if agent.enabled else AgentStatus.NOT_ACTIVATED
+    active_run_id: uuid.UUID | None = None
+    if agent.enabled and latest_event is not None:
+        reported = latest_event.payload.get("status")
+        if reported == AgentStatus.ACTIVE.value and latest_event.run_id in active_run_ids:
+            effective_status = AgentStatus.ACTIVE
+            active_run_id = latest_event.run_id
+        elif reported == AgentStatus.ERROR.value:
+            effective_status = AgentStatus.ERROR
     return AgentResponse.model_validate(
         {
             "id": agent.id,
@@ -72,8 +130,10 @@ def agent_response(agent: Agent) -> AgentResponse:
             "persona_version": agent.persona_version,
             "enabled": agent.enabled,
             "status": effective_status,
-            "active_run_id": None,
-            "last_event": None,
+            "active_run_id": active_run_id,
+            "provider_id": latest_event.payload.get("provider_id") if latest_event else None,
+            "model": latest_event.payload.get("model") if latest_event else None,
+            "last_event": event_envelope(latest_event) if latest_event is not None else None,
             "created_at": agent.created_at,
         }
     )
@@ -100,9 +160,9 @@ def health(db: DbSession) -> HealthResponse:
     responses={422: {"model": ErrorEnvelope}},
     tags=["projects"],
 )
-def create_project(payload: ProjectCreate, db: DbSession) -> Project:
+def create_project(payload: ProjectCreate, request: Request, db: DbSession) -> Project:
     project = Project(
-        workspace_id=LOCAL_WORKSPACE_ID,
+        workspace_id=getattr(request.state, "workspace_id", LOCAL_WORKSPACE_ID),
         name=payload.name,
         description=payload.description or None,
     )
@@ -116,14 +176,27 @@ def create_project(payload: ProjectCreate, db: DbSession) -> Project:
             )
         )
     db.add(project)
+    db.flush()
+    identity = getattr(request.state, "identity", None)
+    if identity is not None:
+        db.add(
+            ProjectParticipant(
+                project_id=project.id, workspace_id=project.workspace_id, user_id=identity.user_id
+            )
+        )
     db.commit()
     db.refresh(project)
     return project
 
 
 @router.get("/projects", response_model=ProjectListResponse, tags=["projects"])
-def list_projects(db: DbSession) -> ProjectListResponse:
-    projects = db.scalars(select(Project).order_by(Project.created_at, Project.id)).all()
+def list_projects(request: Request, db: DbSession) -> ProjectListResponse:
+    workspace_id = getattr(request.state, "workspace_id", LOCAL_WORKSPACE_ID)
+    projects = db.scalars(
+        select(Project)
+        .where(Project.workspace_id == workspace_id)
+        .order_by(Project.created_at, Project.id)
+    ).all()
     return ProjectListResponse(items=[ProjectResponse.model_validate(item) for item in projects])
 
 
@@ -137,7 +210,7 @@ def project_detail(project_id: uuid.UUID, db: DbSession) -> ProjectDetailRespons
     project = get_project_or_404(db, project_id)
     return ProjectDetailResponse(
         project=ProjectResponse.model_validate(project),
-        agents=[agent_response(agent) for agent in project.agents],
+        agents=agent_responses(db, project.agents),
     )
 
 
@@ -151,17 +224,8 @@ def agent_roster(project_id: uuid.UUID, db: DbSession) -> AgentRosterResponse:
     project = get_project_or_404(db, project_id)
     return AgentRosterResponse(
         project_id=project.id,
-        agents=[agent_response(agent) for agent in project.agents],
+        agents=agent_responses(db, project.agents),
     )
-
-
-def phase_b_not_implemented() -> None:
-    raise ApiError(501, "PHASE_B_NOT_IMPLEMENTED", "This endpoint is contracted for Phase B")
-
-
-phase_b_responses: dict[int | str, dict[str, Any]] = {
-    501: {"model": ContractNotImplementedResponse}
-}
 
 
 @router.get(
@@ -227,13 +291,12 @@ def get_run(run_id: uuid.UUID, db: DbSession) -> RunSnapshotResponse:
 @router.get(
     "/runs/{run_id}/plans",
     response_model=PlanHistoryResponse,
-    responses=phase_b_responses,
-    tags=["phase-b-contracts"],
-    summary="Get plan history (Phase B contract)",
+    responses={404: {"model": ErrorEnvelope}},
+    tags=["plans"],
+    summary="Get immutable plan history",
 )
-def get_plans_contract(run_id: uuid.UUID) -> None:
-    del run_id
-    phase_b_not_implemented()
+def get_plans(run_id: uuid.UUID, db: DbSession) -> PlanHistoryResponse:
+    return list_plan_history(db, run_id)
 
 
 @router.get(
@@ -274,17 +337,50 @@ async def get_events(
 @router.post(
     "/approvals/{approval_id}/decisions",
     response_model=ApprovalResponse,
-    responses=phase_b_responses,
-    tags=["phase-b-contracts"],
-    summary="Resolve a pending approval (Phase B contract)",
+    responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}},
+    tags=["approvals"],
+    summary="Resolve a pending plan approval",
 )
-def decide_approval_contract(
+def decide_approval_route(
     approval_id: uuid.UUID,
     payload: ApprovalDecisionRequest,
-    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
-) -> None:
-    del approval_id, payload, idempotency_key
-    phase_b_not_implemented()
+    request: Request,
+    db: DbSession,
+    idempotency_key: Annotated[
+        str,
+        Header(alias="Idempotency-Key", min_length=1, max_length=200, pattern=r"\S(?:.*\S)?"),
+    ],
+) -> ApprovalResponse:
+    with db.begin():
+        identity = getattr(request.state, "identity", None)
+        approval = decide_approval(
+            db,
+            approval_id,
+            payload,
+            idempotency_key,
+            get_settings(),
+            actor_id=identity.user_id if identity else None,
+        )
+        response = ApprovalResponse.model_validate(approval)
+    if payload.decision != "request_changes":
+        try:
+            finalized = finalize_terminal_checkpoint(
+                response.run_id,
+                payload.decision,
+                payload.expected_plan_version,
+                get_settings(),
+            )
+            if not finalized:
+                logger.warning(
+                    "Terminal graph checkpoint could not be reconciled for run %s", response.run_id
+                )
+        except Exception:
+            logger.exception(
+                "Terminal graph checkpoint reconciliation failed for run %s; "
+                "domain decision is committed",
+                response.run_id,
+            )
+    return response
 
 
 @router.post(

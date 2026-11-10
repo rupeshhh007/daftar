@@ -126,6 +126,39 @@ def test_access_token_refresh_is_single_flight() -> None:
     assert manager.refresh_count == 1
 
 
+def test_explicit_planning_account_does_not_follow_the_global_selection(
+    db_session: Session,
+) -> None:
+    store = MemoryCredentialStore()
+    account = RuntimeAccount(
+        id=uuid.uuid4(),
+        issuer="https://auth.openai.com",
+        subject=f"planner-{uuid.uuid4()}",
+        client_id="planning-test",
+        state=RuntimeAccountState.CONNECTED.value,
+        scopes=["chatgpt.tokens.use.direct"],
+        active=False,
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    db_session.add(account)
+    db_session.flush()
+    store.set(
+        account.id,
+        credential_record(account).model_copy(
+            update={
+                "access_token": "selected-planner-token",
+                "expires_at": account.expires_at,
+            }
+        ),
+    )
+    manager = OAuthManager(store)
+    selected, token = asyncio.run(manager.access_token(db_session, account.id))
+    assert selected.id == account.id and token == "selected-planner-token"
+    with pytest.raises(ApiError) as missing:
+        asyncio.run(manager.access_token(db_session, uuid.uuid4()))
+    assert missing.value.code == "CHATGPT_AUTHORIZATION_REQUIRED"
+
+
 def test_refresh_transport_failure_uses_typed_error(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     account = RuntimeAccount(
         id=uuid.uuid4(),

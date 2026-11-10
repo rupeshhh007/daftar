@@ -1,4 +1,5 @@
-import { Texture } from "pixi.js";
+import { Assets, Rectangle, Texture } from "pixi.js";
+import peopleUrl from "../assets/office-people.png";
 import type { AgentRole } from "../types";
 
 /**
@@ -7,6 +8,16 @@ import type { AgentRole } from "../types";
  * Ensures zero external asset network dependencies, 100% original licensed IP, and crisp nearest-neighbor rendering.
  */
 export class SpriteGenerator {
+  private static people: Map<string, Texture> = new Map();
+  static async loadPeople(): Promise<void> {
+    if (this.people.size === 4) return;
+    const atlas = await Assets.load<Texture>(peopleUrl);
+    atlas.source.scaleMode = "linear";
+    ["MANAGER", "PRODUCT_MANAGER", "ENGINEER", "REVIEWER"].forEach((role, index) => {
+      this.people.set(role, new Texture({ source: atlas.source,
+        frame: new Rectangle(index * atlas.width / 4, 0, atlas.width / 4, Math.round(atlas.height * 0.57)) }));
+    });
+  }
   private static textureCache: Map<string, Texture> = new Map();
 
   private static createCanvas(width: number, height: number): {
@@ -36,6 +47,8 @@ export class SpriteGenerator {
    * Frame 7: Walk-2 (right stride forward, left arm forward)
    */
   static getAgentTexture(role: AgentRole, frameIndex: number = 0): Texture {
+    const person = this.people.get(role);
+    if (person) return person;
     const cacheKey = `agent_${role}_${frameIndex}`;
     if (this.textureCache.has(cacheKey)) {
       return this.textureCache.get(cacheKey)!;

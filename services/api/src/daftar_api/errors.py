@@ -11,15 +11,30 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
+from daftar_api.config import get_settings
+
 REQUEST_ID_HEADER = "X-Request-ID"
 logger = logging.getLogger(__name__)
 
 
+class RedactAuthCallbackQuery(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            args = list(record.args)
+            if isinstance(args[2], str) and "/auth/callback" in args[2]:
+                args[2] = args[2].split("?", 1)[0]
+                record.args = tuple(args)
+        return True
+
+
 class ApiError(Exception):
-    def __init__(self, status_code: int, code: str, message: str) -> None:
+    def __init__(
+        self, status_code: int, code: str, message: str, *, retry_after: int | None = None
+    ) -> None:
         self.status_code = status_code
         self.code = code
         self.message = message
+        self.retry_after = retry_after
         super().__init__(message)
 
 
@@ -43,13 +58,18 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         request.state.request_id = supplied_id[:200] if supplied_id else str(uuid.uuid4())
         response = await call_next(request)
         response.headers[REQUEST_ID_HEADER] = request_id(request)
+        if get_settings().deployment_mode == "hosted" and request.url.path.startswith("/api/v1"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
-        return error_response(request, exc.status_code, exc.code, exc.message)
+        response = error_response(request, exc.status_code, exc.code, exc.message)
+        if exc.retry_after is not None:
+            response.headers["Retry-After"] = str(exc.retry_after)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(

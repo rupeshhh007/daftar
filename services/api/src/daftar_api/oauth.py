@@ -19,6 +19,7 @@ import keyring
 from keyring.errors import KeyringError
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from daftar_api.config import get_settings
@@ -132,7 +133,19 @@ def load_or_create_host_id() -> str:
 
 class OAuthManager:
     def __init__(self, store: CredentialStore | None = None) -> None:
-        self.store = store or KeyringCredentialStore()
+        if store is not None:
+            self.store = store
+        elif get_settings().runtime_credential_backend == "encrypted_database":
+            from daftar_api.provider_credentials import EncryptedDatabaseCredentialStore
+
+            key = get_settings().runtime_provider_token_key
+            if key is None:
+                raise ApiError(
+                    503, "SECURE_STORAGE_UNAVAILABLE", "Configure the provider vault key"
+                )
+            self.store = EncryptedDatabaseCredentialStore(key.get_secret_value())
+        else:
+            self.store = KeyringCredentialStore()
         self._attempts: dict[str, AuthorizationAttempt] = {}
         self._attempt_lock = asyncio.Lock()
         self._refresh_locks: dict[uuid.UUID, asyncio.Lock] = {}
@@ -290,8 +303,23 @@ class OAuthManager:
         self.store.set(account.id, record)
         return account
 
-    async def access_token(self, db: Session) -> tuple[RuntimeAccount, str]:
-        account = db.scalar(select(RuntimeAccount).where(RuntimeAccount.active.is_(True)))
+    async def access_token(
+        self, db: Session, account_id: uuid.UUID | None = None
+    ) -> tuple[RuntimeAccount, str]:
+        # Serialize refreshes across the local API and planning worker, not just coroutines.
+        query = select(RuntimeAccount).where(
+            RuntimeAccount.id == account_id if account_id else RuntimeAccount.active.is_(True)
+        )
+        try:
+            account = db.scalar(
+                query.with_for_update(nowait=True).execution_options(populate_existing=True)
+            )
+        except OperationalError as exc:
+            if getattr(exc.orig, "sqlstate", None) == "55P03":
+                raise ApiError(
+                    503, "CHATGPT_TOKEN_BUSY", "ChatGPT authorization is refreshing; retry shortly"
+                ) from None
+            raise
         if account is None or account.state != RuntimeAccountState.CONNECTED.value:
             raise ApiError(
                 401, "CHATGPT_AUTHORIZATION_REQUIRED", "Connect an eligible ChatGPT account"

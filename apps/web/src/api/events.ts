@@ -23,6 +23,19 @@ const KNOWN_EVENT_TYPES = [
   "approval.resolved",
   "run.failed",
   "run.cancelled",
+  "build.queued",
+  "build.started",
+  "build.ready",
+  "build.failed",
+  "build.cancelled",
+  "task.updated",
+  "verification.queued",
+  "verification.started",
+  "verification.completed",
+  "verification.failed",
+  "verification.cancelled",
+  "autopilot.updated",
+  "publication.updated",
 ] as const;
 
 export class RunEventSubscriber {
@@ -60,7 +73,7 @@ export class RunEventSubscriber {
     const url = `${API_BASE}/runs/${this.runId}/events${queryString ? `?${queryString}` : ""}`;
 
     try {
-      this.eventSource = new EventSource(url, { withCredentials: false });
+      this.eventSource = new EventSource(url, { withCredentials: true });
 
       this.eventSource.onopen = () => {
         this.reconnectAttempts = 0;

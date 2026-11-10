@@ -5,12 +5,15 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -30,6 +33,7 @@ from daftar_api.domain import (
     CodingEventType,
     CodingSessionState,
     EventType,
+    ExecutionRequestState,
     JobKind,
     JobState,
     RunState,
@@ -58,9 +62,74 @@ class Workspace(TimestampMixin, Base):
     projects: Mapped[list[Project]] = relationship(back_populates="workspace")
 
 
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+
+
+class WorkspaceMember(TimestampMixin, Base):
+    __tablename__ = "workspace_members"
+    __table_args__ = (CheckConstraint("role IN ('owner', 'member')", name="role_valid"),)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+
+
+class UserSession(TimestampMixin, Base):
+    __tablename__ = "user_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WorkspaceInvitation(TimestampMixin, Base):
+    __tablename__ = "workspace_invitations"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    invited_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AuthRateBucket(Base):
+    __tablename__ = "auth_rate_buckets"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SignInAttempt(TimestampMixin, Base):
+    __tablename__ = "sign_in_attempts"
+    __table_args__ = (CheckConstraint("provider IN ('email', 'github')", name="provider_valid"),)
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    provider: Mapped[str] = mapped_column(String(16), server_default="email", nullable=False)
+    code_verifier: Mapped[str] = mapped_column(String(100), nullable=False)
+    return_to: Mapped[str] = mapped_column(String(200), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Project(TimestampMixin, Base):
     __tablename__ = "projects"
-    __table_args__ = (Index("ix_projects_workspace_created", "workspace_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_projects_workspace_created", "workspace_id", "created_at"),
+        UniqueConstraint("id", "workspace_id", name="uq_projects_id_workspace"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     workspace_id: Mapped[uuid.UUID] = mapped_column(
@@ -76,6 +145,73 @@ class Project(TimestampMixin, Base):
         back_populates="project", cascade="all, delete-orphan", order_by="Agent.created_at"
     )
     runs: Mapped[list[Run]] = relationship(back_populates="project")
+
+
+class ProjectParticipant(TimestampMixin, Base):
+    __tablename__ = "project_participants"
+    __table_args__ = (
+        Index("ix_project_participants_workspace_user", "workspace_id", "user_id"),
+        ForeignKeyConstraint(
+            ["project_id", "workspace_id"],
+            ["projects.id", "projects.workspace_id"],
+            ondelete="CASCADE",
+            name="fk_project_participants_project_workspace",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["workspace_members.workspace_id", "workspace_members.user_id"],
+            ondelete="CASCADE",
+            name="fk_project_participants_workspace_member",
+        ),
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+
+
+class GitHubConnection(TimestampMixin, Base):
+    __tablename__ = "github_connections"
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    connected_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    github_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    login: Mapped[str] = mapped_column(String(100), nullable=False)
+    access_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    refresh_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class GitHubConnectAttempt(TimestampMixin, Base):
+    __tablename__ = "github_connect_attempts"
+    state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    nonce_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    session_hash: Mapped[str] = mapped_column(
+        ForeignKey("user_sessions.token_hash", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    code_verifier: Mapped[str] = mapped_column(String(100), nullable=False)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProjectRepository(TimestampMixin, Base):
+    __tablename__ = "project_repositories"
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    installation_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repository_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    default_branch: Mapped[str] = mapped_column(String(255), nullable=False)
 
 
 class Agent(TimestampMixin, Base):
@@ -113,6 +249,9 @@ class Run(TimestampMixin, Base):
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
     )
     request_text: Mapped[str] = mapped_column(Text, nullable=False)
+    provider_policies: Mapped[dict[str, dict[str, str]] | None] = mapped_column(
+        JSONB, nullable=True
+    )
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     state: Mapped[str] = mapped_column(String(32), nullable=False, default=RunState.CREATED.value)
     next_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
@@ -155,6 +294,7 @@ class PlanTask(Base):
     __table_args__ = (
         UniqueConstraint("plan_id", "ordinal", name="uq_plan_tasks_plan_ordinal"),
         CheckConstraint("ordinal >= 1", name="ordinal_positive"),
+        CheckConstraint("assignment_revision >= 0", name="assignment_revision_nonnegative"),
         CheckConstraint(f"assignee_role IN ({enum_values(AgentRole)})", name="assignee_role_valid"),
     )
 
@@ -167,7 +307,47 @@ class PlanTask(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     assignee_role: Mapped[str] = mapped_column(String(32), nullable=False)
     acceptance_criteria: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    assigned_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    assignment_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
     plan: Mapped[Plan] = relationship(back_populates="tasks")
+
+
+class WorkspaceMessage(TimestampMixin, Base):
+    __tablename__ = "workspace_messages"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "author_id", "idempotency_key", name="uq_workspace_message_request"
+        ),
+        CheckConstraint("length(body) BETWEEN 1 AND 4000", name="body_length"),
+        Index("ix_workspace_messages_timeline", "workspace_id", "created_at", "id"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    body: Mapped[str] = mapped_column(String(4000), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+
+
+class TaskComment(TimestampMixin, Base):
+    __tablename__ = "task_comments"
+    __table_args__ = (
+        UniqueConstraint("task_id", "author_id", "idempotency_key", name="uq_task_comment_request"),
+        CheckConstraint("length(body) BETWEEN 1 AND 4000", name="body_length"),
+        Index("ix_task_comments_task_created", "task_id", "created_at", "id"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plan_tasks.id", ondelete="CASCADE"), nullable=False
+    )
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    body: Mapped[str] = mapped_column(String(4000), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
 
 
 class Approval(TimestampMixin, Base):
@@ -206,6 +386,9 @@ class Approval(TimestampMixin, Base):
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     decision_idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     run: Mapped[Run] = relationship(back_populates="approvals")
     plan: Mapped[Plan] = relationship(back_populates="approval")
 
@@ -372,6 +555,54 @@ class RepositoryRegistration(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     coding_sessions: Mapped[list[CodingSession]] = relationship(back_populates="repository")
+    execution_requests: Mapped[list[ExecutionRequest]] = relationship(back_populates="repository")
+
+
+class ExecutionRequest(TimestampMixin, Base):
+    __tablename__ = "execution_requests"
+    __table_args__ = (
+        CheckConstraint(f"state IN ({enum_values(ExecutionRequestState)})", name="state_valid"),
+        CheckConstraint("mode IN ('read_only', 'workspace_write')", name="mode_valid"),
+        CheckConstraint(
+            "(state IN ('AWAITING_CONFIRMATION', 'CANCELLED') AND "
+            "confirmation_idempotency_key IS NULL AND confirmed_provider IS NULL AND "
+            "confirmed_model IS NULL AND confirmed_configuration IS NULL AND "
+            "confirmed_at IS NULL AND coding_session_id IS NULL) OR "
+            "(state = 'CONFIRMED' AND confirmation_idempotency_key IS NOT NULL AND "
+            "confirmed_provider IS NOT NULL AND confirmed_model IS NOT NULL AND "
+            "confirmed_configuration IS NOT NULL AND confirmed_at IS NOT NULL AND "
+            "coding_session_id IS NOT NULL)",
+            name="confirmation_consistent",
+        ),
+        UniqueConstraint("coding_session_id", name="uq_execution_request_coding_session"),
+        Index("ix_execution_requests_repository_created", "repository_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    repository_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("repository_registrations.id", ondelete="RESTRICT"), nullable=False
+    )
+    task: Mapped[str] = mapped_column(Text, nullable=False)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    preferred_provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    recommended_provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    recommendation: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    capability_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    state: Mapped[str] = mapped_column(
+        String(32), nullable=False, default=ExecutionRequestState.AWAITING_CONFIRMATION.value
+    )
+    confirmation_idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    confirmed_provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    confirmed_model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    confirmed_configuration: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    coding_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("coding_sessions.id", ondelete="RESTRICT", use_alter=True), nullable=True
+    )
+    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("coding_sessions.id", ondelete="RESTRICT", use_alter=True), nullable=True
+    )
+    repository: Mapped[RepositoryRegistration] = relationship(back_populates="execution_requests")
 
 
 class CodingSession(TimestampMixin, Base):
@@ -381,6 +612,10 @@ class CodingSession(TimestampMixin, Base):
         CheckConstraint("next_seq >= 1", name="next_seq_positive"),
         CheckConstraint("inference_turns >= 0", name="inference_turns_nonnegative"),
         CheckConstraint("retry_count >= 0", name="retry_count_nonnegative"),
+        CheckConstraint(
+            "max_duration_seconds >= 60 AND max_duration_seconds <= 14400",
+            name="max_duration_seconds_valid",
+        ),
         Index("ix_coding_sessions_repository_created", "repository_id", "created_at"),
         Index("ix_coding_sessions_state", "state"),
     )
@@ -389,8 +624,16 @@ class CodingSession(TimestampMixin, Base):
     repository_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("repository_registrations.id", ondelete="RESTRICT"), nullable=False
     )
+    source_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    source_plan_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("plans.id", ondelete="SET NULL"), nullable=True
+    )
     task: Mapped[str] = mapped_column(Text, nullable=False)
     model: Mapped[str] = mapped_column(String(120), nullable=False)
+    provider_id: Mapped[str] = mapped_column(String(40), nullable=False, default="codex")
+    provider_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
     state: Mapped[str] = mapped_column(
         String(32), nullable=False, default=CodingSessionState.CREATED.value
     )
@@ -405,6 +648,7 @@ class CodingSession(TimestampMixin, Base):
     error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
     inference_turns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=7200)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
@@ -489,3 +733,447 @@ class UsageRecord(TimestampMixin, Base):
     separately_billed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TeamBuild(TimestampMixin, Base):
+    __tablename__ = "team_builds"
+    __table_args__ = (
+        UniqueConstraint("project_id", "idempotency_key", name="uq_team_build_request"),
+        UniqueConstraint(
+            "autopilot_id", "autopilot_iteration", name="uq_autopilot_build_iteration"
+        ),
+        CheckConstraint(
+            "state IN ('QUEUED','GENERATING','REVIEW','FAILED','CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+        Index("ix_team_builds_queue", "state", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    parent_build_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="SET NULL"), nullable=True
+    )
+    autopilot_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("mission_autopilots.id", ondelete="SET NULL", use_alter=True), nullable=True
+    )
+    autopilot_iteration: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    parallel_tasks: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    provider_policy: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
+    repository_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repository_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    base_commit: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    task_results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    source_inspections: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    patch: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class ProviderCredentialBlob(TimestampMixin, Base):
+    """External-vault semantics: encrypted writes may precede account metadata commit.
+
+    There is intentionally no FK, like the existing OS credential store. Encrypted
+    payloads bind their account ID; uncommitted/orphan records grant no account access.
+    """
+
+    __tablename__ = "provider_credential_blobs"
+    account_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class BuildTaskExecution(TimestampMixin, Base):
+    __tablename__ = "build_task_executions"
+    __table_args__ = (
+        UniqueConstraint("build_id", "task_id", name="uq_build_task_execution"),
+        CheckConstraint(
+            "state IN ('QUEUED','SELECTING','RUNNING','PROPOSED','FAILED','BLOCKED',"
+            "'CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    build_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plan_tasks.id", ondelete="CASCADE"), nullable=False
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    dependencies: Mapped[list[int]] = mapped_column(JSONB, nullable=False, default=list)
+    read_paths: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    write_paths: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    task_results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    source_inspections: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class BuildWorkerPresence(Base):
+    __tablename__ = "build_worker_presence"
+    __table_args__ = (
+        CheckConstraint(
+            "execution_backend IN ('vercel','local_docker')", name="execution_backend_valid"
+        ),
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    execution_backend: Mapped[str] = mapped_column(
+        String(24), server_default="vercel", nullable=False
+    )
+    execution_last_seen: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    autopilot_last_seen: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    assistant_last_seen: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class ProviderConnection(TimestampMixin, Base):
+    __tablename__ = "provider_connections"
+    __table_args__ = (
+        CheckConstraint(
+            "provider_id IN ('gemini_subscription','claude_subscription','chatgpt_plan')",
+            name="provider_valid",
+        ),
+        CheckConstraint("state IN ('CONNECTED','DISCONNECTED')", name="state_valid"),
+        Index("ix_provider_connections_owner", "workspace_id", "owner_id"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    provider_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    model: Mapped[str] = mapped_column(String(200), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="CONNECTED")
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AgentProviderAssignment(TimestampMixin, Base):
+    __tablename__ = "agent_provider_assignments"
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('MANAGER','PRODUCT_MANAGER','ENGINEER','REVIEWER')", name="role_valid"
+        ),
+        CheckConstraint("revision >= 1", name="revision_valid"),
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(32), primary_key=True)
+    provider_policy: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False)
+    updated_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class MissionAutopilot(TimestampMixin, Base):
+    __tablename__ = "mission_autopilots"
+    __table_args__ = (
+        UniqueConstraint("project_id", "idempotency_key", name="uq_mission_autopilot_request"),
+        CheckConstraint("max_attempts BETWEEN 1 AND 3", name="attempt_budget"),
+        CheckConstraint(
+            "execution_backend IN ('vercel','local_docker')", name="execution_backend_valid"
+        ),
+        CheckConstraint(
+            "state IN ('BUILDING','CHECKING','REVIEW','NEEDS_INPUT','CANCELLED','FAILED')",
+            name="state_valid",
+        ),
+        Index(
+            "uq_mission_autopilot_active_project",
+            "project_id",
+            unique=True,
+            postgresql_where=text("state IN ('BUILDING','CHECKING')"),
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    plan_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plans.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False)
+    phase: Mapped[str] = mapped_column(String(500), nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    parallel_tasks: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    execution_backend: Mapped[str] = mapped_column(
+        String(24), server_default="vercel", nullable=False
+    )
+    provider_policy: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
+    reviewer_policy: Mapped[dict[str, str] | None] = mapped_column(JSONB, nullable=True)
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class TaskCriterionReview(Base):
+    __tablename__ = "task_criterion_reviews"
+    __table_args__ = (
+        CheckConstraint("criterion_index >= 0", name="criterion_index_valid"),
+        CheckConstraint("revision >= 1", name="revision_valid"),
+    )
+    build_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="CASCADE"), primary_key=True
+    )
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("plan_tasks.id", ondelete="CASCADE"), primary_key=True
+    )
+    criterion_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    evidence: Mapped[str] = mapped_column(Text, nullable=False)
+    reviewed_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class TeamVerification(TimestampMixin, Base):
+    __tablename__ = "team_verifications"
+    __table_args__ = (
+        UniqueConstraint("build_id", "idempotency_key", name="uq_team_verification_request"),
+        CheckConstraint(
+            "state IN ('QUEUED','RUNNING','PASSED','FAILED','CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+        CheckConstraint(
+            "execution_backend IN ('vercel','local_docker')", name="execution_backend_valid"
+        ),
+        Index("ix_team_verifications_queue", "state", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    build_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    phase: Mapped[str] = mapped_column(String(100), nullable=False, default="Queued")
+    patch_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_transfer_consented_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    execution_backend: Mapped[str] = mapped_column(
+        String(24), server_default="vercel", nullable=False
+    )
+    sandbox_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    artifacts: Mapped[list[VerificationArtifact]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class VerificationArtifact(Base):
+    __tablename__ = "verification_artifacts"
+    __table_args__ = (
+        UniqueConstraint("verification_id", "label", name="uq_verification_artifact_label"),
+        CheckConstraint("octet_length(data) BETWEEN 1 AND 2000000", name="image_size"),
+        CheckConstraint(
+            "width BETWEEN 1 AND 2000 AND height BETWEEN 1 AND 20000", name="image_dimensions"
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    verification_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_verifications.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(40), nullable=False)
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+
+
+class BuildPublication(TimestampMixin, Base):
+    __tablename__ = "build_publications"
+    __table_args__ = (
+        UniqueConstraint("build_id", name="uq_build_publication"),
+        CheckConstraint(
+            "state IN ('QUEUED','RUNNING','PUBLISHED','NEEDS_INPUT')", name="state_valid"
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    build_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_builds.id", ondelete="CASCADE"), nullable=False
+    )
+    verification_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_verifications.id"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    installation_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    github_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    patch_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    branch: Mapped[str] = mapped_column(String(100), nullable=False)
+    base_branch: Mapped[str] = mapped_column(String(255), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    phase: Mapped[str] = mapped_column(String(500), nullable=False, default="Queued")
+    commit_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    pr_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class BuildAgentReview(TimestampMixin, Base):
+    __tablename__ = "build_agent_reviews"
+    __table_args__ = (
+        UniqueConstraint("verification_id", name="uq_agent_review_verification"),
+        CheckConstraint(
+            "state IN ('QUEUED','RUNNING','COMPLETED','FAILED','CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+        Index("ix_build_agent_reviews_queue", "state", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    build_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("team_builds.id", ondelete="CASCADE"))
+    verification_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("team_verifications.id", ondelete="CASCADE")
+    )
+    state: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED")
+    patch_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    provider_policy: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False)
+    assessment: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProviderImportAttempt(TimestampMixin, Base):
+    __tablename__ = "provider_import_attempts"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    session_hash: Mapped[str] = mapped_column(
+        ForeignKey("user_sessions.token_hash", ondelete="CASCADE")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("runtime_accounts.id", ondelete="SET NULL"), nullable=True
+    )
+    credential_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class ProviderHostIdentity(TimestampMixin, Base):
+    __tablename__ = "provider_host_identity"
+    name: Mapped[str] = mapped_column(String(20), primary_key=True)
+    host_id: Mapped[str] = mapped_column(String(80), nullable=False)
+
+
+class AssistantConversation(TimestampMixin, Base):
+    __tablename__ = "assistant_conversations"
+    __table_args__ = (
+        Index("ix_assistant_conversations_owner", "workspace_id", "user_id", "updated_at"),
+        UniqueConstraint(
+            "workspace_id", "user_id", "idempotency_key", name="uq_assistant_conversation_request"
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(120), nullable=False, default="New chat")
+    idempotency_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    provider_policy: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class AssistantMessage(TimestampMixin, Base):
+    __tablename__ = "assistant_messages"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "seq", name="uq_assistant_message_seq"),
+        UniqueConstraint("conversation_id", "idempotency_key", name="uq_assistant_message_request"),
+        CheckConstraint("role IN ('user','assistant')", name="role_valid"),
+        CheckConstraint("seq >= 1", name="seq_valid"),
+        CheckConstraint(
+            "(role = 'user' AND state = 'COMPLETED' AND idempotency_key IS NOT NULL "
+            "AND length(body) BETWEEN 1 AND 8000) OR "
+            "(role = 'assistant' AND idempotency_key IS NULL)",
+            name="message_kind_valid",
+        ),
+        CheckConstraint(
+            "state IN ('QUEUED','RUNNING','COMPLETED','FAILED','CANCELLED','INTERRUPTED')",
+            name="state_valid",
+        ),
+        CheckConstraint("length(body) <= 24000", name="body_length"),
+        CheckConstraint(
+            "(state = 'RUNNING' AND lease_token IS NOT NULL AND lease_until IS NOT NULL) "
+            "OR (state <> 'RUNNING' AND lease_token IS NULL AND lease_until IS NULL)",
+            name="lease_valid",
+        ),
+        Index("ix_assistant_messages_queue", "state", "created_at"),
+        Index(
+            "uq_assistant_conversation_active",
+            "conversation_id",
+            unique=True,
+            postgresql_where=text("state IN ('QUEUED','RUNNING')"),
+        ),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assistant_conversations.id", ondelete="CASCADE")
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(12), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    mission_draft: Mapped[str | None] = mapped_column(Text, nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -1,241 +1,209 @@
-import React from "react";
+import { StudioSelect } from "./StudioSelect";
+import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard,
-  CheckSquare,
-  Users,
-  FolderGit2,
+  MessageSquare,
+  Box,
+  Folder,
   Building2,
-  FileText,
-  Activity,
-  Settings,
-  ChevronsLeft,
-  ChevronRight,
-  ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LayoutDashboard,
+  Users,
+  Command,
+  Plus,
 } from "lucide-react";
 import { useProjects } from "../context/ProjectContext";
+import { useAuth } from "../context/AuthContext";
 
-export const ProjectSidebar: React.FC = () => {
-  const location = useLocation();
-  const { currentProject, projects, selectProject, previewMode } = useProjects();
+export interface ProjectSidebarProps {
+  onCollapseChange?: (collapsed: boolean) => void;
+  mobile?: boolean;
+}
 
-  const [projectDropdownOpen, setProjectDropdownOpen] = React.useState(false);
-
-  const withPreview = (path: string) => {
-    if (!previewMode) return path;
-    const hashIdx = path.indexOf("#");
-    if (hashIdx !== -1) {
-      const base = path.substring(0, hashIdx);
-      const hash = path.substring(hashIdx);
-      return `${base}${base.includes("?") ? "&" : "?"}preview=true${hash}`;
+export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({
+  onCollapseChange,
+  mobile = false,
+}) => {
+  const auth = useAuth();
+  const { pathname, hash } = useLocation();
+  const { currentProject, projects, selectProject, previewMode } =
+    useProjects();
+  const [storedCollapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("daftar_sidebar_collapsed") === "true";
+    } catch {
+      return false;
     }
-    return `${path}${path.includes("?") ? "&" : "?"}preview=true`;
+  });
+  const collapsed = !mobile && storedCollapsed;
+  const project = currentProject || projects[0];
+  const inProject = pathname.startsWith("/app/projects/");
+  const withPreview = (path: string) => {
+    const [base, anchor] = path.split("#");
+    return `${base}${previewMode ? "?preview=true" : ""}${anchor ? `#${anchor}` : ""}`;
   };
-
-  const projectId = currentProject?.id || "10000000-0000-4000-8000-000000000001";
-  const projectName = currentProject?.name || "personal-os";
-
-  const isProjects = location.pathname === "/app" || location.pathname === "/app/";
-  const isDashboard =
-    (location.pathname === `/app/projects/${projectId}` ||
-      location.pathname === `/app/projects/${projectId}/`) &&
-    !isProjects;
-  const isMissions = location.pathname.includes("/missions") || location.hash === "#missions";
-  const isAgents = location.hash === "#agents";
-  const isFiles = location.hash === "#files";
-  const isActivity = location.hash === "#activity";
-  const isOffice = location.pathname.includes("/office");
-  const isSettings = location.pathname.includes("/settings");
-
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem("daftar_sidebar_collapsed", String(next));
+    } catch {
+      /* Storage may be unavailable. */
+    }
+    onCollapseChange?.(next);
+  };
+  const items = [
+    {
+      label: "Chat",
+      icon: MessageSquare,
+      to: "/app/chat",
+      active: pathname.startsWith("/app/chat"),
+    },
+    {
+      label: "Build",
+      icon: Box,
+      to: "/app/build",
+      active: pathname.startsWith("/app/build"),
+    },
+    {
+      label: "Projects",
+      icon: Folder,
+      to: withPreview("/app"),
+      active: pathname === "/app" || inProject,
+    },
+  ];
+  const navigationItems = auth?.enabled
+    ? [
+        ...items.filter((item) => item.label === "Projects" || item.label === "Chat"),
+        {
+          label: "Team",
+          icon: Users,
+          to: "/app/team",
+          active: pathname === "/app/team",
+        },
+      ]
+    : items;
   return (
-    <aside className="w-60 bg-[#0c0e14] border-r border-[#1e2333] flex flex-col justify-between shrink-0 font-sans z-30 select-none">
-      <div className="p-4 space-y-4">
-        {/* Brand header matching Reference 02 */}
-        <div className="flex items-center justify-between px-1">
-          <Link to="/" className="flex items-center gap-1 group">
-            <span className="font-sans text-2xl font-black tracking-tight text-white group-hover:text-[#d2f832] transition-colors">
-              daftar<span className="text-[#d2f832]">.</span>
+    <aside
+      aria-label="Main Navigation"
+      className={`studio-sidebar ${collapsed ? "is-collapsed" : ""}`}
+    >
+      <div className="sidebar-masthead">
+        <Link to="/" className="studio-wordmark" title="Daftar Home">
+          {collapsed ? "d." : "daftar."}
+        </Link>
+        {!mobile && <button
+          type="button"
+          className="sidebar-collapse"
+          onClick={toggle}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <PanelLeftOpen size={16} />
+          ) : (
+            <PanelLeftClose size={16} />
+          )}
+        </button>}
+      </div>
+      {auth?.enabled && auth.workspace && !collapsed && (
+        <div className="sidebar-switcher sidebar-workspace-switcher">
+          <StudioSelect
+            aria-label="Switch workspace"
+            value={auth.workspace.id}
+            onValueChange={auth.selectWorkspace}
+          >
+              {auth.session?.workspaces?.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                {workspace.name}
+              </option>
+            ))}
+          </StudioSelect>
+          <Link className="icon-button" to="/app/new-workspace" aria-label="New workspace" title="New workspace">
+            <Plus size={18} />
+          </Link>
+        </div>
+      )}
+      <nav className="studio-nav" aria-label="Workspace">
+        {navigationItems.map(({ label, icon: Icon, to, active }) => (
+          <Link
+            key={label}
+            to={to}
+            aria-current={active ? "page" : undefined}
+            title={collapsed ? label : undefined}
+          >
+            <Icon size={21} strokeWidth={1.8} />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+      {inProject && project && !collapsed && (
+        <div className="sidebar-project">
+          <div className="sidebar-switcher">
+            <StudioSelect
+              aria-label="Switch project"
+              value={project.id}
+              onValueChange={(value) => void selectProject(value)}
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </StudioSelect>
+          </div>
+          <Link
+            to={withPreview(`/app/projects/${project.id}`)}
+            aria-current={!hash ? "page" : undefined}
+          >
+            <LayoutDashboard size={16} />
+            Dashboard
+          </Link>
+          <Link
+            to={withPreview(`/app/projects/${project.id}#agents`)}
+            aria-current={hash === "#agents" ? "page" : undefined}
+          >
+            <Users size={16} />
+            Agents
+          </Link>
+        </div>
+      )}
+      <div className="sidebar-bottom">
+        {project ? (
+          <Link
+            to={withPreview(`/app/projects/${project.id}/office`)}
+            title="Open Office"
+          >
+            <Building2 size={21} />
+            <span>Office</span>
+            <span aria-hidden="true" className="sidebar-arrow">
+              ↗
             </span>
           </Link>
+        ) : (
+          <span
+            className="sidebar-unavailable"
+            title="Create a project to open its office"
+          >
+            <Building2 size={21} />
+            <span>Office</span>
+          </span>
+        )}
+        {!collapsed && (
           <button
             type="button"
-            className="text-[#5a627a] hover:text-white transition-colors p-1"
-            title="Collapse sidebar"
+            className="sidebar-command"
+            onClick={() =>
+              window.dispatchEvent(
+                new KeyboardEvent("keydown", { key: "k", metaKey: true }),
+              )
+            }
           >
-            <ChevronsLeft className="w-4 h-4" />
+            <Command size={14} />
+            <span>Quick switch</span>
+            <kbd>⌘ K</kbd>
           </button>
-        </div>
-
-        {/* Project Selector pill matching Reference 02 */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setProjectDropdownOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#141722] hover:bg-[#1a1e2d] border border-[#222738] text-xs font-semibold text-[#edebe6] transition-colors"
-          >
-            <div className="flex items-center gap-2 truncate">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <span className="truncate">{projectName}</span>
-            </div>
-            <ChevronDown className="w-3.5 h-3.5 text-[#8d93a5] shrink-0" />
-          </button>
-
-          {projectDropdownOpen && (
-            <div className="absolute top-full left-0 w-full mt-1.5 bg-[#141722] border border-[#2b3145] rounded-lg shadow-2xl py-1 z-50">
-              {projects.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    selectProject(p.id);
-                    setProjectDropdownOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between hover:bg-[#1f2436] transition-colors ${
-                    p.id === currentProject?.id ? "text-[#d2f832] font-bold" : "text-[#edebe6]"
-                  }`}
-                >
-                  <span className="truncate">{p.name}</span>
-                  {p.id === currentProject?.id && <span className="text-[10px]">●</span>}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Primary Navigation matching Reference 02 exact menu list & active lime style */}
-        <nav className="space-y-1 pt-1">
-          {/* Dashboard (Active solid lime green) */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}`)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isDashboard && !isOffice && !isMissions
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <LayoutDashboard className="w-4 h-4 shrink-0" />
-            <span>Dashboard</span>
-          </Link>
-
-          {/* Missions */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}#missions`)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isMissions
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <CheckSquare className="w-4 h-4 shrink-0" />
-            <span>Missions</span>
-          </Link>
-
-          {/* Agents */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}#agents`)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isAgents
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <Users className="w-4 h-4 shrink-0" />
-            <span>Agents</span>
-          </Link>
-
-          {/* Projects */}
-          <Link
-            to={withPreview("/app")}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isProjects
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <FolderGit2 className="w-4 h-4 shrink-0" />
-            <span>Projects</span>
-          </Link>
-
-          {/* Office */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}/office`)}
-            className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isOffice
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Building2 className="w-4 h-4 shrink-0" />
-              <span>Office</span>
-            </div>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          </Link>
-
-          {/* Files */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}#files`)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isFiles
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <FileText className="w-4 h-4 shrink-0" />
-            <span>Files</span>
-          </Link>
-
-          {/* Activity */}
-          <Link
-            to={withPreview(`/app/projects/${projectId}#activity`)}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isActivity
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <Activity className="w-4 h-4 shrink-0" />
-            <span>Activity</span>
-          </Link>
-
-          {/* Settings */}
-          <Link
-            to={withPreview("/app/settings")}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-bold transition-all ${
-              isSettings
-                ? "bg-[#d2f832] text-[#0c0e14] shadow-sm"
-                : "text-[#8d93a5] hover:text-[#edebe6] hover:bg-[#141722]"
-            }`}
-          >
-            <Settings className="w-4 h-4 shrink-0" />
-            <span>Settings</span>
-          </Link>
-        </nav>
-      </div>
-
-      {/* Bottom Profile Account matching Reference 02 */}
-      <div className="p-3 border-t border-[#1e2333] flex items-center justify-between bg-[#0e1017]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-full bg-[#edebe6] text-[#0c0e14] font-black flex items-center justify-center text-xs font-sans">
-            R
-          </div>
-          <div className="truncate">
-            <div className="text-xs font-bold text-[#edebe6] truncate leading-tight">
-              rupesh
-            </div>
-            <div className="text-[10px] text-[#8d93a5] truncate">
-              Free plan
-            </div>
-          </div>
-        </div>
-
-        <Link
-          to="/"
-          className="text-[#8d93a5] hover:text-white transition-colors p-1"
-          title="Return to Landing Page"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </Link>
+        )}
       </div>
     </aside>
   );

@@ -143,3 +143,20 @@ This repository is currently private, and eligibility for the preview's open-sou
 has not been confirmed. Do not change repository visibility automatically. Keep the integration
 labelled live-unverified until the owner confirms eligibility and explicitly initiates OAuth, one
 minimal completed Responses request, and an opt-in read-only Codex turn.
+
+## Multi-provider execution boundary
+
+Milestone 1D-A adds durable recommendations and explicit provider confirmation without changing the
+Chat path. The Antigravity implementation follows Google's official
+[headless CLI documentation](https://www.antigravity.google/docs/cli/headless/) and
+[installation/authentication documentation](https://www.antigravity.google/docs/cli/install/).
+The documented `stream-json` output has `init`, `step_update`, and terminal `result` records. Daftar
+requires a successful terminal result and rejects tool failures or permission denials even when the
+process exits zero. It never uses `--dangerously-skip-permissions`.
+
+The verification host did not have `agy` installed. The documented headless interface also does not
+provide a non-consuming authentication-status probe or an interactive control channel through which
+Daftar can pause and resolve tool approvals. Workspace file operations are automatically allowed in
+headless mode, so read-only mode cannot be claimed as enforced. Consequently Antigravity is
+truthfully exposed as unavailable and cannot be confirmed. Its bounded parser/process wrapper is
+tested with a fake executable only; no live Antigravity authorization or inference was performed.

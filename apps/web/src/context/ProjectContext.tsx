@@ -89,7 +89,7 @@ const ProjectProviderCore: React.FC<ProjectProviderCoreProps> = ({
     } catch (err) {
       console.warn("Backend unavailable or returned error:", err);
       setIsBackendAvailable(false);
-      setError("Local backend server is offline or unreachable on http://localhost:8000.");
+      setError(err instanceof Error ? err.message : "Couldn’t reach the project service.");
       // IMPORTANT: Strictly avoid silent fallback to fake data!
       // Live state remains empty unless user explicitly enables preview mode.
       setProjects([]);

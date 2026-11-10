@@ -521,6 +521,7 @@ class CodingRuntime:
         async with self.semaphore:
             started = datetime.now(UTC)
             process: CodexAppServer | None = None
+            workspace: Path | None = None
             try:
                 if not await asyncio.to_thread(self._session_is_startable, session_id):
                     return
@@ -566,6 +567,7 @@ class CodingRuntime:
                     task = coding_session.task
                     model = coding_session.model
                     mode = coding_session.mode
+                    max_duration_seconds = coding_session.max_duration_seconds
                 process = CodexAppServer(session_id, workspace, model, mode, token, self)
                 self.processes[session_id] = process
                 if session_id in self.cancelled:
@@ -577,7 +579,7 @@ class CodingRuntime:
                     f"User task: {task}"
                 )
                 await process.start(controlled_task)
-                await self._wait_for_completion(process, started)
+                await self._wait_for_completion(process, started, max_duration_seconds)
                 diff, stat = await asyncio.to_thread(collect_diff, workspace)
                 await asyncio.to_thread(
                     self._finish_session,
@@ -603,11 +605,15 @@ class CodingRuntime:
             finally:
                 if process:
                     await process.stop()
+                if workspace is not None:
+                    await asyncio.to_thread(self._retain_partial_evidence, session_id, workspace)
                 self.processes.pop(session_id, None)
                 self._discard_session_approvals(session_id)
                 self.cancelled.discard(session_id)
 
-    async def _wait_for_completion(self, process: CodexAppServer, started: datetime) -> None:
+    async def _wait_for_completion(
+        self, process: CodexAppServer, started: datetime, max_duration_seconds: int
+    ) -> None:
         settings = get_settings()
         while not process.completed.is_set():
             try:
@@ -615,7 +621,7 @@ class CodingRuntime:
             except TimeoutError:
                 elapsed = (datetime.now(UTC) - started).total_seconds()
                 idle = time.monotonic() - process.last_activity
-                if elapsed >= settings.runtime_session_duration_seconds:
+                if elapsed >= max_duration_seconds:
                     raise TimeoutError from None
                 if idle >= settings.runtime_idle_process_seconds:
                     raise ApiError(
@@ -744,6 +750,18 @@ class CodingRuntime:
                     ended_at=datetime.now(UTC),
                 )
             )
+
+    def _retain_partial_evidence(self, session_id: uuid.UUID, workspace: Path) -> None:
+        try:
+            diff, stat = collect_diff(workspace)
+        except (ApiError, OSError):
+            return
+        with SessionLocal() as db, db.begin():
+            coding_session = db.get(CodingSession, session_id)
+            if coding_session is None:
+                return
+            coding_session.diff_text = diff
+            coding_session.diff_stat = stat
 
     def _mark_cancelled(self, session_id: uuid.UUID) -> bool:
         with SessionLocal() as db, db.begin():

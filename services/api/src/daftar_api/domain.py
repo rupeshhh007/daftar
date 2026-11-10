@@ -64,6 +64,19 @@ class EventType(StrEnum):
     APPROVAL_RESOLVED = "approval.resolved"
     RUN_FAILED = "run.failed"
     RUN_CANCELLED = "run.cancelled"
+    BUILD_QUEUED = "build.queued"
+    BUILD_STARTED = "build.started"
+    BUILD_READY = "build.ready"
+    BUILD_FAILED = "build.failed"
+    BUILD_CANCELLED = "build.cancelled"
+    TASK_UPDATED = "task.updated"
+    VERIFICATION_QUEUED = "verification.queued"
+    VERIFICATION_STARTED = "verification.started"
+    VERIFICATION_COMPLETED = "verification.completed"
+    VERIFICATION_FAILED = "verification.failed"
+    VERIFICATION_CANCELLED = "verification.cancelled"
+    AUTOPILOT_UPDATED = "autopilot.updated"
+    PUBLICATION_UPDATED = "publication.updated"
 
 
 class RuntimeAccountState(StrEnum):
@@ -92,6 +105,12 @@ class CodingSessionState(StrEnum):
     WAITING_FOR_APPROVAL = "WAITING_FOR_APPROVAL"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+class ExecutionRequestState(StrEnum):
+    AWAITING_CONFIRMATION = "AWAITING_CONFIRMATION"
+    CONFIRMED = "CONFIRMED"
     CANCELLED = "CANCELLED"
 
 

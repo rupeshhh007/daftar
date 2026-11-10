@@ -15,9 +15,15 @@ The versioned event envelope and vocabulary are published in
 - `run.failed`
 - `run.cancelled`
 
-Mission creation currently emits `run.created` followed by `run.queued`; cancellation and terminal
-queue failure emit their corresponding events. Agent and planning events remain contract vocabulary
-only until real planning exists. The server never synthesizes activity.
+Mission creation emits `run.created` followed by `run.queued`. The worker emits Manager activity
+`outlining` and Product Manager activity `drafting_tasks` only around actual provider calls. It emits
+`plan.proposed` and `approval.requested` only after durable persistence. Decisions emit
+`approval.resolved` plus their state transition. The server never synthesizes activity.
+
+Agent status is projected from the journal and a currently valid planning-job lease. A stale
+`ACTIVE` event cannot make the roster active after its lease expires. When a replacement worker
+claims interrupted work, it records an error/stop pair before resuming. Waiting for approval does
+not show either agent as active.
 
 ## Journal guarantees
 
@@ -66,3 +72,10 @@ disconnects.
 Milestone 1B.1 still performs one PostgreSQL query per connected stream every 0.5 seconds while
 caught up. This is an explicit local-scale limitation; a later hosted deployment should replace
 per-connection polling with shared notification/fan-out infrastructure after measuring demand.
+
+## Source proposal events
+
+`build.queued`, `build.started`, `build.ready`, `build.failed` and `build.cancelled` are persisted
+in the source mission's ordered journal with the approved plan ID. They describe code proposals,
+not application execution or verified tests. Dashboard and office activity subscribe to these named
+SSE events. Engineer/Reviewer agents remain inactive until actual execution/review is implemented.

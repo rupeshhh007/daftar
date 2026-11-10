@@ -1,33 +1,23 @@
-import React, { useState } from "react";
-import { Send, Paperclip, AlertCircle, Sparkles, X, FileText } from "lucide-react";
+import React, { useEffect, useState, useRef } from "react";
+import { Send, Paperclip, AlertCircle, X, FileText } from "lucide-react";
 import { api, ApiClientError } from "../api/client";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 
-const STARTER_PROMPTS = [
-  {
-    label: "Auth PKCE Flow",
-    text: "Implement OAuth 2.0 Authorization Code flow with PKCE, session token rotation, and refresh cookie handling.",
-  },
-  {
-    label: "OpenAPI Contracts",
-    text: "Generate typed TypeScript contracts and client schemas from the OpenAPI v3 spec with schema validation.",
-  },
-  {
-    label: "SSE Reconnect Engine",
-    text: "Add Server-Sent Events client adapter with exponential backoff reconnect and last-event-id synchronization.",
-  },
-];
-
 interface MissionComposerProps {
   onMissionCreated?: (runId: string) => void;
+  theme?: "paper" | "dark";
 }
 
-export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreated }) => {
+export const MissionComposer: React.FC<MissionComposerProps> = ({
+  onMissionCreated,
+  theme = "paper",
+}) => {
   const { currentProject, previewMode, enablePreviewMode } = useProjects();
   const { setSnapshot, setActiveRunId } = useOffice();
 
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -37,6 +27,13 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
   const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
   const [showAttachModal, setShowAttachModal] = useState<boolean>(false);
   const [newFilePath, setNewFilePath] = useState("");
+  const scope = useRef(0);
+  const pending = useRef<{ body: string; key: string } | null>(null);
+  useEffect(() => {
+    scope.current++; pending.current = null;
+    setPrompt(""); setAttachedFiles([]); setNewFilePath(""); setErrorMessage(null); setIsSubmitting(false); setPhaseBNotice(false); setShowAttachModal(false);
+    return () => { scope.current++; };
+  }, [currentProject?.id, previewMode]);
 
   const handleAddFile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,7 +49,8 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prompt.trim() || !currentProject) return;
+    if (!prompt.trim() || !currentProject || isSubmitting) return;
+    const request = scope.current;
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -87,71 +85,82 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
         return;
       }
 
-      const idempotencyKey = crypto.randomUUID();
+      const body = { request_text: requestText, title: prompt.slice(0, 48) };
+      const fingerprint = JSON.stringify(body);
+      if (!pending.current || pending.current.body !== fingerprint) pending.current = { body: fingerprint, key: crypto.randomUUID() };
       const snapshot = await api.createRun(
         currentProject.id,
-        {
-          request_text: requestText,
-          title: prompt.slice(0, 48),
-        },
-        idempotencyKey
+        body,
+        pending.current.key,
       );
-
+      if (scope.current !== request) return;
+      pending.current = null;
       setSnapshot(snapshot);
       setActiveRunId(snapshot.run.id);
       if (typeof window !== "undefined") {
-        localStorage.setItem(`daftar_active_run_${currentProject.id}`, snapshot.run.id);
+        try { localStorage.setItem(
+          `daftar_active_run_${currentProject.id}`,
+          snapshot.run.id,
+        ); } catch { /* A preference failure must not report a saved mission as failed. */ }
       }
       setPrompt("");
       setAttachedFiles([]);
       onMissionCreated?.(snapshot.run.id);
     } catch (err) {
+      if (scope.current !== request) return;
       if (err instanceof ApiClientError && err.isPhaseBNotImplemented) {
         setPhaseBNotice(true);
       } else {
         setErrorMessage((err as Error).message);
       }
     } finally {
-      setIsSubmitting(false);
+      if (scope.current === request) setIsSubmitting(false);
     }
   };
 
+  const isPaper = theme === "paper";
+
   return (
-    <div className="border border-[#222738] bg-[#141722] rounded-xl p-5 space-y-3 font-sans">
+    <div
+      className={
+        isPaper
+          ? "mission-composer border border-studio-line bg-white rounded-2xl p-5 space-y-3 font-sans shadow-xs"
+          : "border border-studio-line bg-studio-paper rounded-xl p-5 space-y-3 font-sans"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-sans font-bold text-sm text-[#edebe6]">
-          What should your team build?
+        <h3
+          className={`font-bold text-sm ${
+            isPaper ? "font-serif text-lg text-studio-ink" : "text-studio-ink"
+          }`}
+        >
+          New mission
         </h3>
 
-        {/* Quick Starters */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-mono text-[#8d93a5] mr-1 flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-[#d2f832]" />
-            Starters:
-          </span>
-          {STARTER_PROMPTS.map((starter) => (
-            <button
-              key={starter.label}
-              type="button"
-              onClick={() => setPrompt(starter.text)}
-              className="text-[11px] font-mono px-2 py-0.5 bg-[#0c0e14] border border-[#222738] hover:border-[#d2f832] hover:text-[#d2f832] text-[#8d93a5] transition-colors rounded"
-            >
-              {starter.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="rounded-lg border border-[#222738] bg-[#0c0e14] focus-within:border-[#d2f832]/60 transition-colors overflow-hidden">
+        <div
+          className={`rounded-xl border transition-colors overflow-hidden ${
+            isPaper
+              ? "border-studio-line bg-studio-paper/40 focus-within:bg-white focus-within:border-studio-ink"
+              : "border-studio-line bg-studio-paper focus-within:border-studio-blue/60"
+          }`}
+        >
           <textarea
+            ref={promptRef}
             id="mission-prompt"
+            aria-label="Mission request"
             rows={3}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe your idea, feature, or task..."
+            placeholder="Describe the task…"
             required
-            className="w-full p-3.5 bg-transparent text-[#edebe6] text-xs placeholder:text-[#5a627a] focus:outline-none resize-none font-sans"
+            className={`w-full p-3.5 bg-transparent text-xs focus:outline-none resize-none font-sans ${
+              isPaper
+                ? "text-studio-ink placeholder:text-studio-muted"
+                : "text-studio-ink placeholder:text-studio-muted"
+            }`}
           />
 
           {/* Attached Files Pill Strip */}
@@ -160,14 +169,18 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
               {attachedFiles.map((file) => (
                 <span
                   key={file}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1c2132] text-[11px] font-mono text-[#edebe6] border border-[#2d344d]"
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border ${
+                    isPaper
+                      ? "bg-studio-surface text-studio-ink border-studio-line"
+                      : "bg-studio-paper text-studio-ink border-studio-line"
+                  }`}
                 >
-                  <FileText className="w-3 h-3 text-[#d2f832]" />
+                  <FileText className="w-3 h-3 text-studio-blue" />
                   <span className="truncate max-w-[200px]">{file}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveFile(file)}
-                    className="hover:text-red-400 ml-0.5"
+                    className="hover:text-red-500 ml-0.5"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -176,39 +189,40 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
             </div>
           )}
 
-          {/* Bottom Toolbar matching Reference 02 exact layout */}
-          <div className="px-3 py-2 border-t border-[#1e2333] bg-[#11141f] flex items-center justify-between">
+          {/* Bottom Toolbar matching Reference 02/04 exact layout */}
+          <div
+            className={`px-3 py-2 border-t flex items-center justify-between ${
+              isPaper
+                ? "border-studio-line bg-white/90"
+                : "border-studio-line bg-studio-paper"
+            }`}
+          >
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowAttachModal(true)}
-                className="px-2.5 py-1 text-xs font-mono text-[#8d93a5] hover:text-[#edebe6] bg-[#161a26] border border-[#222738] rounded-md flex items-center gap-1.5 transition-colors"
+                className={`px-2.5 py-1 text-xs font-mono rounded-lg flex items-center gap-1.5 transition-colors border ${
+                  isPaper
+                    ? "text-studio-muted hover:text-studio-ink bg-studio-paper border-studio-line"
+                    : "text-studio-muted hover:text-studio-ink bg-studio-paper border-studio-line"
+                }`}
                 title="Add repo-relative path references to mission prompt"
               >
                 <Paperclip className="w-3.5 h-3.5" />
                 <span>Reference paths</span>
                 {attachedFiles.length > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-[#d2f832] text-[#0c0e14] text-[10px] font-bold flex items-center justify-center ml-0.5">
+                  <span className="w-4 h-4 rounded-full bg-studio-yellow text-studio-muted text-[10px] font-bold flex items-center justify-center ml-0.5">
                     {attachedFiles.length}
                   </span>
                 )}
               </button>
-
-              {/* Truthful Pipeline Indicator matching Reference 02 */}
-              <div
-                className="px-2.5 py-1 text-xs font-mono text-[#8d93a5] bg-[#161a26] border border-[#222738] rounded-md flex items-center gap-1.5 select-none"
-                title="Milestone 1B.1 standard durable mission queue. Autonomous Gemini 2.5 Pro worker pipeline connects in Milestone 1B.2."
-              >
-                <Sparkles className="w-3 h-3 text-[#d2f832]" />
-                <span>Standard Pipeline (1B.1 Queue)</span>
-              </div>
             </div>
 
-            {/* Lime Send Arrow Button matching Reference 02 */}
+            {/* Lime Send Arrow Button */}
             <button
               type="submit"
               disabled={isSubmitting || !prompt.trim()}
-              className="w-9 h-8 rounded-lg bg-[#d2f832] hover:bg-[#c1e828] text-[#0c0e14] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-all shadow-sm"
+              className="w-9 h-8 rounded-lg bg-studio-yellow hover:bg-studio-yellow text-studio-muted disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-all shadow-sm active:scale-95"
               title="Send Mission"
             >
               <Send className="w-4 h-4 fill-[#0c0e14]" />
@@ -219,23 +233,27 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
         {/* Real File Attachment Dialog Modal */}
         {showAttachModal && (
           <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-[#141722] border border-[#282e42] rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
-              <div className="flex items-center justify-between pb-2 border-b border-[#222738]">
+            <div className="bg-studio-paper border border-studio-line rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+              <div className="flex items-center justify-between pb-2 border-b border-studio-line">
                 <div className="flex items-center gap-2">
-                  <Paperclip className="w-4 h-4 text-[#d2f832]" />
-                  <h4 className="font-bold text-sm text-[#edebe6]">Reference Repository Paths</h4>
+                  <Paperclip className="w-4 h-4 text-studio-blue" />
+                  <h4 className="font-bold text-sm text-studio-ink">
+                    Reference Repository Paths
+                  </h4>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAttachModal(false)}
-                  className="text-[#8d93a5] hover:text-white"
+                  className="text-studio-muted hover:text-studio-ink"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-xs text-[#8d93a5] leading-relaxed">
-                Specify workspace file paths or architectural specs to reference in this mission. Paths are appended as context references to the prompt. Autonomous AST ingestion arrives in Milestone 1B.2.
+              <p className="text-xs text-studio-muted leading-relaxed">
+                Specify workspace file paths or architectural specs to reference
+                in this mission. Paths are appended as context references to the
+                prompt. Autonomous AST ingestion arrives in Milestone 1B.2.
               </p>
 
               <form onSubmit={handleAddFile} className="flex gap-2">
@@ -244,12 +262,12 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
                   value={newFilePath}
                   onChange={(e) => setNewFilePath(e.target.value)}
                   placeholder="e.g. services/api/auth.py or docs/spec.md"
-                  className="flex-1 bg-[#0c0e14] border border-[#222738] rounded-md px-3 py-1.5 text-xs text-[#edebe6] focus:outline-none focus:border-[#d2f832]"
+                  className="flex-1 bg-studio-paper border border-studio-line rounded-md px-3 py-1.5 text-xs text-studio-ink focus:outline-none focus:border-studio-blue"
                 />
                 <button
                   type="submit"
                   disabled={!newFilePath.trim()}
-                  className="btn-neo bg-[#d2f832] text-[#0c0e14] text-xs px-3 py-1.5 font-bold uppercase rounded-md"
+                  className="btn-neo bg-studio-yellow text-studio-muted text-xs px-3 py-1.5 font-bold uppercase rounded-md"
                 >
                   Add
                 </button>
@@ -260,13 +278,13 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
                   {attachedFiles.map((f) => (
                     <div
                       key={f}
-                      className="flex items-center justify-between p-2 bg-[#0c0e14] border border-[#1e2333] rounded text-xs font-mono text-[#edebe6]"
+                      className="flex items-center justify-between p-2 bg-studio-paper border border-studio-line rounded text-xs font-mono text-studio-ink"
                     >
                       <span className="truncate">{f}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveFile(f)}
-                        className="text-red-400 hover:text-red-300"
+                        className="text-red-700 hover:text-red-700"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -279,7 +297,7 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
                 <button
                   type="button"
                   onClick={() => setShowAttachModal(false)}
-                  className="btn-neo bg-white text-[#0c0e14] text-xs px-4 py-1.5 font-bold uppercase rounded-md"
+                  className="btn-neo bg-white text-studio-muted text-xs px-4 py-1.5 font-bold uppercase rounded-md"
                 >
                   Done
                 </button>
@@ -290,13 +308,17 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
 
         {/* Phase B Notice */}
         {phaseBNotice && (
-          <div className="p-3 border border-amber-800/60 bg-amber-950/20 rounded text-xs text-amber-200 space-y-2">
+          <div className="p-3 border border-amber-800/60 bg-amber-50/20 rounded text-xs text-amber-700 space-y-2">
             <div className="flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-amber-300">Phase B Milestone Boundary</p>
-                <p className="text-[11px] text-amber-200/90 mt-0.5 leading-relaxed">
-                  Mission queues and event streaming are persisted via PostgreSQL (Milestone 1B.1). Autonomous background agent execution workers connect in Milestone 1B.2.
+                <p className="font-bold text-amber-700">
+                  Phase B Milestone Boundary
+                </p>
+                <p className="text-[11px] text-amber-700/90 mt-0.5 leading-relaxed">
+                  Mission queues and event streaming are persisted via
+                  PostgreSQL (Milestone 1B.1). Autonomous background agent
+                  execution workers connect in Milestone 1B.2.
                 </p>
               </div>
             </div>
@@ -311,8 +333,8 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({ onMissionCreat
         )}
 
         {errorMessage && (
-          <div className="p-3 border border-red-800/60 bg-red-950/20 rounded text-xs text-red-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+          <div className="p-3 border border-red-800/60 bg-red-50/20 rounded text-xs text-red-700 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}

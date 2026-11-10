@@ -1,19 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  Building2,
-  AlertCircle,
-  FileCode,
-  Clock,
-  Sparkles,
-  RefreshCw,
-  FolderGit2,
-} from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowUpRight, RefreshCw } from "lucide-react";
 import { api, ApiClientError } from "../api/client";
-import { AgentPixelAvatar } from "../components/AgentPixelAvatar";
 import { ApprovalPanel } from "../components/ApprovalPanel";
 import { LiveActivityTimeline } from "../components/LiveActivityTimeline";
+import { MissionTaskProgress } from "../components/MissionTaskProgress";
+import { MissionAutopilot } from "../components/MissionAutopilot";
+import { useAuth } from "../context/AuthContext";
 import { PlannedTaskList } from "../components/PlannedTaskList";
 import { PlanSummary } from "../components/PlanSummary";
 import { StatusBadge } from "../components/StatusBadge";
@@ -21,338 +14,235 @@ import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 import { FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 
+type MissionTab = "plan" | "tasks" | "activity" | "review";
+const baseTabs: { id: MissionTab; label: string }[] = [
+  { id: "plan", label: "Plan" },
+  { id: "tasks", label: "Tasks" },
+  { id: "activity", label: "Activity" },
+];
+
 export const MissionDetailPage: React.FC = () => {
-  const { projectId, runId } = useParams<{ projectId: string; runId: string }>();
-  const { currentProject, previewMode, enablePreviewMode, isBackendAvailable } = useProjects();
+  const auth = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { projectId, runId } = useParams<{
+    projectId: string;
+    runId: string;
+  }>();
+  const { currentProject, previewMode, enablePreviewMode, disablePreviewMode } =
+    useProjects();
   const { runSnapshot, setSnapshot, setActiveRunId } = useOffice();
-
   const [loading, setLoading] = useState(false);
-  const [errorType, setErrorType] = useState<"501" | "offline" | "not_found" | "generic" | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"plan" | "tasks" | "activity">("plan");
+  const [loadedRunId, setLoadedRunId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<MissionTab>("plan");
+  const tabs = auth?.enabled ? [...baseTabs, { id: "review" as const, label: "Review" }] : baseTabs;
+  useEffect(() => {
+    const selected = location.hash.slice(1);
+    setActiveTab(selected === "tasks" || selected === "activity" || (selected === "review" && auth?.enabled) ? selected : "plan");
+  }, [location.hash, runId, auth?.enabled]);
+  function selectTab(tab: MissionTab) {
+    setActiveTab(tab);
+    navigate({ pathname: location.pathname, search: location.search, hash: tab === "plan" ? "" : `#${tab}` }, { replace: true });
+  }
+  function openReview() {
+    selectTab("review");
+    requestAnimationFrame(() => {
+      document.getElementById("mission-tab-review")?.focus();
+      document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    });
+  }
+  const request = useRef(0);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const fetchMission = React.useCallback(() => {
+  const fetchMission = useCallback(async () => {
+    const version = ++request.current;
+    setError(null);
+    setLoadedRunId(null);
     if (previewMode) {
       setSnapshot(FIXTURE_RUN_SNAPSHOT);
+      setLoading(false);
       return;
     }
-
-    if (runId) {
-      setLoading(true);
-      setErrorType(null);
-      setErrorMessage(null);
-      setActiveRunId(runId);
-
-      api
-        .getRun(runId)
-        .then((snapshot) => {
-          setSnapshot(snapshot);
-        })
-        .catch((err) => {
-          if (err instanceof ApiClientError && err.isPhaseBNotImplemented) {
-            setErrorType("501");
-            setErrorMessage(
-              "Backend mission retrieval endpoint (GET /runs/:id) returns 501 Not Implemented. Background agent execution is scheduled for Milestone 2."
-            );
-          } else if (!isBackendAvailable || err.message?.includes("fetch")) {
-            setErrorType("offline");
-            setErrorMessage(
-              "Local backend is offline or unreachable on http://localhost:8000. Start the backend server or explore with sample fixtures."
-            );
-          } else {
-            setErrorType("generic");
-            setErrorMessage((err as Error).message);
-          }
-        })
-        .finally(() => setLoading(false));
+    if (!runId) return;
+    setLoading(true);
+    try {
+      const snapshot = await api.getRun(runId);
+      if (version === request.current) {
+        if (projectId && snapshot.run.project_id !== projectId) throw new Error("This mission belongs to a different project.");
+        setSnapshot(snapshot);
+        setActiveRunId(runId);
+        setLoadedRunId(runId);
+      }
+    } catch (cause) {
+      if (version !== request.current) return;
+      setError(
+        cause instanceof ApiClientError && cause.isPhaseBNotImplemented
+          ? "Mission details are unavailable."
+          : cause instanceof Error
+            ? cause.message
+            : "Couldn’t load this mission.",
+      );
+    } finally {
+      if (version === request.current) setLoading(false);
     }
-  }, [runId, previewMode, isBackendAvailable, setSnapshot, setActiveRunId]);
+  }, [runId, projectId, previewMode, currentProject?.id, setSnapshot, setActiveRunId]);
 
   useEffect(() => {
-    fetchMission();
+    void fetchMission();
+    return () => {
+      request.current++;
+    };
   }, [fetchMission]);
-
-  const activeSnapshot = previewMode ? FIXTURE_RUN_SNAPSHOT : runSnapshot;
-  const currentPlan = activeSnapshot?.current_plan;
-  const isAwaitingApproval = activeSnapshot?.run.state === "AWAITING_APPROVAL";
+  const snapshot = previewMode
+    ? FIXTURE_RUN_SNAPSHOT
+    : loadedRunId === runId && runSnapshot?.run.id === runId && !error
+      ? runSnapshot
+      : null;
+  const plan = snapshot?.current_plan;
+  const projectPath = `/app/projects/${projectId || currentProject?.id || "default"}`;
+  const suffix = previewMode ? "?preview=true" : "";
 
   return (
-    <div className="p-6 md:p-8 max-w-6xl mx-auto w-full space-y-6 font-sans">
-      {/* Top Header with Breadcrumbs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-workspace-border">
-        <div className="flex items-center gap-3">
-          <Link
-            to={
-              previewMode
-                ? `/app/projects/${projectId || currentProject?.id || "default"}?preview=true`
-                : `/app/projects/${projectId || currentProject?.id || "default"}`
-            }
-            className="p-2 border border-workspace-border bg-workspace-surface hover:bg-workspace-card text-workspace-text transition-colors"
-            title="Return to Dashboard"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-mono text-workspace-muted">
-                Mission / #{runId ? runId.slice(0, 8) : "Unassigned"}
-              </span>
-              {activeSnapshot && (
-                <StatusBadge status={activeSnapshot.run.state} type="run" size="sm" />
-              )}
-            </div>
-            <h1 className="font-sans text-2xl font-bold text-white tracking-tight mt-0.5">
-              {activeSnapshot?.run.title || (loading ? "Loading mission..." : runId ? `Mission #${runId.slice(0, 8)}` : "Mission Overview")}
-            </h1>
-          </div>
-        </div>
-
-        <Link
-          to={
-            previewMode
-              ? `/app/projects/${projectId || currentProject?.id || "default"}/office?preview=true`
-              : `/app/projects/${projectId || currentProject?.id || "default"}/office`
-          }
-          className="px-3.5 py-1.5 rounded bg-workspace-surface hover:bg-workspace-card text-workspace-text text-xs font-semibold border border-workspace-border flex items-center gap-2 transition-colors"
-        >
-          <Building2 className="w-3.5 h-3.5 text-brand-accent" />
-          <span>View in Living Office</span>
-        </Link>
-      </div>
-
-      {/* Sub-tabs */}
-      <div className="flex items-center gap-6 border-b border-workspace-border text-xs font-mono">
-        <button
-          type="button"
-          onClick={() => setActiveTab("plan")}
-          className={`pb-2.5 font-bold transition-colors ${
-            activeTab === "plan"
-              ? "text-brand-accent border-b-2 border-brand-accent"
-              : "text-workspace-muted hover:text-workspace-text"
-          }`}
-        >
-          Architectural Plan
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("tasks")}
-          className={`pb-2.5 font-bold transition-colors ${
-            activeTab === "tasks"
-              ? "text-brand-accent border-b-2 border-brand-accent"
-              : "text-workspace-muted hover:text-workspace-text"
-          }`}
-        >
-          Task Decomposition
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("activity")}
-          className={`pb-2.5 font-bold transition-colors ${
-            activeTab === "activity"
-              ? "text-brand-accent border-b-2 border-brand-accent"
-              : "text-workspace-muted hover:text-workspace-text"
-          }`}
-        >
-          Audit Activity Stream
-        </button>
-      </div>
-
-      {loading && (
-        <div className="p-4 border border-workspace-border bg-workspace-surface text-xs font-mono text-workspace-muted">
-          Fetching mission snapshot from backend...
+    <div
+      className="mission-workspace mission-document-page"
+      aria-busy={loading || undefined}
+    >
+      {previewMode && (
+        <div className="workspace-notice">
+          <span>Sample mission</span>
+          <button type="button" onClick={disablePreviewMode}>
+            Exit preview
+          </button>
         </div>
       )}
-
-      {/* Truthful Backend Notice / Error State Banner */}
-      {errorType && !previewMode && (
-        <div className="p-5 border border-amber-800/60 bg-amber-950/20 text-xs text-amber-200 space-y-3">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-bold text-amber-300">
-                {errorType === "501"
-                  ? "Milestone 1 Contract Boundary (501 Not Implemented)"
-                  : errorType === "offline"
-                  ? "Backend Server Offline (:8000)"
-                  : "Mission State Notice"}
-              </p>
-              <p className="text-[11px] text-amber-200/90 leading-relaxed max-w-2xl">
-                {errorMessage}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 pt-2">
+      <header className="mission-masthead">
+        <Link
+          to={`${projectPath}${suffix}`}
+          className="icon-button"
+          title="Return to Dashboard"
+          aria-label="Return to dashboard"
+        >
+          <ArrowLeft size={20} />
+        </Link>
+        <h1>
+          {snapshot?.run.title || (loading ? "Loading mission…" : snapshot?.run.request_text.split("\n").find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 120) || "Mission")}
+        </h1>
+        {snapshot && (!auth?.enabled || snapshot.run.state !== "PLAN_APPROVED") && <StatusBadge status={snapshot.run.state} size="sm" />}
+        {!auth?.enabled && !previewMode && snapshot?.run.state === "PLAN_APPROVED" && plan && (
+          <Link
+            className="studio-button studio-button-primary"
+            to={`/app/build?mission=${snapshot.run.id}&plan=${plan.id}`}
+          >
+            Build this plan <ArrowUpRight size={17} />
+          </Link>
+        )}
+        <Link to={`${projectPath}/office${suffix}`} className="subsection-link">
+          Office <ArrowUpRight size={17} />
+        </Link>
+      </header>
+      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} onOpenReview={openReview} onOpenTasks={() => { selectTab("tasks"); requestAnimationFrame(() => { document.getElementById("mission-tab-tasks")?.focus(); document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }); }} />}
+      <div className="mission-tabs" role="tablist" aria-label="Mission">
+        {tabs.map((tab, index) => (
+          <button
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            key={tab.id}
+            id={`mission-tab-${tab.id}`}
+            role="tab"
+            type="button"
+            aria-selected={activeTab === tab.id}
+            aria-controls="mission-content"
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onClick={() => selectTab(tab.id)}
+            onKeyDown={(event) => {
+              const next =
+                event.key === "ArrowRight"
+                  ? (index + 1) % tabs.length
+                  : event.key === "ArrowLeft"
+                    ? (index - 1 + tabs.length) % tabs.length
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? tabs.length - 1
+                        : -1;
+              if (next >= 0) {
+                event.preventDefault();
+                selectTab(tabs[next].id);
+                tabRefs.current[next]?.focus();
+              }
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {loading && (
+        <p className="sr-only" role="status">
+          Loading mission…
+        </p>
+      )}
+      {error && (
+        <div className="mission-load-error" role="alert">
+          <p>{error}</p>
+          <div>
             <button
+              className="studio-button"
+              type="button"
+              onClick={() => void fetchMission()}
+            >
+              <RefreshCw size={16} />
+              Retry
+            </button>
+            <button
+              className="studio-button"
               type="button"
               onClick={enablePreviewMode}
-              className="btn-neo bg-amber-400 text-black text-xs px-3.5 py-1.5 font-mono uppercase font-bold flex items-center gap-1.5"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Explore With Sample Fixture</span>
+              View sample
             </button>
-
-            <button
-              type="button"
-              onClick={fetchMission}
-              className="px-3 py-1.5 border border-amber-800 text-amber-200 hover:text-white rounded text-xs font-mono flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry Connection</span>
-            </button>
-
-            <Link
-              to={
-                previewMode
-                  ? `/app/projects/${projectId || currentProject?.id || "default"}?preview=true`
-                  : `/app/projects/${projectId || currentProject?.id || "default"}`
-              }
-              className="px-3 py-1.5 border border-amber-800 text-amber-200 hover:text-white rounded text-xs font-mono flex items-center gap-1.5"
-            >
-              <FolderGit2 className="w-3.5 h-3.5" />
-              <span>Return to Dashboard</span>
-            </Link>
           </div>
         </div>
       )}
-
-      {/* Human Approval Gate */}
-      {isAwaitingApproval && activeSnapshot && (
-        <ApprovalPanel
-          approvalId={activeSnapshot.pending_approval?.id}
-          expectedVersion={currentPlan?.version || 1}
-        />
-      )}
-
-      {/* Main Grid: Plan Stepper & Current Task Inspection */}
-      {activeSnapshot ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 space-y-6">
-            {currentPlan ? (
-              <>
-                <PlanSummary plan={currentPlan} />
-                <PlannedTaskList tasks={currentPlan.tasks} />
-              </>
-            ) : (
-              <div className="p-8 border border-dashed border-workspace-border text-center text-xs text-workspace-muted font-mono">
-                No execution plan proposed yet. The Manager and PM are reviewing the requirements.
-              </div>
+      <div
+        id="mission-content"
+        role="tabpanel"
+        aria-labelledby={`mission-tab-${activeTab}`}
+        tabIndex={0}
+        className="mission-document-grid"
+      >
+        <div className="mission-document-content">
+          <div key={`${runId}-${activeTab}`} className="subsection-enter">
+            {activeTab === "plan" &&
+              (plan ? (
+                <PlanSummary plan={plan} />
+              ) : (
+                !loading &&
+                !error && <p className="subsection-empty">No plan yet</p>
+              ))}
+            {activeTab === "tasks" && (
+              plan && auth?.enabled && !previewMode ? <MissionTaskProgress key={plan.id} plan={plan} missionId={snapshot!.run.id} /> : <PlannedTaskList tasks={plan?.tasks || []} />
+            )}
+            {activeTab === "review" && (plan && auth?.enabled && !previewMode ? <MissionTaskProgress key={plan.id} plan={plan} missionId={snapshot!.run.id} reviewOnly /> : <p>No implementation to review yet</p>)}
+            {activeTab === "activity" && (
+              <LiveActivityTimeline showTitle={false} searchable />
             )}
           </div>
-
-          <div className="lg:col-span-5 space-y-6">
-            {/* Current Task Details: Truthful rendering depending on previewMode vs live run */}
-            {previewMode ? (
-              <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-workspace-border">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400">
-                    Sample Task (Fixture Preview)
-                  </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
-                    Preview Spec
-                  </span>
-                </div>
-
-                <h3 className="font-sans font-bold text-base text-workspace-text">
-                  Implement OAuth 2.0 PKCE token rotation
-                </h3>
-
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
-                    <span className="flex items-center gap-2 text-workspace-text">
-                      <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                      <span>services/api/auth/oauth.py</span>
-                    </span>
-                    <span className="text-emerald-400">Sample Diff</span>
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border">
-                    <span className="flex items-center gap-2 text-workspace-text">
-                      <FileCode className="w-3.5 h-3.5 text-blue-400" />
-                      <span>apps/web/src/api/authClient.ts</span>
-                    </span>
-                    <span className="text-emerald-400">Sample Diff</span>
-                  </div>
-                </div>
-
-                <div className="pt-2 flex items-center justify-between border-t border-workspace-border/60">
-                  <div className="flex items-center gap-2.5 text-xs font-mono text-workspace-text">
-                    <div className="w-7 h-9 bg-workspace-bg border border-workspace-border flex items-center justify-center p-0.5">
-                      <AgentPixelAvatar role="ENGINEER" variant="face" size={20} />
-                    </div>
-                    <div>
-                      <div className="font-bold">Engineer Persona</div>
-                      <div className="text-[10px] text-workspace-muted">Sample Station</div>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-amber-400 font-bold">
-                    Fixture Data
-                  </span>
-                </div>
-              </div>
-            ) : (
-              /* Truthful live run inspection without invented diffs */
-              <div className="border border-workspace-border bg-workspace-surface p-5 space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-workspace-border">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-workspace-muted">
-                    Live Mission Execution State
-                  </span>
-                  <StatusBadge status={activeSnapshot.run.state} type="run" size="sm" />
-                </div>
-
-                <div>
-                  <h3 className="font-sans font-bold text-base text-workspace-text">
-                    {activeSnapshot.run.title || "Active Mission"}
-                  </h3>
-                  <p className="text-xs text-workspace-muted mt-1">
-                    {activeSnapshot.run.state === "QUEUED"
-                      ? "Mission is queued in PostgreSQL job infrastructure awaiting lease fencing."
-                      : activeSnapshot.run.state === "PLANNING"
-                      ? "AI Manager and Product Manager are formulating architectural decomposition."
-                      : activeSnapshot.run.state === "AWAITING_APPROVAL"
-                      ? "Plan proposed. Awaiting explicit human authorization before execution."
-                      : activeSnapshot.run.state === "PLAN_APPROVED"
-                      ? "Plan approved by operator. Background code execution ready."
-                      : `Mission run state: ${activeSnapshot.run.state}`}
-                  </p>
-                </div>
-
-                {currentPlan?.tasks && currentPlan.tasks.length > 0 ? (
-                  <div className="space-y-2 text-xs font-mono">
-                    <div className="text-[10px] text-workspace-muted uppercase font-bold">
-                      Planned Tasks ({currentPlan.tasks.length})
-                    </div>
-                    {currentPlan.tasks.slice(0, 3).map((task) => (
-                      <div
-                        key={task.id}
-                        className="flex items-center justify-between p-2.5 bg-workspace-bg border border-workspace-border"
-                      >
-                        <span className="truncate text-workspace-text">{task.title}</span>
-                        <StatusBadge status={task.assignee_role} type="role" size="sm" />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-3 bg-workspace-bg border border-workspace-border text-[11px] font-mono text-workspace-muted">
-                    No task diffs recorded yet. Tasks will appear once execution begins.
-                  </div>
-                )}
-              </div>
-            )}
-
-            <LiveActivityTimeline />
+          <div className="mission-approval" hidden={activeTab === "activity" || activeTab === "review"}>
+            {snapshot?.run.state === "AWAITING_APPROVAL" &&
+              snapshot.pending_approval && (
+                <ApprovalPanel
+                  key={snapshot.pending_approval.id}
+                  showTitle={false}
+                  approvalId={snapshot.pending_approval?.id}
+                  expectedVersion={plan?.version || 1}
+                />
+              )}
           </div>
         </div>
-      ) : (
-        !errorType && (
-          <div className="p-8 border border-workspace-border bg-workspace-surface text-center space-y-3">
-            <Clock className="w-8 h-8 text-workspace-muted/40 mx-auto" />
-            <p className="text-xs font-bold text-workspace-text">No active mission snapshot loaded</p>
-            <p className="text-xs text-workspace-muted max-w-sm mx-auto">
-              Return to the dashboard to submit an engineering mission or select a project.
-            </p>
-          </div>
-        )
-      )}
+
+      </div>
     </div>
   );
 };

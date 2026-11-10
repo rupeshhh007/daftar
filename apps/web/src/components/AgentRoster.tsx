@@ -1,38 +1,73 @@
 import React from "react";
-import { MoreVertical } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
 import { AgentPixelAvatar } from "./AgentPixelAvatar";
 
-export const AgentRoster: React.FC = () => {
+interface AgentRosterProps {
+  theme?: "paper" | "dark";
+  showTitle?: boolean;
+}
+
+export const AgentRoster: React.FC<AgentRosterProps> = ({
+  theme = "paper",
+  showTitle = true,
+}) => {
   const { agents } = useProjects();
   const { agentsState, selectedAgentId, selectAgent } = useOffice();
 
-  return (
-    <div className="border border-[#222738] bg-[#141722] rounded-xl p-5 space-y-3 font-sans">
-      <div className="flex items-center justify-between pb-2 border-b border-[#222738]">
-        <h3 className="font-sans font-bold text-sm text-[#edebe6]">
-          Agent Team
-        </h3>
-        <span className="text-xs text-[#8d93a5]">
-          {agents.length} agents
-        </span>
-      </div>
+  const isPaper = theme === "paper";
 
+  return (
+    <div
+      className={
+        isPaper
+          ? "agent-roster border border-studio-line bg-white rounded-2xl p-5 space-y-3 font-sans shadow-xs"
+          : "border border-studio-line bg-studio-paper rounded-xl p-5 space-y-3 font-sans"
+      }
+    >
+      {showTitle && (
+        <>
+          <div
+            className={`flex items-center justify-between pb-2 border-b ${
+              isPaper ? "border-studio-line" : "border-studio-line"
+            }`}
+          >
+            <h3
+              className={`font-bold text-sm ${
+                isPaper
+                  ? "font-serif text-lg text-studio-ink"
+                  : "text-studio-ink"
+              }`}
+            >
+              Core roles
+            </h3>
+            <span
+              className={`text-xs ${
+                isPaper ? "font-mono text-studio-muted" : "text-studio-muted"
+              }`}
+            >
+              {agents.length} roles
+            </span>
+          </div>
+        </>
+      )}
       <div className="space-y-1">
         {agents.map((agent) => {
           const liveState = agentsState[agent.id];
           const isSelected = selectedAgentId === agent.id;
-          const isWorking = liveState?.status === "ACTIVE";
-
-          const description =
-            agent.role === "MANAGER"
-              ? "Planning and coordination"
-              : agent.role === "PRODUCT_MANAGER"
-              ? "Requirements and design"
-              : agent.role === "ENGINEER"
-              ? "Implementation"
-              : "Code review and quality";
+          const status =
+            liveState?.status || (agent.enabled ? "IDLE" : "NOT_ACTIVATED");
+          const statusLabel =
+            status === "ACTIVE"
+              ? "Working"
+              : status === "WAITING_FOR_APPROVAL"
+                ? "Awaiting approval"
+                : status === "NOT_ACTIVATED"
+                  ? "Inactive"
+                  : status === "ERROR"
+                    ? "Error"
+                    : "Idle";
 
           return (
             <button
@@ -46,47 +81,60 @@ export const AgentRoster: React.FC = () => {
                 }
               }}
               aria-label={`Select agent ${agent.display_name}`}
-              className={`w-full p-2.5 rounded-lg text-left transition-colors flex items-center justify-between gap-3 ${
+              aria-pressed={isSelected}
+              className={`w-full p-2.5 rounded-xl text-left transition-colors flex items-center justify-between gap-3 ${
                 isSelected
-                  ? "bg-[#1c202e] border border-[#d2f832]/50 text-white"
-                  : "hover:bg-[#1a1e2b] text-[#edebe6]"
+                  ? isPaper
+                    ? "bg-studio-surface border border-studio-ink text-studio-ink"
+                    : "bg-studio-paper border border-studio-blue/50 text-studio-ink"
+                  : isPaper
+                    ? "hover:bg-studio-paper text-studio-ink"
+                    : "hover:bg-studio-paper text-studio-ink"
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#0c0e14] border border-[#222738] flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
-                  <AgentPixelAvatar role={agent.role} variant="face" size={24} />
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center p-0.5 shrink-0 overflow-hidden ${
+                    isPaper
+                      ? "bg-studio-paper border border-studio-line"
+                      : "bg-studio-paper border border-studio-line"
+                  }`}
+                >
+                  <AgentPixelAvatar
+                    role={agent.role}
+                    variant="face"
+                    size={24}
+                  />
                 </div>
 
-                <div className="truncate">
-                  <div className="text-xs font-bold text-[#edebe6] leading-tight truncate">
-                    {agent.display_name}
-                  </div>
-                  <div className="text-[11px] text-[#8d93a5] truncate">
-                    {description}
-                  </div>
-                </div>
+                <span className="truncate text-xs font-semibold text-studio-ink">
+                  {agent.display_name}
+                </span>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <div className="flex items-center gap-1.5 text-xs text-[#8d93a5]">
+                <div
+                  className={`flex items-center gap-1.5 text-xs ${
+                    isPaper
+                      ? "font-mono text-studio-muted"
+                      : "text-studio-muted"
+                  }`}
+                >
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      isWorking ? "bg-blue-400 animate-pulse" : "bg-emerald-400"
+                      status === "ACTIVE"
+                        ? "bg-blue-500"
+                        : status === "WAITING_FOR_APPROVAL"
+                          ? "bg-amber-500"
+                          : "bg-studio-muted"
                     }`}
                   />
-                  <span className="capitalize">{isWorking ? "Working" : "Idle"}</span>
+                  <span className="capitalize">{statusLabel}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    selectAgent(agent.id);
-                  }}
-                  className="text-[#5a627a] hover:text-[#edebe6] p-1"
-                  aria-label="Agent options"
-                >
-                  <MoreVertical className="w-3.5 h-3.5" />
-                </button>
+                <ArrowUpRight
+                  className="w-4 h-4 text-studio-muted"
+                  aria-hidden="true"
+                />
               </div>
             </button>
           );

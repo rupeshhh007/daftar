@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from daftar_api.domain import (
     AgentRole,
@@ -68,6 +75,9 @@ class AgentResponse(ApiModel):
     enabled: bool
     status: AgentStatus
     active_run_id: uuid.UUID | None = None
+    activity: str | None = None
+    provider_id: str | None = None
+    model: str | None = None
     last_event: EventEnvelope | None = None
     created_at: datetime
 
@@ -137,7 +147,13 @@ class ApprovalResponse(ApiModel):
     decision: ApprovalDecision | None
     feedback: str | None
     decided_at: datetime | None
+    decided_by_user_id: uuid.UUID | None = None
     created_at: datetime
+
+    @field_validator("decided_at", "created_at")
+    @classmethod
+    def normalize_timestamp(cls, value: datetime | None) -> datetime | None:
+        return value.astimezone(UTC) if value is not None else None
 
 
 class ApprovalDecisionRequest(ApiModel):
@@ -157,11 +173,19 @@ class ApprovalDecisionRequest(ApiModel):
 class EventPayload(ApiModel):
     role: AgentRole | None = None
     activity: str | None = None
+    provider_id: str | None = None
+    model: str | None = None
     previous_status: AgentStatus | None = None
     status: AgentStatus | None = None
     previous_state: RunState | None = None
     state: RunState | None = None
     plan_id: uuid.UUID | None = None
+    verification_id: uuid.UUID | None = None
+    autopilot_id: uuid.UUID | None = None
+    build_id: uuid.UUID | None = None
+    task_id: uuid.UUID | None = None
+    criterion_index: int | None = Field(default=None, ge=0)
+    verified: bool | None = None
     plan_version: int | None = Field(default=None, ge=1)
     approval_id: uuid.UUID | None = None
     decision: ApprovalDecision | None = None

@@ -12,11 +12,13 @@ import {
 } from "../fixtures/contractFixtures";
 import type {
   ConnectionStatus,
+  AgentResponse,
   EventEnvelope,
   RunSnapshotResponse,
 } from "../types";
 import { useProjects } from "./ProjectContext";
 import { RunEventSubscriber } from "../api/events";
+import { api } from "../api/client";
 
 interface OfficeContextValue {
   agentsState: AgentVisualStateMap;
@@ -28,6 +30,7 @@ interface OfficeContextValue {
   reducedMotion: boolean;
   isApprovalPending: boolean;
   activeRunId: string | null;
+  liveRunId: string | null;
   cameraState: CameraState | null;
   setCameraState: (camera: CameraState) => void;
   selectAgent: (agentId: string | null) => void;
@@ -40,8 +43,28 @@ interface OfficeContextValue {
 
 const OfficeContext = createContext<OfficeContextValue | null>(null);
 
-export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+function storedMotionPreference(): boolean | null {
+  try {
+    const value = window.localStorage.getItem("daftar_reduced_motion");
+    return value === "true" ? true : value === "false" ? false : null;
+  } catch { return null; }
+}
+
+function acceptSnapshot(current: RunSnapshotResponse | null, next: RunSnapshotResponse | null) {
+  return current && next && current.run.id === next.run.id && current.run.next_seq > next.run.next_seq
+    ? current
+    : next;
+}
+
+export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolean }> = ({ children, live = true }) => {
   const { agents, currentProject, previewMode, isBackendAvailable } = useProjects();
+  const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
+  const monitoring = live && visible;
+  useEffect(() => {
+    const change = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [runSnapshot, setRunSnapshot] = useState<RunSnapshotResponse | null>(null);
@@ -50,15 +73,27 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
   const [cameraState, setCameraState] = useState<CameraState | null>(null);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    const saved = storedMotionPreference();
+    if (saved !== null) return saved;
     if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
       return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     }
     return false;
   });
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => { if (storedMotionPreference() === null) setReducedMotion(media.matches); };
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
 
   const [agentsState, setAgentsState] = useState<AgentVisualStateMap>({});
+  const [roster, setRoster] = useState<AgentResponse[] | null>(null);
+  const [rosterRevision, setRosterRevision] = useState(0);
+  const [rosterAvailable, setRosterAvailable] = useState<boolean | null>(null);
   const subscriberRef = useRef<RunEventSubscriber | null>(null);
   const appliedEventKeys = useRef<Set<string>>(new Set());
+  const eventCursors = useRef(new Map<string, number>());
 
   // Clear events and run state when switching projects to prevent state leakage
   useEffect(() => {
@@ -66,12 +101,45 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setRunSnapshot(null);
     setEvents([]);
     setSelectedAgentId(null);
+    setRoster(null);
+    setRosterAvailable(null);
     appliedEventKeys.current.clear();
+    eventCursors.current.clear();
     if (subscriberRef.current) {
       subscriberRef.current.disconnect();
       subscriberRef.current = null;
     }
   }, [currentProject?.id]);
+
+  // Roster polling also discovers work started by another teammate/window and expires
+  // abandoned worker leases even when no new mission event arrives.
+  useEffect(() => {
+    if (!monitoring || previewMode || !currentProject?.id || !isBackendAvailable) return;
+    const projectId = currentProject.id;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        const response = await api.getAgents(projectId);
+        if (active) { setRoster(response.agents); setRosterAvailable(true); }
+      } catch {
+        if (active) setRosterAvailable(false);
+      } finally {
+        if (active) timer = setTimeout(refresh, 5000);
+      }
+    };
+    void refresh();
+    return () => { active = false; clearTimeout(timer); };
+  }, [monitoring, currentProject?.id, previewMode, isBackendAvailable, rosterRevision]);
+
+  useEffect(() => {
+    if (!monitoring || previewMode || activeRunId || !currentProject?.id || !isBackendAvailable) return;
+    let active = true;
+    void api.listRuns(currentProject.id).then(({ items }) => {
+      if (active && items[0]) setActiveRunId(items[0].id);
+    }).catch(() => { if (active) setConnectionStatus("disconnected"); });
+    return () => { active = false; };
+  }, [monitoring, currentProject?.id, activeRunId, previewMode, isBackendAvailable]);
 
   // Initialize and reconcile visual state from agents and current snapshot
   useEffect(() => {
@@ -88,24 +156,25 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    if (agents.length === 0) {
+    const liveRoster = roster ?? agents;
+    if (liveRoster.length === 0) {
       setAgentsState({});
       setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
       return;
     }
 
-    const initial = OfficeEventAdapter.reconcileFromSnapshot(agents, runSnapshot);
+    const initial = OfficeEventAdapter.reconcileFromSnapshot(liveRoster, runSnapshot);
     setAgentsState(initial);
 
     // If no active run is being streamed, report backend connectivity status truthfully
     if (!activeRunId) {
       setConnectionStatus(isBackendAvailable ? "connected" : "disconnected");
     }
-  }, [agents, previewMode, runSnapshot, isBackendAvailable, activeRunId]);
+  }, [agents, roster, previewMode, runSnapshot, isBackendAvailable, activeRunId]);
 
   // Wire live event subscriber lifecycle when activeRunId is set and not in preview mode
   useEffect(() => {
-    if (previewMode || !activeRunId || !isBackendAvailable) {
+    if (!monitoring || previewMode || !activeRunId || !isBackendAvailable) {
       if (subscriberRef.current) {
         subscriberRef.current.disconnect();
         subscriberRef.current = null;
@@ -113,13 +182,40 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
+    let active = true;
+    let version = 0;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshSnapshot = () => {
+      const requested = ++version;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        void api.getRun(activeRunId).then((snapshot) => {
+          if (active && requested === version) setRunSnapshot((current) => acceptSnapshot(current, snapshot));
+        }).catch((error) => {
+          if (active) console.warn("Mission snapshot refresh failed:", error);
+        });
+      }, 100);
+    };
     const subscriber = new RunEventSubscriber({
       runId: activeRunId,
+      initialSeq: eventCursors.current.get(activeRunId) || 0,
       onEvent: (event) => {
         applyEvent(event);
+        if (/^(agent\.|build\.|verification\.|publication\.)/.test(event.type)) {
+          setRosterRevision((revision) => revision + 1);
+        }
+        if (event.run_id === activeRunId && (
+          event.type.startsWith("run.") ||
+          event.type === "plan.proposed" ||
+          event.type.startsWith("build.") ||
+          event.type.startsWith("verification.") ||
+          event.type === "publication.updated" ||
+          event.type.startsWith("approval.")
+        )) refreshSnapshot();
       },
       onStatusChange: (status) => {
         setConnectionStatus(status);
+        if (status === "connected") refreshSnapshot();
       },
       onError: (err) => {
         console.warn("Event subscriber encountered error:", err);
@@ -130,10 +226,13 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     subscriber.connect();
 
     return () => {
+      active = false;
+      version++;
+      clearTimeout(refreshTimer);
       subscriber.disconnect();
       subscriberRef.current = null;
     };
-  }, [activeRunId, previewMode, isBackendAvailable]);
+  }, [monitoring, activeRunId, previewMode, isBackendAvailable]);
 
   const selectAgent = useCallback((agentId: string | null) => {
     setSelectedAgentId(agentId);
@@ -146,6 +245,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
     appliedEventKeys.current.add(key);
+    eventCursors.current.set(event.run_id, Math.max(eventCursors.current.get(event.run_id) || 0, event.run_seq));
 
     setEvents((prev) => {
       if (prev.some((e) => `${e.run_id}:${e.run_seq}` === key)) return prev;
@@ -157,17 +257,16 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const setSnapshot = useCallback(
     (snapshot: RunSnapshotResponse | null) => {
-      setRunSnapshot(snapshot);
-      if (agents.length > 0) {
-        setAgentsState(OfficeEventAdapter.reconcileFromSnapshot(agents, snapshot));
-      }
+      setRunSnapshot((current) => acceptSnapshot(current, snapshot));
     },
-    [agents]
+    []
   );
 
   const toggleReducedMotion = useCallback(() => {
-    setReducedMotion((prev) => !prev);
-  }, []);
+    const next = !reducedMotion;
+    setReducedMotion(next);
+    try { window.localStorage.setItem("daftar_reduced_motion", String(next)); } catch { /* The current preference still works without browser storage. */ }
+  }, [reducedMotion]);
 
   const selectedAgent = selectedAgentId ? agentsState[selectedAgentId] || null : null;
   const isApprovalPending = runSnapshot?.run.state === "AWAITING_APPROVAL";
@@ -180,10 +279,11 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         selectedAgentId,
         events,
         runSnapshot,
-        connectionStatus,
+        connectionStatus: rosterAvailable === false ? "disconnected" : connectionStatus,
         reducedMotion,
         isApprovalPending,
         activeRunId,
+        liveRunId: roster?.find(agent => agent.status === "ACTIVE" && agent.active_run_id)?.active_run_id ?? null,
         cameraState,
         setCameraState,
         selectAgent,

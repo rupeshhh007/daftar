@@ -27,15 +27,19 @@ describe("ApprovalPanel", () => {
         <OfficeProvider>
           <ApprovalPanel expectedVersion={1} onDecisionSubmitted={onDecision} />
         </OfficeProvider>
-      </ProjectProvider>
+      </ProjectProvider>,
     );
   };
 
   it("renders the approval gate header and action buttons", () => {
     renderPanel();
-    expect(screen.getByText(/Human Approval Gate — Plan Version 1/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Approve Plan/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Request Changes/i })).toBeInTheDocument();
+    expect(screen.getByText(/^Review plan$/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Approve Plan/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Request Changes/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Reject/i })).toBeInTheDocument();
   });
 
@@ -54,10 +58,16 @@ describe("ApprovalPanel", () => {
   it("reveals feedback input when requesting changes", async () => {
     renderPanel();
 
-    const requestChangesBtn = screen.getByRole("button", { name: /Request Changes/i });
+    const requestChangesBtn = screen.getByRole("button", {
+      name: /Request Changes/i,
+    });
     fireEvent.click(requestChangesBtn);
 
-    expect(screen.getByPlaceholderText(/Specify what should be changed/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Submit Revisions/i })).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText(/Describe the changes/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Submit Revisions/i }),
+    ).toBeInTheDocument();
   });
 });

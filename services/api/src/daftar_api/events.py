@@ -16,6 +16,7 @@ from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.models import Run, RunEvent
 from daftar_api.schemas import EventEnvelope, EventPayload
+from daftar_api.team_access import stream_access_allowed
 
 SessionFactory = Callable[[], Session]
 
@@ -75,8 +76,11 @@ def _load_event_batch(
     run_id: uuid.UUID,
     after_seq: int,
     limit: int,
-) -> list[RunEvent]:
+    request: Request,
+) -> list[RunEvent] | None:
     with session_factory() as db:
+        if not stream_access_allowed(db, request, run_id):
+            return None
         return list_run_events(db, run_id, after_seq, limit=limit)
 
 
@@ -121,7 +125,11 @@ async def stream_run_events(
             run_id,
             cursor,
             replay_batch_size,
+            request,
         )
+
+        if events is None:
+            return
 
         if events:
             for event in events:
