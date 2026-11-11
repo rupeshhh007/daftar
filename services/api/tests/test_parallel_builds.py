@@ -392,3 +392,50 @@ def test_single_task_specialist_has_the_same_durable_handoff_as_larger_teams(
     assert len(tasks) == 1 and tasks[0]["state"] == "PROPOSED"
     assert state["peak"] == 1
     assert [schema for _, schema in state["calls"]] == ["TaskFileSelection", "TaskChanges"]
+
+
+def test_specialists_receive_retained_guides_without_adding_dependencies_to_patch_base(
+    build_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from daftar_worker import framework_guides
+    from test_github import SHA
+
+    build_id, _ = prepare(build_team, monkeypatch, max_parallel=1)
+    guide = {
+        "path": "node_modules/next/dist/docs/explicit-fixture.md",
+        "content": "Explicit installed-package reference fixture",
+        "kind": "installed_dependency",
+        "commit": SHA,
+    }
+    monkeypatch.setattr(framework_guides, "inspect_framework_guides", lambda *_: [guide])
+    original_factory = vars(module)["subscription_provider"]
+
+    def factory(*args: Any, **kwargs: Any) -> Any:
+        provider = original_factory(*args, **kwargs)
+        original = provider._generate
+
+        def generate(prompt: str, schema: Any) -> Any:
+            if schema is module.TaskChanges:
+                assert guide["content"] in prompt
+                with SessionLocal() as db:
+                    running = db.scalars(
+                        select(BuildTaskExecution).where(
+                            BuildTaskExecution.build_id == uuid.UUID(build_id),
+                            BuildTaskExecution.state == "RUNNING",
+                        )
+                    ).all()
+                    assert running and all(guide in task.source_inspections for task in running)
+            return original(prompt, schema)
+
+        monkeypatch.setattr(provider, "_generate", generate)
+        return provider
+
+    monkeypatch.setattr(module, "subscription_provider", factory)
+    assert TeamBuildWorker().run_once()
+    result = build_team[0].get(f"/api/v1/team-builds/{build_id}").json()
+    assert result["state"] == "REVIEW", result["error_message"]
+    assert {change["path"] for change in result["changes"]} == {"a.ts", "b.ts", "c.ts"}
+    with SessionLocal() as db:
+        build = db.get(TeamBuild, uuid.UUID(build_id))
+        assert build and guide in build.source_inspections

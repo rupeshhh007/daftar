@@ -998,3 +998,25 @@ def test_reopened_criteria_trigger_repair_with_owner_feedback(
         )
     _, feedback = TeamBuildWorker.continuation(child_id)
     assert "Owner found a missing input validation path" in feedback
+
+
+def test_new_attempt_regenerates_when_parent_never_received_required_installed_guides(
+    verification_team: tuple[Any, ...],
+) -> None:
+    team = verification_team
+    with SessionLocal() as db, db.begin():
+        parent = db.get(TeamBuild, uuid.UUID(team[7]["id"]))
+        assert parent
+        parent.source_inspections = [
+            {
+                "path": "AGENTS.md",
+                "content": "Read node_modules/next/dist/docs/ before editing.",
+                "commit": parent.base_commit,
+            }
+        ]
+    run = start(team)
+    with SessionLocal() as db:
+        child = db.get(TeamBuild, uuid.UUID(run["attempts"][0]["build_id"]))
+        assert child and child.state == "QUEUED"
+        assert child.parent_build_id == uuid.UUID(team[7]["id"])
+        assert not child.source_inspections

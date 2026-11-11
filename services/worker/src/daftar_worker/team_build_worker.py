@@ -391,6 +391,22 @@ class TeamBuildWorker:
                 authorize=authorize_provider,
             )
             token, prefix, sha, prompt, paths, existing_paths = self.source_context(build_id)
+            from daftar_worker.framework_guides import guide_context, inspect_framework_guides
+
+            instructions = (
+                self.read_file(token, prefix, sha, "AGENTS.md") if "AGENTS.md" in paths else ""
+            )
+            guide_reads = inspect_framework_guides(
+                self.settings,
+                build_id,
+                lease,
+                token,
+                prefix,
+                sha,
+                instructions,
+                lambda: cancelled.is_set() or self.stop.is_set(),
+                authorize_provider,
+            )
             prior_changes, feedback = self.continuation(build_id)
             prompt += feedback
             prior_paths = {str(change["path"]) for change in prior_changes}
@@ -413,12 +429,9 @@ class TeamBuildWorker:
                     policy,
                     authorize_provider,
                     lambda: cancelled.is_set() or self.stop.is_set(),
-                ).run(token, prefix, sha, prompt, paths, existing_paths, prior_changes)
+                ).run(token, prefix, sha, prompt, paths, existing_paths, prior_changes, guide_reads)
             else:
                 provider.start_run()
-                instructions = ""
-                if "AGENTS.md" in paths:
-                    instructions = self.read_file(token, prefix, sha, "AGENTS.md")
                 selection = provider._generate(
                     prompt
                     + (
@@ -491,9 +504,10 @@ class TeamBuildWorker:
                             "read_before_generation_at": datetime.now(UTC).isoformat(),
                         }
                         for path, text in sorted(base_sources.items())
-                    ]
+                    ] + guide_reads
                 result = provider._generate(
                     prompt
+                    + guide_context(guide_reads)
                     + (
                         "\nImplement the change using the actual pinned sources below. Return co"
                         "mplete replacement contents, or null to delete a file. Retur"

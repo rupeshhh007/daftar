@@ -28,6 +28,7 @@ from daftar_api.config import get_settings
 from daftar_api.domain import EventType
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
+from daftar_api.framework_references import missing_required_guides
 from daftar_api.models import (
     BuildAgentReview,
     BuildWorkerPresence,
@@ -344,7 +345,13 @@ def _start(
         parent,
         link.repository_id,
         link.full_name,
-        reuse=parent is not None and bool(parent.source_inspections) and not reopened,
+        reuse=parent is not None
+        and bool(parent.source_inspections)
+        and not reopened
+        and (
+            retained_build_id is not None
+            or not missing_required_guides(parent.source_inspections, parent.base_commit)
+        ),
     )
     db.commit()
     return response(db, row)

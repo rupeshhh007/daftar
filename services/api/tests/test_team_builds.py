@@ -766,3 +766,34 @@ def test_workspace_source_worker_uses_role_accounts_without_an_operator_default(
     result = build_team[0].get(f"/api/v1/team-builds/{build['id']}").json()
     assert result["state"] == "REVIEW" and result["provider_id"] == "chatgpt_plan"
     assert result["model"] == model
+
+
+def test_installed_guides_are_supplied_and_retained_before_combined_generation(
+    build_team: tuple[Any, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from daftar_worker import framework_guides
+
+    guide = {
+        "path": "node_modules/next/dist/docs/explicit-fixture.md",
+        "content": "Explicit installed-package reference fixture",
+        "kind": "installed_dependency",
+        "commit": SHA,
+    }
+    monkeypatch.setattr(framework_guides, "inspect_framework_guides", lambda *_: [guide])
+    original = ChatGPTPlanningProvider._generate
+
+    def generate(self: ChatGPTPlanningProvider, prompt: str, schema: Any) -> Any:
+        if schema is GeneratedChanges:
+            assert guide["content"] in prompt
+            with SessionLocal() as db:
+                active = db.scalar(select(TeamBuild).where(TeamBuild.state == "GENERATING"))
+                assert active and guide in active.source_inspections
+        return original(self, prompt, schema)
+
+    monkeypatch.setattr(ChatGPTPlanningProvider, "_generate", generate)
+    created = start(build_team)
+    assert TeamBuildWorker().run_once()
+    result = build_team[0].get(f"/api/v1/team-builds/{created['id']}").json()
+    assert result["state"] == "REVIEW", result["error_message"]
+    assert [change["path"] for change in result["changes"]] == ["src/index.ts"]
