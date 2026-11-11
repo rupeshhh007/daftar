@@ -144,14 +144,17 @@ describe("Daftar App Navigation & Visual Layout", () => {
   it("does not declare the Office offline while its first connection is pending", async () => {
     const { api } = await import("../api/client");
     const health = vi.spyOn(api, "health").mockImplementation(() => new Promise(() => {}));
+    const project = vi.spyOn(api, "getProject").mockImplementation(() => new Promise(() => {}));
     try {
       window.history.pushState({}, "Office", "/app/projects/10000000-0000-4000-8000-000000000001/office");
       render(<App />);
-      await screen.findByRole("button", { name: "Open window" });
+      expect(await screen.findByRole("status")).toHaveTextContent("Opening office");
+      expect(screen.queryByRole("region", { name: "Office team" })).not.toBeInTheDocument();
       expect(screen.queryByText(/^Offline$/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/Office disconnected/i)).not.toBeInTheDocument();
     } finally {
       health.mockRestore();
+      project.mockRestore();
     }
   });
 
