@@ -102,6 +102,17 @@ to independent review. [Parallel specialists](parallel-specialists.md) can divid
 engineering tasks into bounded independent contexts. Criteria become REVIEWED only with matching
 source/check evidence. Browser acceptance and the final publication decision remain separate.
 
+When root `AGENTS.md` explicitly requires `node_modules/next/dist/docs/`, generation first
+performs a bounded installed-guide preflight. This requires the matching autopilot's recorded
+source-transfer and isolated-execution consent. It installs locked dependencies with lifecycle
+scripts disabled, disconnects registry access, and reads the installed App Router installation,
+layouts/pages and ESLint guides with a fixed reader. No commands from repository instructions
+run. The full guide text, package version, hashes, command identity, successful exit and timestamp
+are retained before generation and supplied to both combined and specialist engineers. These
+references never enter the editable source manifest or patch base. Missing guides, missing
+consent, failed installs and cancellation stop generation; they do not receive invented evidence.
+This supports that explicit Next.js convention, not arbitrary documentation or command requests.
+
 
 Live task-coverage rehearsal on 26 October 2026: attempt
 `ddfc9a39-352e-45f3-ae34-bebce2e9afb9` reached REVIEW with six tasks and 32 criteria:
