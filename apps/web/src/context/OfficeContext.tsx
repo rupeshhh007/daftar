@@ -283,7 +283,7 @@ export const OfficeProvider: React.FC<{ children: React.ReactNode; live?: boolea
         reducedMotion,
         isApprovalPending,
         activeRunId,
-        liveRunId: roster?.find(agent => agent.status === "ACTIVE" && agent.active_run_id)?.active_run_id ?? null,
+        liveRunId: roster?.find(agent => agent.project_id === currentProject?.id && agent.status === "ACTIVE" && agent.active_run_id)?.active_run_id ?? null,
         cameraState,
         setCameraState,
         selectAgent,

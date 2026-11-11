@@ -43,10 +43,12 @@ export const DedicatedOfficePage: React.FC = () => {
 
   const {
     currentProject,
+    selectProject,
     agents,
     isBackendAvailable,
     previewMode,
     isLoading,
+    error,
     enablePreviewMode,
     disablePreviewMode,
   } = useProjects();
@@ -78,7 +80,12 @@ export const DedicatedOfficePage: React.FC = () => {
   const canvasRef = useRef<OfficeCanvasHandle | null>(null);
 
   const effectiveProjectId = projectId || currentProject?.id || "10000000-0000-4000-8000-000000000001";
+  const projectReady = !projectId || currentProject?.id === projectId;
   const projectName = currentProject?.name || "Office";
+
+  useEffect(() => {
+    if (projectId && currentProject?.id !== projectId) void selectProject(projectId);
+  }, [projectId, currentProject?.id, selectProject]);
 
   const activeAgentCount = Object.values(agentsState).filter(
     (a) => a.status === "ACTIVE"
@@ -192,7 +199,7 @@ export const DedicatedOfficePage: React.FC = () => {
     setScenarioApproval(null);
   }, [setSearchParams, disablePreviewMode]);
 
-  useOfficeMission(projectId || currentProject?.id, searchParams.get("runId"), previewMode ? null : liveRunId, setActiveRunId);
+  useOfficeMission(projectReady ? effectiveProjectId : undefined, searchParams.get("runId"), previewMode ? null : liveRunId, setActiveRunId);
 
   // URL fixture scenarios are explicitly separate from live worker state.
   useEffect(() => {
@@ -228,6 +235,14 @@ export const DedicatedOfficePage: React.FC = () => {
   };
 
   const selectedAgent = selectedAgentId ? agentsState[selectedAgentId] : null;
+
+  if (!projectReady) return <main className="office-workspace min-h-screen flex flex-col items-center justify-center gap-4 bg-studio-paper text-studio-ink">
+    {!isLoading && !isBackendAvailable && error && <span>Offline</span>}
+    <p role={error ? "alert" : "status"}>{error ? "Couldn’t open this office." : "Opening office…"}</p>
+    {error && <button className="studio-button" onClick={() => void selectProject(effectiveProjectId)}>Retry</button>}
+    <Link className="studio-button" to={`/app/projects/${effectiveProjectId}${previewMode ? "?preview=true" : ""}`}>Back to project</Link>
+    <Link className="studio-button" to="/app">Projects</Link>
+  </main>;
 
   return (
     <div className="office-workspace relative w-full h-screen min-h-screen flex flex-col bg-studio-paper overflow-hidden font-sans select-none text-studio-ink">
