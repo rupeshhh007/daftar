@@ -1,5 +1,53 @@
 # Daftar pilot readiness
 
+## Hosted rehearsal — 11 November 2026
+
+The hosted Daftar Team workspace completed Portfolio mission
+`5e5cb81f-40c3-46ed-830d-5a187d77df0f` through planning, owner plan approval,
+engineering, isolated verification and independent review. Its manager allocated one
+engineering task and one concurrent engineer, followed by a separate reviewer.
+
+The first source attempt passed configured checks but reached NEEDS_INPUT with seven
+of eight criteria supported: the installed Next.js guides required by repository
+instructions had not been supplied. That criterion stayed unticked. The resulting
+fix adds a consented isolated guide preflight before generation and fresh-attempt
+recovery when that evidence is missing. No review gate was bypassed or manually ticked.
+
+Recovery build `a3c1a149-01c4-4a2e-bf90-50a79037b1c2` retained the exact original
+one-file patch: only the reported apostrophe in `app/page.tsx` becomes `&apos;`, with
+identical decoded text. Its specialist consulted the supplied instructions and guides
+and proposed no cosmetic extra edit. Actual full-text reads of the installed Next.js
+16.2.9 installation, layouts/pages and ESLint guides were retained before generation.
+
+Verification `1870f506-613b-40d0-b0bf-506d1b37c7a7` passed dependency installation,
+browser-runtime setup, `npm run lint`, `npm run build` and the root-route browser smoke
+check. The retained renderings cover 390, 768 and 1440 pixels. Lint reported two existing
+image warnings. The repository has no test script, and no test execution or human
+visual acceptance is claimed for Portfolio.
+
+Independent review `41ac0b2f-35af-448b-8523-d4d22b4149cc` returned PASS with all eight
+criteria supported. The coordinator reached REVIEW, and the mission UI showed
+**Ready for your decision**, **8/8 reviewed**, the delivery summary and the final
+draft-PR review action. These are agent-reviewed criteria, not human verification.
+The owner approval checkbox was left unchecked; no publication request, Portfolio
+branch/PR write, merge or deployment occurred in this rehearsal.
+
+Direct Office links now select the project in the URL before rendering, rather than
+showing the first workspace project. Hosted browser checks confirmed Portfolio's
+mission and reviewed task match the dashboard, and zoom/fit controls work. Connection
+retry recovered after the free service deployment switched instances. Daftar PRs #10
+and #11 merged after green CI; runtime commit `fefd53035533ad45e9e76da984bd0529150229e3`
+is live on the existing free Render service.
+
+Validation for these fixes: 460 backend tests passed, two explicit opt-in checks
+skipped; 238 web tests and 11 Office tests passed; strict Python/TypeScript checks,
+Ruff lint/format, contract CI and the production build passed. This bounded rehearsal
+does not prove every project type or user journey. A real second-person invite/join
+rehearsal remains unavailable without another account. Shared planning supports workspace
+isolation, while source/check/review/publication execution is still configured for this
+single pilot workspace. Free Render idle suspension, provider allowance limits and
+expiring sandbox credentials remain operational constraints. Google remains deferred.
+
 ## Integration checkpoint — 10 November 2026
 
 Project teams now have a persisted roster, owner add/remove, self-join/leave and assignment
