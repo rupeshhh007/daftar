@@ -27,6 +27,15 @@ same Supabase project. Likewise, revoking a Supabase session does not revoke an 
 Daftar session: remove the workspace membership for immediate resource access revocation, or revoke
 Daftar sessions. At most ten active Daftar sessions are retained per account.
 
+GitHub sign-in checks the Supabase Auth service with a short timeout before
+issuing a new browser nonce. During an identity outage the browser stays on
+Daftar and displays a retryable error. A failed availability check preserves an earlier
+in-flight sign-in. Monitor this handoff separately from Render's database-backed
+health check. For a release check, complete GitHub sign-in from a clean browser
+and verify the workspace opens after the callback. Repeat with the verified
+email on an invitation in an independent browser session, then remove access
+and check that the existing mission and event stream are no longer available.
+
 The browser receives no provider token or service-role key. Its CSRF value stays in memory. Only
 the workspace-selection preference and an account-change notification timestamp go in localStorage.
 Workspace changes remount project/office state. A 401 clears protected UI and in-memory credentials;

@@ -3,10 +3,10 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from daftar_api.domain import EventType, JobState, RunState
+from daftar_api.domain import EventType, JobKind, JobState, RunState
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
 from daftar_api.missions import NONTERMINAL_RUN_STATES, get_run_or_404, transition_run
@@ -21,6 +21,32 @@ class LeaseLostError(ApiError):
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def planning_queue_status(db: Session, *, now: datetime | None = None) -> dict[str, int | None]:
+    """Read aggregate planning pressure without exposing missions or touching leases."""
+    measured_at = now or _utcnow()
+    queued = Job.state == JobState.QUEUED.value
+    running = Job.state == JobState.RUNNING.value
+    ready = queued & (Job.available_at <= measured_at)
+    ready_jobs, delayed_jobs, leased_jobs, expired_leases, oldest_ready = db.execute(
+        select(
+            func.count().filter(ready),
+            func.count().filter(queued & (Job.available_at > measured_at)),
+            func.count().filter(running & (Job.lease_until > measured_at)),
+            func.count().filter(running & (Job.lease_until <= measured_at)),
+            func.min(Job.available_at).filter(ready),
+        ).where(Job.job_kind == JobKind.PLAN_RUN.value, or_(queued, running))
+    ).one()
+    return {
+        "ready_jobs": ready_jobs,
+        "delayed_jobs": delayed_jobs,
+        "leased_jobs": leased_jobs,
+        "expired_leases": expired_leases,
+        "oldest_ready_seconds": int((measured_at - oldest_ready).total_seconds())
+        if oldest_ready is not None
+        else None,
+    }
 
 
 def _clear_lease(job: Job) -> None:

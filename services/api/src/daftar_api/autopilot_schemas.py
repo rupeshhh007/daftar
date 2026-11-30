@@ -11,6 +11,8 @@ from daftar_api.schemas import ApiModel
 from daftar_api.task_execution import BuildTaskResponse
 from daftar_api.team_build_schemas import TeamBuildSummary
 
+AutopilotSetupBlocker = Literal["repository", "generation", "verification"]
+
 
 class AutopilotCreate(ApiModel):
     reviewer_provider_id: str | None = Field(default=None, max_length=40)
@@ -59,6 +61,7 @@ class AutopilotStatus(ApiModel):
     resources: MissionResources | None = None
     execution_backend: Literal["vercel", "local_docker"] = "vercel"
     configured: bool
+    setup_blocker: AutopilotSetupBlocker | None = None
     worker_online: bool
     latest: AutopilotResponse | None
     provider_id: str | None = None

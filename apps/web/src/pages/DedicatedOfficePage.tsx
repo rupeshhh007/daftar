@@ -24,6 +24,7 @@ import { generationDestination } from "../api/providerIdentity";
 import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
+import type { AgentStatus } from "../types";
 
 type DemoScenario = "idle" | "engineer" | "approval" | "walk";
 
@@ -32,8 +33,11 @@ const activityLabels: Record<string, string> = {
   drafting_tasks: "Drafting tasks", revising_plan: "Revising plan",
   writing_tests: "Writing tests", standby: "Standby", working: "Working",
 };
-function activityLabel(activity: string | null | undefined) {
-  return activity ? activityLabels[activity] || activity : "Idle";
+function activityLabel(status: AgentStatus | undefined, activity: string | null | undefined) {
+  if (status === "NOT_ACTIVATED") return "Inactive";
+  if (status === "ERROR") return "Needs attention";
+  if (status === "WAITING_FOR_APPROVAL") return "Awaiting approval";
+  return activity ? activityLabels[activity] || activity : status === "ACTIVE" ? "Working" : "Idle";
 }
 
 export const DedicatedOfficePage: React.FC = () => {
@@ -357,12 +361,13 @@ export const DedicatedOfficePage: React.FC = () => {
           <section className="office-people-dock" aria-label="Office team">
             {agents.map(agent => {
               const live = agentsState[agent.id];
-              const activity = previewMode ? "Sample agent" : !isConnected ? "Disconnected" : activityLabel(live?.currentActivity);
+              const status = live?.status ?? agent.status ?? (agent.enabled ? "IDLE" : "NOT_ACTIVATED");
+              const activity = previewMode ? "Sample agent" : !isConnected ? "Disconnected" : activityLabel(status, live?.currentActivity);
               return <button key={agent.id} type="button" aria-pressed={selectedAgentId === agent.id}
                 onClick={() => focusAgent(agent.id)} className="office-person-button">
                 <OfficePerson role={agent.role} />
                 <span><strong>{live?.displayName || agent.display_name}</strong><small>{activity}</small></span>
-                <i data-status={isConnected || previewMode ? live?.status : "OFFLINE"} />
+                <i data-status={isConnected || previewMode ? status : "OFFLINE"} />
               </button>;
             })}
             {!agents.length && <p>{isLoading ? "Loading team…" : "No agents available"}</p>}
@@ -370,7 +375,7 @@ export const DedicatedOfficePage: React.FC = () => {
           {selectedAgent && <section className="office-selected-person" aria-label="Selected agent">
             <OfficePerson role={selectedAgent.role} large />
             <div className="office-selected-details"><h2>{selectedAgent.displayName}</h2>
-              <p>{isConnected || previewMode ? activityLabel(selectedAgent.currentActivity) : "Disconnected"}</p>
+              <p>{isConnected || previewMode ? activityLabel(selectedAgent.status, selectedAgent.currentActivity) : "Disconnected"}</p>
               {selectedAgent.model && <span>{generationDestination(selectedAgent.providerId)} · {selectedAgent.model}</span>}
               <div className="office-selected-actions"><button type="button" onClick={() => canvasRef.current?.focusOnAgent(selectedAgent.id)}><Target size={15} />Locate</button>
                 {selectedAgent.activeRunId && <Link to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId}${previewMode ? "?preview=true" : ""}#tasks`}>Open agent mission</Link>}

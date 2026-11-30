@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
+from daftar_api.config import get_settings
 from daftar_api.domain import EventType, JobKind, JobState, RunState
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
@@ -25,6 +26,27 @@ NONTERMINAL_RUN_STATES = {
     RunState.PLANNING,
     RunState.AWAITING_APPROVAL,
 }
+HOSTED_PLANNING_LIMIT = 8
+
+
+def check_hosted_planning_capacity(db: Session, workspace_id: uuid.UUID) -> None:
+    """Check capacity while the caller holds the workspace's admission lock."""
+    active = db.scalars(
+        select(Run.id)
+        .join(Project, Project.id == Run.project_id)
+        .where(
+            Project.workspace_id == workspace_id,
+            Run.state.in_([RunState.CREATED.value, RunState.QUEUED.value, RunState.PLANNING.value]),
+        )
+        .limit(HOSTED_PLANNING_LIMIT)
+    ).all()
+    if len(active) >= HOSTED_PLANNING_LIMIT:
+        raise ApiError(
+            429,
+            "PLANNING_QUEUE_FULL",
+            "This workspace's planning queue is full. Try again once a mission leaves planning.",
+        )
+
 
 ALLOWED_RUN_TRANSITIONS: dict[RunState, set[RunState]] = {
     RunState.CREATED: {RunState.QUEUED, RunState.CANCELLED},
@@ -88,6 +110,9 @@ def create_mission(
                 "Idempotency key was already used with different mission content",
             )
         return existing, False
+
+    if get_settings().deployment_mode == "hosted":
+        check_hosted_planning_capacity(db, project.workspace_id)
 
     run_id = uuid.uuid4()
     inserted_id = db.scalar(

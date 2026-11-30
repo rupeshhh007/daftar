@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from typing import Any
 
 import pytest
-from daftar_api import team_identity
+from daftar_api import missions, team_identity
 from daftar_api.config import Settings, get_settings
 from daftar_api.db import SessionLocal
 from daftar_api.errors import ApiError
@@ -15,6 +17,7 @@ from daftar_api.main import create_app
 from daftar_api.models import (
     Approval,
     AuthRateBucket,
+    Job,
     Plan,
     Project,
     Run,
@@ -25,8 +28,14 @@ from daftar_api.models import (
     WorkspaceInvitation,
     WorkspaceMember,
 )
-from daftar_api.team_access import AUTH_COOKIE, digest, stream_access_allowed
+from daftar_api.team_access import (
+    AUTH_COOKIE,
+    authorize_project_request,
+    digest,
+    stream_access_allowed,
+)
 from daftar_api.team_identity import VerifiedUser
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from starlette.requests import Request
@@ -195,6 +204,160 @@ def test_real_workspace_membership_scopes_projects_runs_approvals_and_streams(
         member.post("/api/v1/invitations/accept", json={"token": invitation["token"]}).status_code
         == 409
     )
+
+
+@pytest.mark.parametrize("action", ["project", "run", "cancel", "decide"])
+def test_core_mutations_recheck_membership_after_request_authorization(
+    team_clients: tuple[TestClient, TestClient, TestClient], action: str
+) -> None:
+    owner, member, _ = team_clients
+    workspace_id = workspace(owner)
+    invitation = invite(owner, workspace_id)
+    assert (
+        member.post("/api/v1/invitations/accept", json={"token": invitation["token"]}).status_code
+        == 200
+    )
+    member.headers["X-Daftar-Workspace"] = workspace_id
+    member_id = member.get("/api/v1/auth/session").json()["user"]["id"]
+    project = owner.post("/api/v1/projects", json={"name": "Original project"})
+    assert project.status_code == 201
+    runs_path = f"/api/v1/projects/{project.json()['id']}/runs"
+    run = owner.post(
+        runs_path,
+        headers={"Idempotency-Key": "original-run"},
+        json={"request_text": "Plan the original task"},
+    )
+    assert run.status_code == 201
+    run_id = uuid.UUID(run.json()["run"]["id"])
+    run_path = f"/api/v1/runs/{run_id}"
+
+    if action == "decide":
+        with SessionLocal() as db, db.begin():
+            stored_run = db.get(Run, run_id)
+            assert stored_run is not None
+            stored_run.state = "AWAITING_APPROVAL"
+            plan = Plan(run_id=run_id, version=1, summary="Approval fixture", structured_spec={})
+            db.add(plan)
+            db.flush()
+            approval = Approval(run_id=run_id, plan_id=plan.id, state="PENDING")
+            db.add(approval)
+            db.flush()
+        path = f"/api/v1/approvals/{approval.id}/decisions"
+        payload = {"decision": "approve", "expected_plan_version": 1}
+    elif action == "cancel":
+        path, payload = f"{run_path}/cancel", {}
+    elif action == "run":
+        path, payload = runs_path, {"request_text": "Plan the new task"}
+    else:
+        path, payload = "/api/v1/projects", {"name": "New project"}
+
+    def revoke_after_authorization(request: Request) -> None:
+        authorize_project_request(request)
+        assert (
+            owner.delete(f"/api/v1/workspaces/{workspace_id}/members/{member_id}").status_code
+            == 204
+        )
+
+    assert isinstance(member.app, FastAPI)
+    member.app.dependency_overrides[authorize_project_request] = revoke_after_authorization
+    result = member.post(path, headers={"Idempotency-Key": "racing-write"}, json=payload)
+    assert result.status_code == 404, result.text
+    assert len(owner.get("/api/v1/projects").json()["items"]) == 1
+    assert len(owner.get(runs_path).json()["items"]) == 1
+    expected_state = "AWAITING_APPROVAL" if action == "decide" else "QUEUED"
+    assert owner.get(run_path).json()["run"]["state"] == expected_state
+
+
+def test_hosted_planning_admission_is_concurrent_and_workspace_scoped(
+    team_clients: tuple[TestClient, TestClient, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(missions, "HOSTED_PLANNING_LIMIT", 1)
+    owner, member, outsider = team_clients
+    workspace_id = workspace(owner)
+    invitation = invite(owner, workspace_id)
+    assert (
+        member.post("/api/v1/invitations/accept", json={"token": invitation["token"]}).status_code
+        == 200
+    )
+    project = owner.post("/api/v1/projects", json={"name": "Shared"}).json()
+    path = f"/api/v1/projects/{project['id']}/runs"
+    payload = {"request_text": "Plan a release"}
+    barrier = Barrier(2, timeout=5)
+
+    def submit(client: TestClient, key: str) -> tuple[int, str]:
+        barrier.wait()
+        response = client.post(path, headers={"Idempotency-Key": key}, json=payload)
+        if response.status_code == 429:
+            assert response.json()["error"]["code"] == "PLANNING_QUEUE_FULL"
+        return response.status_code, key
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(submit, owner, "first")
+        second = pool.submit(submit, member, "second")
+        results = sorted([first.result(), second.result()])
+    assert [code for code, _ in results] == [201, 429]
+    _, key = results[0]
+    assert owner.post(path, headers={"Idempotency-Key": key}, json=payload).status_code == 200
+
+    workspace(outsider)
+    other = outsider.post("/api/v1/projects", json={"name": "Independent"}).json()
+    assert (
+        outsider.post(
+            f"/api/v1/projects/{other['id']}/runs",
+            headers={"Idempotency-Key": "other-workspace"},
+            json=payload,
+        ).status_code
+        == 201
+    )
+
+
+def test_full_planning_queue_keeps_a_revision_decision_pending_until_capacity_returns(
+    team_clients: tuple[TestClient, TestClient, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(missions, "HOSTED_PLANNING_LIMIT", 1)
+    owner, _, _ = team_clients
+    workspace(owner)
+    project = owner.post("/api/v1/projects", json={"name": "Revision capacity"}).json()
+    path = f"/api/v1/projects/{project['id']}/runs"
+    original = owner.post(
+        path,
+        headers={"Idempotency-Key": "original"},
+        json={"request_text": "Plan a release"},
+    )
+    assert original.status_code == 201
+    run_id = uuid.UUID(original.json()["run"]["id"])
+    with SessionLocal() as db, db.begin():
+        run = db.get(Run, run_id)
+        assert run is not None
+        run.state = "AWAITING_APPROVAL"
+        job = db.scalar(select(Job).where(Job.run_id == run_id))
+        assert job is not None
+        job.state = "SUCCEEDED"
+        plan = Plan(run_id=run_id, version=1, summary="Revision fixture", structured_spec={})
+        db.add(plan)
+        db.flush()
+        approval = Approval(run_id=run_id, plan_id=plan.id, state="PENDING")
+        db.add(approval)
+        db.flush()
+    occupying = owner.post(
+        path,
+        headers={"Idempotency-Key": "occupying"},
+        json={"request_text": "Plan another release"},
+    )
+    assert occupying.status_code == 201
+    occupying_id = occupying.json()["run"]["id"]
+    decision_url = f"/api/v1/approvals/{approval.id}/decisions"
+    decision = {"decision": "request_changes", "expected_plan_version": 1, "feedback": "Add a test"}
+    headers = {"Idempotency-Key": "revision"}
+    response = owner.post(decision_url, headers=headers, json=decision)
+    assert response.status_code == 429
+    snapshot = owner.get(f"/api/v1/runs/{run_id}").json()
+    assert snapshot["run"]["state"] == "AWAITING_APPROVAL"
+    assert snapshot["pending_approval"]["id"] == str(approval.id)
+    assert owner.post(f"/api/v1/runs/{occupying_id}/cancel").status_code == 200
+    assert owner.post(decision_url, headers=headers, json=decision).status_code == 200
+    assert owner.post(decision_url, headers=headers, json=decision).status_code == 200
+    assert owner.get(f"/api/v1/runs/{run_id}").json()["run"]["state"] == "QUEUED"
 
 
 def test_cookie_csrf_revocation_and_local_runtime_boundary(
@@ -409,6 +572,7 @@ def test_github_sign_in_is_opt_in_origin_checked_and_browser_bound(
         == 422
     )
     return_to = "/join#" + "z" * 43
+    monkeypatch.setattr(team_identity, "require_auth_available", lambda: None)
     started = owner.post("/api/v1/auth/github", json={"return_to": return_to})
     assert started.status_code == 200, started.text
     url = urlparse(started.json()["authorization_url"])
@@ -424,6 +588,19 @@ def test_github_sign_in_is_opt_in_origin_checked_and_browser_bound(
     assert params["code_challenge"] == [
         base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     ]
+
+    def unavailable() -> None:
+        raise ApiError(503, "AUTH_UNAVAILABLE", "Sign-in is temporarily unavailable")
+
+    monkeypatch.setattr(team_identity, "require_auth_available", unavailable)
+    failed = owner.post("/api/v1/auth/github", json={})
+    assert failed.status_code == 503 and failed.json()["error"]["code"] == "AUTH_UNAVAILABLE"
+    assert "set-cookie" not in failed.headers
+    with SessionLocal() as db:
+        assert len(db.scalars(select(SignInAttempt)).all()) == 1
+        attempt = db.get(SignInAttempt, digest(nonce))
+        assert attempt is not None and attempt.used_at is None and attempt.code_verifier == verifier
+
     user_id = uuid.UUID(owner.get("/api/v1/auth/session").json()["user"]["id"])
     exchanges: list[str] = []
 

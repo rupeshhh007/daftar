@@ -23,6 +23,31 @@ def identity_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(team_identity, "get_settings", lambda: settings)
 
 
+@pytest.mark.parametrize("outcome", [200, 302, 401, 503, "timeout"])
+def test_auth_availability_checks_the_identity_provider(
+    identity_settings: None, monkeypatch: pytest.MonkeyPatch, outcome: int | str
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url == "https://identity.example.com/auth/v1/health"
+        assert request.headers["apikey"] == "test-publishable-key"
+        if not isinstance(outcome, int):
+            raise httpx.ConnectTimeout("private provider details", request=request)
+        return httpx.Response(outcome, headers={"Location": "https://other.example.com/"})
+
+    original = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: original(**kwargs, transport=httpx.MockTransport(handle))
+    )
+    if outcome == 200:
+        team_identity.require_auth_available()
+    else:
+        with pytest.raises(ApiError) as error:
+            team_identity.require_auth_available()
+        assert error.value.status_code == 503 and error.value.code == "AUTH_UNAVAILABLE"
+        assert "private provider details" not in error.value.message
+
+
 def test_email_code_protocol_keeps_provider_tokens_on_the_server(
     identity_settings: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

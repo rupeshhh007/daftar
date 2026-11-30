@@ -11,6 +11,7 @@ from daftar_api.autopilot_schemas import (
     AutopilotAttempt,
     AutopilotCreate,
     AutopilotResponse,
+    AutopilotSetupBlocker,
     AutopilotStatus,
     MissionResources,
 )
@@ -109,6 +110,17 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
         .limit(1)
     )
     link = db.get(ProjectRepository, project.id)
+    repository_connected = (
+        link is not None and db.get(GitHubConnection, project.workspace_id) is not None
+    )
+    generation_ready = generation_configured(project.workspace_id)
+    setup_blocker: AutopilotSetupBlocker | None = None
+    if not repository_connected:
+        setup_blocker = "repository"
+    elif not generation_ready:
+        setup_blocker = "generation"
+    elif not execution_configured(project.workspace_id):
+        setup_blocker = "verification"
     retained = None
     if current_state in {"FAILED", "INTERRUPTED", "CANCELLED"} and link:
         retained = (
@@ -143,7 +155,7 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
         )
     return AutopilotStatus(
         reviewer_provider_id=policy_for(db, project.workspace_id, "REVIEWER")["provider_id"]
-        if generation_configured(project.workspace_id)
+        if generation_ready
         else None,
         retained_build=TeamBuildSummary.model_validate(retained) if retained else None,
         resources=MissionResources(
@@ -155,8 +167,8 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
             rationale=allocation.rationale if allocation else None,
         ),
         execution_backend=get_settings().execution_backend,
-        configured=generation_configured(project.workspace_id)
-        and execution_configured(project.workspace_id),
+        configured=setup_blocker is None,
+        setup_blocker=setup_blocker,
         worker_online=bool(
             presence
             and presence.execution_backend == get_settings().execution_backend
@@ -168,7 +180,7 @@ def status(plan_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> Autopilo
         ),
         latest=response(db, latest) if latest else None,
         provider_id=provider_policy(db=db, workspace_id=project.workspace_id)["provider_id"]
-        if generation_configured(project.workspace_id)
+        if generation_ready
         else None,
     )
 
@@ -250,6 +262,9 @@ def _start(
             "Execution backend changed; refresh and review the destination",
         )
     approved_build_context(db, plan.id, "Build and check this approved mission")
+    link = db.get(ProjectRepository, project.id)
+    if link is None or db.get(GitHubConnection, project.workspace_id) is None:
+        raise ApiError(409, "REPOSITORY_NOT_LINKED", "Connect the project repository first")
     availability = status(plan_id, identity, db)
     if not availability.configured or not availability.worker_online:
         raise ApiError(
@@ -274,9 +289,6 @@ def _start(
         )
     ):
         raise ApiError(409, "PROJECT_WORK_ACTIVE", "This project already has work in progress")
-    link = db.get(ProjectRepository, project.id)
-    if link is None or db.get(GitHubConnection, project.workspace_id) is None:
-        raise ApiError(409, "REPOSITORY_NOT_LINKED", "Connect the project repository first")
     row = MissionAutopilot(
         project_id=project.id,
         plan_id=plan.id,

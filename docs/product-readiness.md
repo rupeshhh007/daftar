@@ -1,5 +1,134 @@
 # Daftar pilot readiness
 
+## Release audit — 30 November 2026
+
+**Release decision.** Keep Daftar in an invite-only, supervised pilot. The planning,
+approval and live Office core ran end to end in a local browser with the real API,
+worker, LangGraph checkpoints and PostgreSQL. Model responses in that run came from
+a deterministic test provider. The November 11 rehearsal below records real hosted
+execution for Portfolio, a single configured workspace and repository.
+
+### Deployment and sign-in
+
+- Render lists deployment `dep-dbq7c0ijnfac73f00hgg` at `fefd530` as live, using one Free
+  web instance in Singapore with automatic deploys off. GitHub `main` was at `97e9011`
+  when audited. The intervening merge changed only the preceding readiness record.
+- On the first access the browser showed repeated Render wake-up screens and a health
+  request timed out after 90 seconds. Once warm, `/app` and `/api/v1/health` returned
+  200 in under 0.3 seconds on the observed requests, with PostgreSQL reachable. An
+  anonymous projects request returned 401, hosted local-runtime access returned 403,
+  and an unknown API route returned 404.
+- The public GitHub sign-in handoff failed while the existing Supabase identity project
+  was paused. The configured hostname returned NXDOMAIN even though Daftar's database
+  health was green. The project was restored in place, reached `ACTIVE_HEALTHY`, and the
+  public OAuth endpoint returned a 302 to GitHub. A fresh browser reached GitHub's
+  login page. Completing the callback, receiving an email link and signing in with
+  separate owner and invitee accounts still need a hosted rehearsal.
+
+### Core fixes and verification
+
+- Project creation, mission submission, mission cancellation and plan decisions now
+  check membership inside the write transaction. The lock orders the write against
+  workspace removal. The four regression cases reproduced a foreign-key failure or
+  a write after removal on the previous code. They now return 404 and retain the
+  original project list, mission list and mission state.
+- The stream-opening database query now runs off the API event loop. A local HTTP
+  reconnect with `Last-Event-ID: 27` and a stale query cursor replayed events 28–30
+  in order. The separate Office window moved from queued to waiting to approved,
+  matched the mission console, and recovered the approved plan after reload. The
+  API confirmed version 2 after a revision processed by a new worker process.
+- Verification passed on the audit worktree. 464 backend tests passed with the
+  billable Gemini and optional Docker/Chromium checks skipped. 238 web and 11 Office
+  tests passed. Fresh PostgreSQL migration, LangGraph checkpoint setup, Alembic
+  drift check, Ruff, mypy, TypeScript, regenerated contracts and the hosted-mode
+  frontend build passed. The build reports an 889 kB main JavaScript chunk
+  before gzip. The audit patch has yet to ship to Render.
+
+### Pilot hardening
+
+- GitHub sign-in checks identity service availability before generating a browser
+  nonce. Timeouts, service failures and unexpected redirects return a retryable
+  error on Daftar. The previous browser attempt stays valid. The provider call is
+  covered by the existing sign-in rate limiter.
+- Hosted workspaces can have up to eight queued or running planning missions.
+  New missions and plan revisions share the same admission limit. An already
+  accepted request remains replayable, and a revision refused at capacity leaves
+  its approval pending. Waiting for human approval frees a planning slot.
+- The standalone planning worker backs off on database outages and resumes queue
+  polling when the database returns. Planning and pipeline processes replace stale
+  LangGraph database connections before the next checkpoint operation.
+  The operator can inspect queue age and
+  expired leases with `--queue-status`. See the [worker cutover and recovery
+  rehearsal](free-hosting.md#preparing-an-always-running-worker).
+- The Office team dock presently derives its fallback label from activity text,
+  so a disabled role without activity reads Idle. Use the backend's
+  `NOT_ACTIVATED` state for both the dock and the selected-agent panel and retain
+  the disconnected label when the stream is offline. This change belongs with the
+  ongoing frontend refinement.
+- The final suite passed 474 backend tests with two opt-in checks skipped, 238 web
+  tests and 11 Office tests. A test terminated an actual disposable PostgreSQL
+  checkpoint connection and observed the next mission reach approval on its first
+  attempt. Frozen dependency installation, migrations, Ruff, mypy, TypeScript,
+  contract generation and the hosted frontend build passed.
+- On the current live release, a fresh `/app` request took 74 seconds. Once warm,
+  API health returned 200 in 0.07 seconds and OAuth redirected to GitHub. The
+  hardening changes are local to the release worktree.
+
+### Hosted owner rehearsal — 30 November 2026
+
+- An expired GitHub attempt returned to the shared identity project's Recall site.
+  A fresh attempt started from Daftar completed in the same browser and opened the
+  authenticated Projects page. Team settings identified the session as an owner.
+- In the existing Hosted rehearsal project, mission
+  `0f7ba2a8-1c2a-47e2-b3ed-552d8feba43d` reached planning and then approval with a
+  structured proposal and one task. The separate Office window followed the same
+  mission from working to waiting to approved. Reloading Office preserved the
+  approved state. This was a planning-only run. The implementation, checks and
+  publication stages were left untouched.
+- The mission composer clipped the displayed title in the middle of a word on
+  both surfaces. The full request and generated plan remained available. The
+  independent invite, join and access-removal rehearsal still requires a second
+  real account. The free Render pilot remains the live deployment.
+
+### Hosted delivery walkthrough and UX changes
+
+- The live Portfolio mission loaded its exact retained patch, one changed file,
+  successful lint, build, and browser checks, and independent reviewer evidence
+  for eight criteria. Its draft preview showed the destination repository, pinned
+  base, and exact draft text. The create button required explicit owner consent.
+  The walkthrough stopped at that gate, consistent with the retained mission's
+  instructions. The historical Portfolio PR #3 still exists in GitHub and is
+  now merged. It predates the current publication gate.
+- In the isolated release worktree, a missing repository now blocks Autopilot
+  readiness even when the workspace workers are online. The mission links to
+  Project Files for repository setup, names missing build or check capability,
+  and lets users refresh worker availability. The publication panel explains
+  loading and unavailable states while preserving approval of the exact draft.
+- The Office opens the retained diff or failed checks directly and labels disabled
+  agents Inactive. Dashboard and Office interactions use the retained mission data.
+  A local browser check followed the repository setup link into Project Files
+  and verified the inactive agent label in the Office roster and agent panel.
+  These changes are pending deployment.
+
+### Public release gates
+
+| Priority | Gap | Evidence needed to close it |
+| --- | --- | --- |
+| P0 | Authentication can disappear independently of Render and PostgreSQL. The documented email sender setup is incomplete. | Monitor the public sign-in handoff separately from database readiness. Prove GitHub callback and sign-out from a clean browser. Configure email delivery or limit the launch to the verified sign-in method. Prove invitation and rejoin with an independent account. |
+| P0 | A single sleeping web instance cannot provide reliable job execution. | Run accepted jobs on always-available workers. Observe queue age and worker heartbeats. In staging, interrupt planning, verification and review separately, then show each resumes or gives the operator a clear recovery action without duplicate work or evidence. |
+| P0 | Full hosted execution is scoped to the pilot workspace. Provider pairing requires an owner and a local transfer helper. | Give two independent workspaces a supported connection flow. Run both missions concurrently, establish fair queueing, and confirm credentials, repo access, logs, artifacts and spend stay workspace-scoped. |
+| P0 | Hosted release evidence covers one narrow repository and stops before the owner publication decision in the latest rehearsal. | On a disposable repository, complete a fresh mission with a real provider, retain the exact diff and acceptance evidence, and publish one explicitly approved draft PR. Re-run with denied publication, expired sandbox access and a changed base commit. |
+| P0 | Signup and mission use lack a demonstrated enforcement model for public load and provider costs. | Set per-user and per-workspace admission, concurrency and provider-request limits. Confirm that a workspace reaching its limit cannot starve another workspace and that retry costs are accounted for. |
+| P0 | Operational recovery has yet to be rehearsed. | Restore a recent database backup into staging, prove that sessions and mission history behave as expected, and rehearse deploy rollback with a compatible schema. Give an operator an alert and runbook for each critical dependency. |
+| P1 | Dashboard and Office can describe unavailable roles differently. The initial bundle is large for a first visit. | Render unavailable, idle, working, waiting and disconnected consistently in both surfaces. Check keyboard and reduced-motion behavior in the separate Office window. Measure a mobile cold visit and defer opening the Office renderer until needed. |
+| P1 | Users need a clear way to recover a blocked mission without losing accepted work. | Put the blocking stage, responsible person, retained evidence, retry action and expected provider usage on the mission itself. Verify provider expiry, a rejected check and a second attempt with the same patch. |
+| P1 | Launch support and workspace ownership lifecycle are incomplete. | Document pilot support, retention and deletion behavior, and ownership recovery. Rehearse owner loss, member removal during an in-flight mission, export and workspace deletion on test data. |
+
+A controlled beta should start with invited teams, two successful fresh-account journeys,
+and a real approved draft PR in a disposable repository. Use that beta to measure time to
+first approved plan, stalled-job recovery and progress agreement between dashboard and Office.
+Public signup depends on closing the P0 gates above.
+
 ## Hosted rehearsal — 11 November 2026
 
 The hosted Daftar Team workspace completed Portfolio mission

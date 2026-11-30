@@ -20,7 +20,7 @@ from daftar_api.domain import (
 from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
 from daftar_api.job_queue import complete_job, lock_owned_job
-from daftar_api.missions import get_run_or_404, transition_run
+from daftar_api.missions import check_hosted_planning_capacity, get_run_or_404, transition_run
 from daftar_api.models import Agent, Approval, Job, Plan, PlanTask, Run, RunEvent
 from daftar_api.planning import PlanningArtifact, ProductPlan
 from daftar_api.schemas import (
@@ -361,11 +361,11 @@ def decide_approval(
     run = get_run_or_404(db, approval.run_id, for_update=True)
     if RunState(run.state) != RunState.AWAITING_APPROVAL:
         raise ApiError(409, "RUN_NOT_AWAITING_APPROVAL", "Mission is not awaiting approval")
-    if (
-        payload.decision == ApprovalDecision.REQUEST_CHANGES
-        and plan.version > settings.max_plan_revisions
-    ):
-        raise ApiError(409, "REVISION_LIMIT_REACHED", "Maximum plan revisions reached")
+    if payload.decision == ApprovalDecision.REQUEST_CHANGES:
+        if plan.version > settings.max_plan_revisions:
+            raise ApiError(409, "REVISION_LIMIT_REACHED", "Maximum plan revisions reached")
+        if settings.deployment_mode == "hosted":
+            check_hosted_planning_capacity(db, run.project.workspace_id)
 
     approval.state = ApprovalState.RESOLVED.value
     approval.decision = payload.decision.value

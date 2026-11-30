@@ -16,6 +16,24 @@ class VerifiedUser:
     email: str
 
 
+def require_auth_available() -> None:
+    settings = get_settings()
+    assert settings.supabase_url and settings.supabase_publishable_key
+    error = ApiError(
+        503, "AUTH_UNAVAILABLE", "Sign-in is temporarily unavailable. Try again shortly."
+    )
+    try:
+        with httpx.Client(timeout=3, follow_redirects=False) as client:
+            response = client.get(
+                f"{settings.supabase_url.rstrip('/')}/auth/v1/health",
+                headers={"apikey": settings.supabase_publishable_key.get_secret_value()},
+            )
+    except httpx.HTTPError as exc:
+        raise error from exc
+    if not response.is_success:
+        raise error
+
+
 async def auth_request(
     path: str, payload: dict[str, object], *, params: dict[str, str] | None = None
 ) -> dict[str, Any]:

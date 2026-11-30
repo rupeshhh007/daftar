@@ -13,6 +13,7 @@ from daftar_api.job_queue import (
     claim_next_job,
     complete_job,
     lock_owned_job,
+    planning_queue_status,
     release_job_for_retry,
     renew_job_lease,
 )
@@ -37,6 +38,41 @@ def create_queued_job(
         assert job is not None
         job.max_attempts = max_attempts
         return run.id, job.id
+
+
+def test_planning_queue_status_distinguishes_runnable_jobs_and_leases(
+    committed_project_id: uuid.UUID,
+) -> None:
+    now = datetime.now(UTC)
+    ready, delayed, leased, expired, completed = [
+        create_queued_job(committed_project_id)[1] for _ in range(5)
+    ]
+    with Session(app_engine) as db, db.begin():
+        ready_job = db.get(Job, ready)
+        delayed_job = db.get(Job, delayed)
+        completed_job = db.get(Job, completed)
+        assert ready_job and delayed_job and completed_job
+        ready_job.available_at = now - timedelta(seconds=30)
+        delayed_job.available_at = now + timedelta(seconds=30)
+        completed_job.state = JobState.SUCCEEDED.value
+        for job_id, lease_until in [(leased, now + timedelta(seconds=1)), (expired, now)]:
+            job = db.get(Job, job_id)
+            assert job is not None
+            job.state = JobState.RUNNING.value
+            job.lease_owner = "fixture-worker"
+            job.lease_token = uuid.uuid4()
+            job.lease_until = lease_until
+        db.flush()
+        assert planning_queue_status(db, now=now) == {
+            "ready_jobs": 1,
+            "delayed_jobs": 1,
+            "leased_jobs": 1,
+            "expired_leases": 1,
+            "oldest_ready_seconds": 30,
+        }
+        expired_job = db.get(Job, expired, populate_existing=True)
+        assert expired_job is not None
+        assert expired_job.state == JobState.RUNNING.value and expired_job.lease_until == now
 
 
 @pytest.mark.parametrize("require_chatgpt_policies", [False, True])

@@ -23,7 +23,6 @@ def run_cycle(stages: Sequence[Callable[[], bool]], stop: threading.Event) -> bo
 def main() -> None:
     from daftar_api.config import get_settings
     from daftar_api.db import SessionLocal
-    from langgraph.checkpoint.postgres import PostgresSaver
 
     from daftar_worker.assistant_worker import AssistantWorker
     from daftar_worker.autopilot_worker import AutopilotCoordinator
@@ -32,7 +31,7 @@ def main() -> None:
     from daftar_worker.review_worker import ReviewWorker
     from daftar_worker.team_build_worker import TeamBuildWorker
     from daftar_worker.verification_worker import VerificationWorker
-    from daftar_worker.worker import PlanningWorker, checkpoint_database_url, typed_session_factory
+    from daftar_worker.worker import PlanningWorker, planning_checkpointer, typed_session_factory
 
     settings = get_settings()
     if not settings.planning_workspace_id or not settings.team_builds_enabled:
@@ -70,9 +69,7 @@ def main() -> None:
     presence.start()
     assistant.start()
     try:
-        with PostgresSaver.from_conn_string(
-            checkpoint_database_url(settings.database_url)
-        ) as saver:
+        with planning_checkpointer(settings.database_url) as saver:
             planner = PlanningWorker(
                 typed_session_factory(SessionLocal),
                 None if settings.planning_provider == "workspace" else planning_provider(settings),

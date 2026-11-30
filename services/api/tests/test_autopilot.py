@@ -10,8 +10,10 @@ from daftar_api.models import (
     BuildAgentReview,
     BuildTaskExecution,
     BuildWorkerPresence,
+    GitHubConnection,
     MissionAutopilot,
     Plan,
+    ProjectRepository,
     RunEvent,
     TeamBuild,
     TeamVerification,
@@ -22,6 +24,38 @@ from test_github import github_team as github_team
 from test_team import team_clients as team_clients
 from test_team_builds import build_team as build_team
 from test_verification import verification_team as verification_team
+
+
+@pytest.mark.parametrize("missing", ["project_repository", "workspace_connection"])
+def test_autopilot_readiness_requires_a_repository_and_workspace_connection(
+    verification_team: tuple[Any, ...], missing: str
+) -> None:
+    owner, _, _, workspace_id, project_id, _, plan_id = verification_team[:7]
+    with SessionLocal() as db, db.begin():
+        presence = db.get(BuildWorkerPresence, uuid.UUID(workspace_id))
+        assert presence is not None
+        presence.autopilot_last_seen = datetime.now(UTC)
+    path = f"/api/v1/plans/{plan_id}/autopilot"
+    ready = owner.get(path)
+    assert ready.status_code == 200 and ready.json()["configured"] is True
+    with SessionLocal() as db, db.begin():
+        binding: ProjectRepository | GitHubConnection | None
+        if missing == "project_repository":
+            binding = db.get(ProjectRepository, uuid.UUID(project_id))
+        else:
+            binding = db.get(GitHubConnection, uuid.UUID(workspace_id))
+        assert binding is not None
+        db.delete(binding)
+    blocked = owner.get(path)
+    assert blocked.status_code == 200
+    assert blocked.json()["configured"] is False and blocked.json()["worker_online"] is True
+    assert blocked.json()["setup_blocker"] == "repository"
+    launch = owner.post(
+        path,
+        json={"idempotency_key": "unlinked-repository", "source_transfer_approved": True},
+    )
+    assert launch.status_code == 409
+    assert launch.json()["error"]["code"] == "REPOSITORY_NOT_LINKED"
 
 
 def test_source_continuation_keeps_original_base_and_previous_changes(

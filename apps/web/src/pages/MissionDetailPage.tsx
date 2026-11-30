@@ -101,6 +101,7 @@ export const MissionDetailPage: React.FC = () => {
       : null;
   const plan = snapshot?.current_plan;
   const projectPath = `/app/projects/${projectId || currentProject?.id || "default"}`;
+  const workView = new URLSearchParams(location.search).get("work") === "changes" ? "changes" : "checks";
   const suffix = previewMode ? "?preview=true" : "";
 
   return (
@@ -141,7 +142,7 @@ export const MissionDetailPage: React.FC = () => {
           Office <ArrowUpRight size={17} />
         </Link>
       </header>
-      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} onOpenReview={openReview} onOpenTasks={() => { selectTab("tasks"); requestAnimationFrame(() => { document.getElementById("mission-tab-tasks")?.focus(); document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }); }} />}
+      {!previewMode && auth?.enabled && snapshot?.run.state === "PLAN_APPROVED" && plan && <MissionAutopilot key={plan.id} planId={plan.id} missionId={snapshot.run.id} initialView={workView} repositoryPath={`${projectPath}#files`} onOpenReview={openReview} onOpenTasks={() => { selectTab("tasks"); requestAnimationFrame(() => { document.getElementById("mission-tab-tasks")?.focus(); document.getElementById("mission-content")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }); }} />}
       <div className="mission-tabs" role="tablist" aria-label="Mission">
         {tabs.map((tab, index) => (
           <button

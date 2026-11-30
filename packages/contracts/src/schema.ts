@@ -2118,6 +2118,8 @@ export interface components {
             retained_build?: components["schemas"]["TeamBuildSummary"] | null;
             /** Reviewer Provider Id */
             reviewer_provider_id?: string | null;
+            /** Setup Blocker */
+            setup_blocker?: ("repository" | "generation" | "verification") | null;
             /** Worker Online */
             worker_online: boolean;
         };
@@ -4210,6 +4212,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Workspace planning queue is full */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     auth_callback_api_v1_auth_callback_get: {
@@ -4301,6 +4312,15 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5310,6 +5330,15 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Workspace planning queue is full */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

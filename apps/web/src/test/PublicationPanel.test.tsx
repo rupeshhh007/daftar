@@ -14,6 +14,17 @@ describe("Draft PR review", () => {
     vi.spyOn(publicationApi, "status").mockResolvedValue(fixture);
     vi.spyOn(publicationApi, "approve").mockResolvedValue({});
   });
+  it("explains why the review button is unavailable while the draft loads", async () => {
+    let finish!: (status: PublicationStatus) => void;
+    vi.mocked(publicationApi.status).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    render(<PublicationPanel buildId="build-fixture" owner />);
+    const review = screen.getByRole("button", { name: "Review publication" });
+    expect(review).toBeDisabled();
+    expect(review).toHaveAccessibleDescription("Checking GitHub publication availability…");
+    finish(fixture);
+    await waitFor(() => expect(review).toBeEnabled());
+    expect(publicationApi.approve).not.toHaveBeenCalled();
+  });
   it("does not publish on navigation and binds owner approval to the shown artifact and text", async () => {
     render(<PublicationPanel buildId="build-fixture" owner />);
     fireEvent.click(await screen.findByRole("button", { name: "Review publication" }));

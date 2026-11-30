@@ -17,7 +17,7 @@ from daftar_api import __version__
 from daftar_api.agent_activity import operational_agent
 from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal, get_db
-from daftar_api.domain import AgentRole, AgentStatus, JobState, RunState
+from daftar_api.domain import AgentRole, AgentStatus, ApprovalDecision, JobState, RunState
 from daftar_api.errors import ApiError
 from daftar_api.events import event_envelope, stream_run_events
 from daftar_api.missions import (
@@ -54,7 +54,7 @@ from daftar_api.schemas import (
     RunResponse,
     RunSnapshotResponse,
 )
-from daftar_api.team_access import authorize_project_request
+from daftar_api.team_access import authorize_project_request, authorize_workspace_write
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +161,7 @@ def health(db: DbSession) -> HealthResponse:
     tags=["projects"],
 )
 def create_project(payload: ProjectCreate, request: Request, db: DbSession) -> Project:
+    identity = authorize_workspace_write(db, request)
     project = Project(
         workspace_id=getattr(request.state, "workspace_id", LOCAL_WORKSPACE_ID),
         name=payload.name,
@@ -177,7 +178,6 @@ def create_project(payload: ProjectCreate, request: Request, db: DbSession) -> P
         )
     db.add(project)
     db.flush()
-    identity = getattr(request.state, "identity", None)
     if identity is not None:
         db.add(
             ProjectParticipant(
@@ -251,6 +251,7 @@ def list_runs(project_id: uuid.UUID, db: DbSession) -> RunListResponse:
         200: {"model": RunSnapshotResponse, "description": "Idempotent replay"},
         404: {"model": ErrorEnvelope},
         409: {"model": ErrorEnvelope},
+        429: {"model": ErrorEnvelope, "description": "Workspace planning queue is full"},
     },
     tags=["missions"],
     summary="Create and enqueue a mission",
@@ -258,6 +259,7 @@ def list_runs(project_id: uuid.UUID, db: DbSession) -> RunListResponse:
 def create_run(
     project_id: uuid.UUID,
     payload: RunCreate,
+    request: Request,
     response: Response,
     db: DbSession,
     idempotency_key: Annotated[
@@ -271,6 +273,7 @@ def create_run(
     ],
 ) -> RunSnapshotResponse:
     with db.begin():
+        authorize_workspace_write(db, request, admitting_planning_work=True)
         run, created = create_mission(db, project_id, payload, idempotency_key)
         snapshot = run_snapshot(db, run)
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
@@ -312,7 +315,7 @@ def get_plans(run_id: uuid.UUID, db: DbSession) -> PlanHistoryResponse:
     tags=["events"],
     summary="Replay and stream mission events",
 )
-async def get_events(
+def get_events(
     run_id: uuid.UUID,
     request: Request,
     last_event_id: Annotated[int | None, Header(alias="Last-Event-ID", ge=0)] = None,
@@ -337,7 +340,11 @@ async def get_events(
 @router.post(
     "/approvals/{approval_id}/decisions",
     response_model=ApprovalResponse,
-    responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}},
+    responses={
+        404: {"model": ErrorEnvelope},
+        409: {"model": ErrorEnvelope},
+        429: {"model": ErrorEnvelope, "description": "Workspace planning queue is full"},
+    },
     tags=["approvals"],
     summary="Resolve a pending plan approval",
 )
@@ -352,7 +359,11 @@ def decide_approval_route(
     ],
 ) -> ApprovalResponse:
     with db.begin():
-        identity = getattr(request.state, "identity", None)
+        identity = authorize_workspace_write(
+            db,
+            request,
+            admitting_planning_work=payload.decision == ApprovalDecision.REQUEST_CHANGES,
+        )
         approval = decide_approval(
             db,
             approval_id,
@@ -390,8 +401,9 @@ def decide_approval_route(
     tags=["missions"],
     summary="Cancel a nonterminal mission",
 )
-def cancel_run(run_id: uuid.UUID, db: DbSession) -> RunSnapshotResponse:
+def cancel_run(run_id: uuid.UUID, request: Request, db: DbSession) -> RunSnapshotResponse:
     with db.begin():
+        authorize_workspace_write(db, request)
         run, _changed = cancel_mission(db, run_id)
         snapshot = run_snapshot(db, run)
     return snapshot

@@ -1,5 +1,33 @@
 # Free hosting foundation
 
+## Preparing an always-running worker
+
+Run the web service with `DAFTAR_SERVICE_ROLES=api` after a separate worker has
+passed staging. Use the same Daftar release and protected database settings for
+both. The worker entry point for shared planning is
+`python -m daftar_worker.hosted --roles planning`. A pilot worker with already
+configured execution dependencies can use `--roles pipeline`. Keep the current
+workspace scope, provider vault key and repository grants. A background worker
+uses paid Render compute and has no inbound HTTP endpoint.
+[Render background workers](https://render.com/docs/background-workers)
+
+1. Use a staging database and matching frontend and backend revisions. Run
+   Alembic and `python -m daftar_worker.cli --setup-checkpoints` once before
+   starting separate consumers. Keep one designated schema migration owner.
+2. Start the worker and pass a real staging mission. Confirm it advances while
+   the web process is offline. In a second run interrupt the worker during
+   planning, wait for the old lease to expire, then confirm one replacement plan
+   and one approval request. Record the provider used and the last event sequence.
+3. Run `python -m daftar_worker.cli --queue-status` from a trusted environment
+   connected to the same database. It reports ready work, delayed retries, valid
+   and expired leases, and the age of the oldest ready job. Alert on growing
+   queue age and sustained expired leases. An empty queue does not establish worker
+   availability, so also monitor the worker service and run a staging canary.
+4. Check the live release and verify the new worker is consuming before removing
+   the matching queue consumer from the web service. If the cutover fails, restore
+   the previous service-role setting and observe a new staging job through approval.
+   Confirm schema compatibility before using a code rollback.
+
 ## Scoped pipeline option
 
 `DAFTAR_SERVICE_ROLES=api,pipeline` runs the API and one execution process, rather than
