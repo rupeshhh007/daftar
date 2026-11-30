@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal
 from daftar_api.errors import ApiError
-from daftar_api.models import Approval, Project, Run, User, UserSession, WorkspaceMember
+from daftar_api.models import Approval, Project, Run, User, UserSession, Workspace, WorkspaceMember
 
 AUTH_COOKIE = "daftar_user_session"
 
@@ -126,7 +126,27 @@ def authorize_project_request(request: Request) -> None:
             except ValueError as exc:
                 raise ApiError(400, "WORKSPACE_REQUIRED", "Select a workspace first") from exc
             require_member(db, workspace_id, identity.user_id)
-            request.state.workspace_id = workspace_id
+        request.state.workspace_id = workspace_id
+
+
+def authorize_workspace_write(
+    db: Session, request: Request, *, admitting_planning_work: bool = False
+) -> Identity | None:
+    """Keep the membership check and the core write in the same transaction."""
+    if get_settings().deployment_mode == "local":
+        return None
+    identity: Identity = request.state.identity
+    workspace_id: uuid.UUID = request.state.workspace_id
+    # Membership changes lock the workspace exclusively before touching tasks and runs.
+    # Check queue capacity under an exclusive lock so concurrent admissions share one limit.
+    db.scalar(
+        select(Workspace.id)
+        .where(Workspace.id == workspace_id)
+        .with_for_update(read=not admitting_planning_work)
+    )
+    if db.get(WorkspaceMember, (workspace_id, identity.user_id)) is None:
+        raise ApiError(404, "RESOURCE_NOT_FOUND", "Resource was not found")
+    return identity
 
 
 def stream_access_allowed(db: Session, request: Request, run_id: uuid.UUID) -> bool:

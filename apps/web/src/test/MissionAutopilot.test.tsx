@@ -20,6 +20,23 @@ describe("Mission autopilot", () => {
     vi.spyOn(autopilotApi, "start").mockResolvedValue(running);
     vi.spyOn(autopilotApi, "stop").mockResolvedValue({ ...running, state: "CANCELLED", phase: "Mission stopped" });
   });
+  it("shows the fix for repository setup and hides work sections before a first attempt", async () => {
+    vi.mocked(autopilotApi.status).mockResolvedValue({
+      ...ready, configured: false, setup_blocker: "repository",
+    });
+    render(<MemoryRouter><MissionAutopilot planId="plan-1" missionId="mission-1" repositoryPath="/app/projects/project-1#files" /></MemoryRouter>);
+    const files = await screen.findByRole("link", { name: "Open Project Files" });
+    expect(files).toHaveAttribute("href", "/app/projects/project-1#files");
+    expect(screen.getByRole("button", { name: /^Start$/ })).toBeDisabled();
+    expect(screen.queryByRole("group", { name: "Work sections" })).not.toBeInTheDocument();
+  });
+  it("refreshes the worker status without launching a mission", async () => {
+    vi.mocked(autopilotApi.status).mockResolvedValueOnce({ ...ready, worker_online: false });
+    render(view());
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh availability" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Start$/ })).toBeEnabled());
+    expect(autopilotApi.start).not.toHaveBeenCalled();
+  });
   it("resumes an explicitly chosen retained patch and retries a lost response with the same key", async () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, retained_build: {
       id: "retained-1", plan_id: "plan-1", project_id: "project-1", state: "REVIEW",
@@ -81,6 +98,17 @@ describe("Mission autopilot", () => {
     fireEvent.click(screen.getByRole("button", { name: "Attempt 1" }));
     expect(await screen.findByText("Explicit diff fixture build-1")).toBeVisible();
     expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens the diff immediately when arriving from the Office review link", async () => {
+    vi.mocked(autopilotApi.status).mockResolvedValue({
+      ...ready,
+      latest: { ...running, state: "REVIEW", attempts: [{ ...running.attempts[0], build_state: "REVIEW" }] },
+    });
+    vi.spyOn(teamBuildApi, "get").mockResolvedValue({ patch: "Retained diff fixture" } as TeamBuild);
+    render(<MemoryRouter><MissionAutopilot planId="plan-1" missionId="mission-1" initialView="changes" /></MemoryRouter>);
+    expect(await screen.findByText("Retained diff fixture")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Changes/ })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("names Google and binds the approved destination when using Gemini", async () => {

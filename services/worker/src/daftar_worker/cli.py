@@ -1,28 +1,33 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 
 from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal
-from langgraph.checkpoint.postgres import PostgresSaver
+from daftar_api.job_queue import planning_queue_status
 
 from daftar_worker.provider_factory import planning_provider
 from daftar_worker.worker import (
     PlanningWorker,
-    checkpoint_database_url,
     install_signal_handlers,
+    planning_checkpointer,
     typed_session_factory,
 )
 
 
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description="Daftar durable planning worker")
-    result.add_argument("--once", action="store_true", help="Claim at most one available job")
-    result.add_argument(
+    mode = result.add_mutually_exclusive_group()
+    mode.add_argument("--once", action="store_true", help="Claim at most one available job")
+    mode.add_argument(
         "--setup-checkpoints",
         action="store_true",
         help="Create or upgrade the official LangGraph checkpoint tables and exit",
+    )
+    mode.add_argument(
+        "--queue-status", action="store_true", help="Print aggregate planning queue status and exit"
     )
     result.add_argument("--worker-id", help="Stable operational label; a random ID is the default")
     return result
@@ -35,8 +40,11 @@ def main() -> None:
         level=settings.log_level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    checkpoint_url = checkpoint_database_url(settings.database_url)
-    with PostgresSaver.from_conn_string(checkpoint_url) as checkpointer:
+    if args.queue_status:
+        with SessionLocal() as db:
+            print(json.dumps(planning_queue_status(db), sort_keys=True))
+        return
+    with planning_checkpointer(settings.database_url) as checkpointer:
         if args.setup_checkpoints:
             checkpointer.setup()
             logging.getLogger(__name__).info("LangGraph checkpoint schema is ready")

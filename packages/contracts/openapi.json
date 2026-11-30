@@ -1055,6 +1055,22 @@
             ],
             "title": "Reviewer Provider Id"
           },
+          "setup_blocker": {
+            "anyOf": [
+              {
+                "enum": [
+                  "repository",
+                  "generation",
+                  "verification"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Blocker"
+          },
           "worker_online": {
             "title": "Worker Online",
             "type": "boolean"
@@ -6555,6 +6571,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Workspace planning queue is full"
           }
         },
         "summary": "Resolve a pending plan approval",
@@ -6701,6 +6727,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Start Github",
@@ -8110,6 +8146,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Workspace planning queue is full"
           }
         },
         "summary": "Create and enqueue a mission",

@@ -45,12 +45,16 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
     <h2>No mission selected</h2>
     <Link className="office-primary" to={`${projectHref}#missions`}>Choose a mission <ArrowUpRight size={18} /></Link>
   </section>;
-  const currentData = data?.progress.plan_id === plan?.id ? data : null;
+  const currentData = connected && !preview && !error && data?.progress.plan_id === plan?.id ? data : null;
   const latest = currentData?.status.latest;
   const attempt = latest?.attempts.at(-1);
   const ready = latest?.state === "REVIEW" && attempt?.verification_state === "PASSED"
     && attempt.review?.state === "COMPLETED" && attempt.review.assessment?.verdict === "PASS";
   const needsReview = latest?.state === "NEEDS_INPUT" && attempt?.review?.assessment?.verdict === "NEEDS_INPUT";
+  const failedChecks = attempt?.verification_state === "FAILED";
+  const actionHref = needsReview ? `${href}#review`
+    : ready ? `${href}?work=changes`
+    : snapshot.pending_approval || failedChecks ? href : `${href}#tasks`;
   const tasks = plan?.tasks.filter(task => !role || task.assignee_role === role) || [];
   const stateLabel = snapshot.pending_approval ? "Plan needs your approval"
     : ready ? "Ready for your decision"
@@ -89,7 +93,7 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
         </Link>;
       })}
     </div>}
-    <Link className="office-primary" to={needsReview ? `${href}#review` : snapshot.pending_approval ? href : `${href}#tasks`}>{snapshot.pending_approval ? "Review plan" : ready ? "Review changes" : needsReview ? "Review requested input" : attempt?.verification_state === "FAILED" ? "Inspect failed checks" : "Open mission"}<ArrowUpRight size={18} /></Link>
+    <Link className="office-primary" to={actionHref}>{snapshot.pending_approval ? "Review plan" : ready ? "Review changes" : needsReview ? "Review requested input" : failedChecks ? "Inspect failed checks" : "Open mission"}<ArrowUpRight size={18} /></Link>
     {attempt?.tasks && <EngineeringTeam office tasks={connected && !error ? attempt.tasks : attempt.tasks.map(task => ({ ...task, active: false }))} />}
   </section>;
 }

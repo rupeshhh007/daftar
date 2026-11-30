@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Code2, ShieldCheck, GitPullRequest, ArrowUpRight } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { Code2, ShieldCheck, GitPullRequest, ArrowUpRight, GitBranch, RefreshCw } from "lucide-react";
+import { Link } from "react-router-dom";
 import { autopilotApi, type AutopilotStatus } from "../api/autopilotClient";
 import { generationDestination } from "../api/providerIdentity";
 import { teamBuildApi, type TeamBuild } from "../api/teamBuildClient";
@@ -12,8 +13,15 @@ import { EngineeringTeam } from "./EngineeringTeam";
 const DiffViewer = lazy(() => import("./DiffViewer").then(module => ({ default: module.DiffViewer })));
 const noop = () => {};
 const active = (state?: string) => state === "BUILDING" || state === "CHECKING";
+type WorkView = "changes" | "checks" | "publish";
 
-export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId: string; missionId: string; onOpenTasks?: () => void; onOpenReview?: () => void }) {
+const setupMessages = {
+  repository: "Connect GitHub and select a repository in Project Files to build this plan.",
+  generation: "Ask the workspace operator to enable change generation for this workspace.",
+  verification: "Ask the workspace operator to configure isolated checks for this workspace.",
+};
+
+export function MissionAutopilot({ planId, repositoryPath, initialView = "checks", onOpenTasks, onOpenReview }: { planId: string; missionId: string; repositoryPath?: string; initialView?: WorkView; onOpenTasks?: () => void; onOpenReview?: () => void }) {
   const auth = useAuth();
   const owner = auth?.workspace?.role === "owner";
   const [status, setStatus] = useState<AutopilotStatus | null>(null);
@@ -25,12 +33,13 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
   const [consent, setConsent] = useState(false);
   const [budget, setBudget] = useState(2);
   const [parallelTasks, setParallelTasks] = useState(true);
-  const [view, setView] = useState<"changes" | "checks" | "publish">("checks");
+  const [view, setView] = useState<WorkView>(initialView);
   const [selectedBuild, setSelectedBuild] = useState<string | null>(null);
   const showPatch = view === "changes";
   const [patch, setPatch] = useState<TeamBuild | null>(null);
   const key = useRef(crypto.randomUUID());
   const scope = useRef(0);
+  const readinessId = useId();
   const latest = status?.latest;
   const attempt = latest?.attempts.find(item => item.build_id === selectedBuild) || latest?.attempts[latest.attempts.length - 1];
   const readyForDecision = latest?.state === "REVIEW" && attempt === latest.attempts.at(-1)
@@ -38,10 +47,21 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
     && attempt.review.assessment?.verdict === "PASS";
   const reviewSummary = attempt?.review?.assessment?.summary || "";
   const reviewLead = reviewSummary.split(/(?<=[.!?])\s+/)[0];
+  const setupBlocker = status?.setup_blocker;
+  const readinessMessage = !status
+    ? "Checking whether this workspace can run builds."
+    : !status.configured
+      ? (setupBlocker && setupMessages[setupBlocker]) || "This workspace needs build setup before you can start."
+      : !status.worker_online
+        ? "Build workers are offline. Your approved plan is saved."
+        : owner
+          ? "Start when you’re ready to generate changes, run isolated checks, and get an independent review."
+          : "A workspace owner can start the build. You can review the approved plan and tasks now.";
   useEffect(() => { setSelectedBuild(null); }, [latest?.id]);
   useEffect(() => {
-    setStatus(null); setDialog(false); setConsent(false); setView("checks"); setPatch(null); setResumeBuildId(null);
+    setStatus(null); setDialog(false); setConsent(false); setPatch(null); setResumeBuildId(null);
   }, [planId, auth?.workspace?.id]);
+  useEffect(() => { setView(initialView); }, [initialView, planId, auth?.workspace?.id]);
   useEffect(() => {
     let mounted = true;
     const request = ++scope.current;
@@ -118,9 +138,14 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
   }
   return <section className={`mission-autopilot${readyForDecision ? " is-ready" : ""}`} aria-label="Mission autopilot">
     <header><h2>Autopilot</h2><span role="status">{readyForDecision ? "Ready for your decision" : (latest?.phase.startsWith("Reviewer:") ? "Independent review needs input" : latest?.phase.replace("in 1 attempts", "in 1 attempt")) || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
-      {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <><button className="studio-button studio-button-primary" disabled={!status?.configured || !status.worker_online || busy} onClick={() => prepareStart()}>{latest ? "Run again" : "Start"}</button>{status?.retained_build && <button className="studio-button" disabled={!status.configured || !status.worker_online || busy} onClick={() => prepareStart(status.retained_build!.id)}>Use retained patch</button>}</>)}
+      {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <><button className="studio-button studio-button-primary" aria-describedby={!attempt ? readinessId : undefined} disabled={!status?.configured || !status.worker_online || busy} onClick={() => prepareStart()}>{latest ? "Run again" : "Start"}</button>{status?.retained_build && <button className="studio-button" disabled={!status.configured || !status.worker_online || busy} onClick={() => prepareStart(status.retained_build!.id)}>Use retained patch</button>}</>)}
     </header>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh mission</button></p>}
+    {!attempt && <div className="mission-readiness">
+      <p id={readinessId}>{error && !status ? "Build availability couldn’t be checked." : readinessMessage}</p>
+      {setupBlocker === "repository" && repositoryPath && <Link className="studio-button" to={repositoryPath}><GitBranch size={16} /> Open Project Files</Link>}
+      {status?.configured && !status.worker_online && !error && <button className="studio-button" onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Refresh availability</button>}
+    </div>}
     {!!attempt?.tasks?.length && (readyForDecision ? <details className="mission-agent-history"><summary>{attempt.tasks.length} {attempt.tasks.length === 1 ? "engineer" : "engineers"}</summary><EngineeringTeam tasks={attempt.tasks} /></details> : <EngineeringTeam tasks={attempt.tasks} />)}
     {readyForDecision && patch?.id === attempt?.build_id && <section className="verification-panel" aria-label="Delivery summary">
       <p>{reviewLead}</p>
@@ -128,11 +153,11 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
       <ul>{patch.changes.map(change => <li key={change.path}><code>{change.path}</code></li>)}</ul>
       {owner && view !== "publish" && <button className="studio-button studio-button-primary" onClick={() => setView("publish")}>Review draft PR <ArrowUpRight size={16} /></button>}
     </section>}
-    <div className="mission-stagebar" role="group" aria-label="Work sections">
+    {attempt && <div className="mission-stagebar" role="group" aria-label="Work sections">
       <button aria-pressed={view === "changes"} onClick={() => setView("changes")}><Code2 size={22} /><strong>Changes</strong><span>{attempt ? attempt.build_state === "REVIEW" ? "Ready" : attempt.build_state.toLowerCase() : "Pending"}</span></button>
       <button aria-pressed={view === "checks"} onClick={() => setView("checks")}><ShieldCheck size={22} /><strong>Checks</strong><span>{attempt?.verification_state?.toLowerCase() || "Pending"}</span></button>
-      <button aria-pressed={view === "publish"} onClick={() => setView("publish")}><GitPullRequest size={22} /><strong>Publish</strong><span>Draft PR</span></button>
-    </div>
+      <button aria-pressed={view === "publish"} onClick={() => setView("publish")}><GitPullRequest size={22} /><strong>Publish</strong><span>{readyForDecision ? "Owner decision" : "Draft PR"}</span></button>
+    </div>}
     {attempt?.review && !readyForDecision && <section className="verification-panel" aria-label="Independent review">
       <header><h2>Reviewer</h2><span role="status">{attempt.review.state === "COMPLETED" ? attempt.review.assessment?.verdict.replaceAll("_", " ").toLowerCase() : attempt.review.state.toLowerCase()}</span></header>
       {attempt.review.error_message && <p role="alert">{attempt.review.error_message}</p>}
@@ -157,8 +182,7 @@ export function MissionAutopilot({ planId, onOpenTasks, onOpenReview }: { planId
       {onOpenTasks && <button className="studio-button" onClick={onOpenTasks}>Review tasks <ArrowUpRight size={16} /></button>}
     </div>
     <div className="mission-work-pane" key={`${view}-${attempt?.build_id || "none"}`}>
-      {!attempt && <p role="status">{status?.configured ? "Ready to start" : "Setup required"}</p>}
-      {attempt && view === "checks" && (attempt.build_state === "REVIEW" ? <VerificationPanel key={attempt.build_id} buildId={attempt.build_id} owner={false} embedded onChange={noop} refreshToken={`${attempt.verification_id}:${attempt.verification_state}`} /> : null)}
+      {attempt && view === "checks" && (attempt.build_state === "REVIEW" ? <VerificationPanel key={attempt.build_id} buildId={attempt.build_id} owner={false} embedded onChange={noop} refreshToken={`${attempt.verification_id}:${attempt.verification_state}`} /> : <p>Isolated check results appear here after a patch is ready.</p>)}
       {attempt && view === "changes" && (attempt.build_state !== "REVIEW" ? null : patch ? <Suspense fallback={<p role="status">Opening changes…</p>}><div className="team-build-diff"><DiffViewer diffText={patch.patch} diffStat={null} /></div></Suspense> : <p role="status">Loading changes…</p>)}
       {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
     </div>

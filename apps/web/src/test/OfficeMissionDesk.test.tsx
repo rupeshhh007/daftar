@@ -90,12 +90,12 @@ it("requires successful checks and a completed passing review before the final d
   const snapshot = { ...FIXTURE_RUN_SNAPSHOT, pending_approval: null };
   const view = render(desk({ snapshot }));
   await screen.findByText("Review pending");
-  expect(screen.getByRole("link", { name: /Inspect failed checks/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}#tasks`);
+  expect(screen.getByRole("link", { name: /Inspect failed checks/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}`);
   expect(screen.queryByRole("link", { name: /Review changes/ })).not.toBeInTheDocument();
   view.unmount();
   vi.mocked(autopilotApi.status).mockResolvedValue({ ...status, latest: { ...latest, attempts: [{ ...latest.attempts[0], verification_state: "PASSED" }] } });
   render(desk({ snapshot }));
-  expect(await screen.findByRole("link", { name: /Review changes/ })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: /Review changes/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}?work=changes`);
 });
 it("links waiting human input directly to the mission Review tab", async () => {
   vi.mocked(autopilotApi.status).mockResolvedValue({ ...status, latest: {

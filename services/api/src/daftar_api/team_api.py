@@ -34,7 +34,7 @@ from daftar_api.models import (
     WorkspaceInvitation,
     WorkspaceMember,
 )
-from daftar_api.schemas import EventPayload
+from daftar_api.schemas import ErrorEnvelope, EventPayload
 from daftar_api.team_access import (
     AUTH_COOKIE,
     Identity,
@@ -155,7 +155,7 @@ def sign_in_options() -> SignInOptions:
     )
 
 
-@router.post("/auth/github", response_model=OAuthStart)
+@router.post("/auth/github", response_model=OAuthStart, responses={503: {"model": ErrorEnvelope}})
 def start_github(
     payload: SignInDestination, request: Request, response: Response, db: DbSession
 ) -> OAuthStart:
@@ -164,6 +164,7 @@ def start_github(
     if settings.deployment_mode != "hosted" or not settings.auth_github_enabled:
         raise ApiError(503, "GITHUB_SIGN_IN_UNAVAILABLE", "GitHub sign-in is not configured")
     rate_limit(request, "github", "oauth")
+    team_identity.require_auth_available()
     nonce, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(64)
     challenge = (
         base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()

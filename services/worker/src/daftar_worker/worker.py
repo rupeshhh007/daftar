@@ -6,7 +6,8 @@ import random
 import signal
 import threading
 import uuid
-from contextlib import AbstractContextManager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
 from datetime import timedelta
 from types import FrameType
 from typing import Any, cast
@@ -35,6 +36,11 @@ from daftar_api.provider_accounts import validate_connection
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
+from psycopg import Connection
+from psycopg.rows import DictRow, dict_row
+from psycopg_pool import ConnectionPool
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as DatabaseTimeoutError
 from sqlalchemy.orm import Session, sessionmaker
 
 from daftar_worker.graph import ActivityObserver, PlanningState, build_planning_graph
@@ -46,6 +52,23 @@ logger = logging.getLogger(__name__)
 
 def checkpoint_database_url(database_url: str) -> str:
     return database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+@contextmanager
+def planning_checkpointer(database_url: str) -> Iterator[PostgresSaver]:
+    # Replace a stale connection before the next checkpoint operation, including after a restart
+    # while the worker was idle. Each planner uses at most one checkpoint connection.
+    with ConnectionPool[Connection[DictRow]](
+        checkpoint_database_url(database_url),
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        min_size=0,
+        max_size=1,
+        timeout=5,
+        num_workers=1,
+        check=ConnectionPool.check_connection,
+        open=False,
+    ) as pool:
+        yield PostgresSaver(pool)
 
 
 class LeaseHeartbeat(AbstractContextManager["LeaseHeartbeat"]):
@@ -361,7 +384,12 @@ class PlanningWorker:
 
     def run_forever(self) -> None:
         while not self.stop_requested.is_set():
-            worked = self.run_once()
+            try:
+                worked = self.run_once()
+            except (OperationalError, DatabaseTimeoutError):
+                logger.warning("Planning queue database unavailable; retrying")
+                self.stop_requested.wait(max(5.0, self._settings.worker_poll_seconds))
+                continue
             if not worked:
                 self.stop_requested.wait(self._settings.worker_poll_seconds)
 

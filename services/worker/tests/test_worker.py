@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Barrier
 
+import pytest
 from daftar_api.config import Settings
 from daftar_api.db import SessionLocal
 from daftar_api.db import engine as app_engine
@@ -26,9 +27,11 @@ from daftar_api.schemas import ApprovalDecisionRequest, RunCreate
 from daftar_worker.checkpoints import finalize_terminal_checkpoint
 from daftar_worker.graph import PlanningState, build_planning_graph
 from daftar_worker.provider import DeterministicPlanningProvider
-from daftar_worker.worker import PlanningWorker, typed_session_factory
+from daftar_worker.worker import PlanningWorker, planning_checkpointer, typed_session_factory
 from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg_pool import ConnectionPool
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 
@@ -155,6 +158,66 @@ def test_worker_persists_plan_approval_and_truthful_events(
     assert '"project_name": "Worker Test ' in provider.manager_inputs[0][0]
     assert provider.product_inputs[0][0] == provider.manager_inputs[0][0]
     assert provider.product_inputs[0][1] == manager_fixture()
+
+
+def test_planner_recovers_after_a_queue_database_outage(
+    committed_project_id: uuid.UUID,
+    checkpointer: PostgresSaver,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    run_id, job_id = create_job(committed_project_id)
+    provider = DeterministicPlanningProvider(manager_fixture(), plan_fixture())
+    worker = PlanningWorker(
+        typed_session_factory(SessionLocal), provider, checkpointer, worker_settings()
+    )
+    run_once = worker.run_once
+    waits: list[float] = []
+
+    def recoverable_iteration() -> bool:
+        if not waits:
+            raise OperationalError(None, None, OSError("private connection detail"))
+        worked = run_once()
+        worker.request_stop()
+        return worked
+
+    monkeypatch.setattr(worker, "run_once", recoverable_iteration)
+    monkeypatch.setattr(worker.stop_requested, "wait", waits.append)
+    worker.run_forever()
+
+    assert waits == [5.0]
+    assert "retrying" in caplog.text and "private connection detail" not in caplog.text
+    assert len(provider.manager_inputs) == 1
+    with Session(app_engine) as db:
+        run = db.get(Run, run_id)
+        job = db.get(Job, job_id)
+        assert run is not None and run.state == RunState.AWAITING_APPROVAL.value
+        assert job is not None and job.state == JobState.SUCCEEDED.value and job.attempts == 1
+
+
+def test_planner_reconnects_after_its_idle_checkpoint_connection_is_closed(
+    committed_project_id: uuid.UUID,
+) -> None:
+    run_id, job_id = create_job(committed_project_id)
+    settings = worker_settings()
+    provider = DeterministicPlanningProvider(manager_fixture(), plan_fixture())
+    with planning_checkpointer(settings.database_url) as checkpointer:
+        assert isinstance(checkpointer.conn, ConnectionPool)
+        with checkpointer.conn.connection() as connection:
+            checkpoint_pid = connection.info.backend_pid
+        with Session(app_engine) as db:
+            assert db.scalar(select(func.pg_terminate_backend(checkpoint_pid))) is True
+        worker = PlanningWorker(
+            typed_session_factory(SessionLocal), provider, checkpointer, settings
+        )
+        assert worker.run_once()
+
+    with Session(app_engine) as db:
+        run = db.get(Run, run_id)
+        job = db.get(Job, job_id)
+        assert run is not None and run.state == RunState.AWAITING_APPROVAL.value
+        assert job is not None and job.state == JobState.SUCCEEDED.value and job.attempts == 1
+    assert len(provider.manager_inputs) == 1
 
 
 def test_long_provider_call_renews_the_job_lease(
