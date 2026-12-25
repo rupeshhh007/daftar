@@ -415,6 +415,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/needs-me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Needs Me */
+        get: operations["needs_me_api_v1_projects__project_id__needs_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/repository": {
         parameters: {
             query?: never;
@@ -3437,6 +3454,32 @@ export interface components {
             /** Write Approved */
             write_approved: boolean;
         };
+        /** ReviewAction */
+        ReviewAction: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "plan" | "criteria" | "publication" | "input";
+            /** Build Id */
+            build_id?: string | null;
+            /** Criterion */
+            criterion?: number | null;
+            /**
+             * Remaining
+             * @default 0
+             */
+            remaining: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Task Id */
+            task_id?: string | null;
+            /** Title */
+            title: string;
+        };
         /** ReviewAssessment */
         ReviewAssessment: {
             /** Criteria */
@@ -3768,6 +3811,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Reviewed Build Id */
+            last_reviewed_build_id?: string | null;
             /** Model */
             model?: string | null;
             /** Patch */
@@ -3777,6 +3822,8 @@ export interface components {
              * Format: uuid
              */
             plan_id: string;
+            /** Previous Build Id */
+            previous_build_id?: string | null;
             /**
              * Project Id
              * Format: uuid
@@ -5059,6 +5106,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuildTaskResponse"][];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    needs_me_api_v1_projects__project_id__needs_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAction"][];
                 };
             };
             /** @description Unprocessable Content */

@@ -1,3 +1,4 @@
+import { NeedsMe } from "../components/NeedsMe";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
 import {
@@ -427,6 +428,7 @@ export const ProjectDashboardPage: React.FC = () => {
       {/* Tab Content Display */}
       {activeTab === "overview" && (
         <div className="p-6 sm:p-8 space-y-6">
+          {!previewMode && effectiveProjectId && <NeedsMe revision={events.at(-1)?.event_id} key={effectiveProjectId} project={effectiveProjectId} />}
           {/* Editorial Metric Strip */}
           <div className="dashboard-metrics bg-white border border-studio-line rounded-xl grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-studio-line shadow-xs">
             {/* 1. Total Missions */}

@@ -1,3 +1,6 @@
+import { NeedsMe } from "../components/NeedsMe";
+import { OfficeReplay, historyFor, replayAgents } from "../components/OfficeReplay";
+import { api } from "../api/client";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import {
@@ -58,7 +61,8 @@ export const DedicatedOfficePage: React.FC = () => {
   } = useProjects();
 
   const {
-    agentsState,
+    agentsState: liveAgents,
+    setSnapshot,
     selectedAgentId,
     selectAgent,
     reducedMotion,
@@ -91,6 +95,38 @@ export const DedicatedOfficePage: React.FC = () => {
     if (projectId && currentProject?.id !== projectId) void selectProject(projectId);
   }, [projectId, currentProject?.id, selectProject]);
 
+  const run = !previewMode && runSnapshot?.run.project_id === effectiveProjectId ? runSnapshot.run.id : undefined;
+  const { history, gap } = useMemo(() => historyFor(events, run), [events, run]);
+  const [cursor, setCursor] = useState<{ run: string; seq: number } | null>(null);
+  const [sync, setSync] = useState("");
+  const seq = cursor && cursor.run === run && history[cursor.seq - 1] ? cursor.seq : 0;
+  const replay = seq > 0;
+  const past = useMemo(() => history.slice(0, seq), [history, seq]);
+  const agentsState = useMemo(() => replay ? replayAgents(agents, past) : liveAgents,
+    [replay, agents, past, liveAgents]);
+  const visibleEvents = replay ? past : history;
+  const replayApproval = [...past].reverse().find(e => ["approval.requested", "approval.resolved", "run.cancelled", "run.failed"].includes(e.type))?.type === "approval.requested";
+  const syncVersion = useRef(0);
+  useEffect(() => {
+    setCursor(null);
+    setSync("");
+    return () => { syncVersion.current++; };
+  }, [run]);
+  async function returnLive() {
+    if (!run) return;
+    const version = ++syncVersion.current;
+    setSync("Refreshing mission…");
+    try {
+      const snapshot = await api.getRun(run);
+      if (syncVersion.current !== version) return;
+      setSnapshot(snapshot);
+      setCursor(null);
+      setSync("");
+    } catch {
+      if (syncVersion.current === version) setSync("Couldn’t reconnect. Return to live to try again.");
+    }
+  }
+
   const activeAgentCount = Object.values(agentsState).filter(
     (a) => a.status === "ACTIVE"
   ).length;
@@ -103,11 +139,11 @@ export const DedicatedOfficePage: React.FC = () => {
   const isConnecting = !previewMode && (isLoading || (isBackendAvailable &&
     (connectionStatus === "connecting" || connectionStatus === "reconnecting")));
   const statusLabel = previewMode ? "Sample preview" : isConnecting ? "Connecting…" : isConnected ? "Connected" : "Offline";
-  const sceneAgents = useMemo<AgentVisualStateMap>(() => isConnected || previewMode ? agentsState
+  const sceneAgents = useMemo<AgentVisualStateMap>(() => replay || isConnected || previewMode ? agentsState
     : Object.fromEntries(Object.entries(agentsState).map(([id, agent]) => [id, {
       ...agent, status: "IDLE", bubbleText: null, bubbleType: null, currentActivity: "Disconnected",
       targetPosition: agent.currentPosition,
-    }])), [agentsState, isConnected, previewMode]);
+    }])), [agentsState, isConnected, previewMode, replay]);
   const focusAgent = (id: string) => { selectAgent(id); canvasRef.current?.focusOnAgent(id); };
 
   // Deterministic immutable demo scenario handlers
@@ -203,7 +239,7 @@ export const DedicatedOfficePage: React.FC = () => {
     setScenarioApproval(null);
   }, [setSearchParams, disablePreviewMode]);
 
-  useOfficeMission(projectReady ? effectiveProjectId : undefined, searchParams.get("runId"), previewMode ? null : liveRunId, setActiveRunId);
+  useOfficeMission(projectReady ? effectiveProjectId : undefined, (replay ? run : null) || searchParams.get("runId"), previewMode ? null : liveRunId, setActiveRunId);
 
   // URL fixture scenarios are explicitly separate from live worker state.
   useEffect(() => {
@@ -334,14 +370,17 @@ export const DedicatedOfficePage: React.FC = () => {
       </header>
       <main className="office-body workroom-body">
         <section className="office-inspector workroom-inspector" aria-label="Work desk">
-          <div className="office-desk-heading"><h1>{projectName}</h1><span>{previewMode ? "Preview" : `${activeAgentCount} working${waitingApprovalCount ? ` · ${waitingApprovalCount} waiting` : ""}`}</span></div>
-          {!previewMode && <OfficeMissionPicker projectId={effectiveProjectId} current={runSnapshot?.run || null} pinned={Boolean(searchParams.get("runId"))} connected={isConnected} connecting={isConnecting} onSelect={id => {
+          <div className="office-desk-heading"><h1>{projectName}</h1><span>{replay ? "Replay" : previewMode ? "Preview" : `${activeAgentCount} working${waitingApprovalCount ? ` · ${waitingApprovalCount} waiting` : ""}`}</span></div>
+          {!previewMode && !replay && <OfficeMissionPicker projectId={effectiveProjectId} current={runSnapshot?.run || null} pinned={Boolean(searchParams.get("runId"))} connected={isConnected} connecting={isConnecting} onSelect={id => {
             setSearchParams(previous => { const next = new URLSearchParams(previous); if (id) next.set("runId", id); else next.delete("runId"); return next; });
           }} />}
-          <OfficeMissionDesk snapshot={previewMode ? FIXTURE_RUN_SNAPSHOT : runSnapshot?.run.project_id === effectiveProjectId ? runSnapshot : null} projectId={effectiveProjectId}
-            connected={isConnected} preview={previewMode} role={selectedAgent?.role} />
-          <details className="office-event-log"><summary>Activity <span>{previewMode ? "Sample" : events.length}</span></summary>
-            {previewMode ? <p>Sample office — activity is illustrative.</p> : events.length ? <ol>{events.slice(-12).reverse().map(evt => <li key={`${evt.run_id}:${evt.run_seq}`}>
+          {run && <OfficeReplay history={history} gap={gap} seq={seq} error={sync}
+            seek={n => { syncVersion.current++; setSync(""); setCursor({run, seq:n}); }} exit={() => void returnLive()} />}
+          {!previewMode && !replay && projectReady && <NeedsMe revision={events.at(-1)?.event_id} key={effectiveProjectId} project={effectiveProjectId} compact />}
+          {!replay && <OfficeMissionDesk snapshot={previewMode ? FIXTURE_RUN_SNAPSHOT : runSnapshot?.run.project_id === effectiveProjectId ? runSnapshot : null} projectId={effectiveProjectId}
+            connected={isConnected} preview={previewMode} role={selectedAgent?.role} />}
+          <details className="office-event-log"><summary>Activity <span>{previewMode ? "Sample" : visibleEvents.length}</span></summary>
+            {previewMode ? <p>Sample office — activity is illustrative.</p> : visibleEvents.length ? <ol>{visibleEvents.slice(-12).reverse().map(evt => <li key={`${evt.run_id}:${evt.run_seq}`}>
               <time dateTime={evt.occurred_at}>{new Date(evt.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
               <p>{evt.payload.message || evt.type.replace(/[._]/g, " ")}</p>
             </li>)}</ol> : <p>{isConnected ? "No activity yet" : "Activity unavailable offline"}</p>}
@@ -349,25 +388,25 @@ export const DedicatedOfficePage: React.FC = () => {
           {showMiniMap && <OfficeMiniMap onClose={() => setShowMiniMap(false)} cameraState={cameraState} livePositions={livePositions}
             onNavigateCamera={(x, y) => canvasRef.current?.setCameraPosition(x, y)} />}
         </section>
-        <section className="office-room-column" aria-label="Live room">
+        <section className="office-room-column" aria-label={replay ? "Replay room" : "Live room"}>
           <div className="office-stage workroom-stage">
-            <div className="office-room-tab"><span>Office</span><span>{previewMode ? "Sample" : `${isConnected ? activeAgentCount : 0} working`}</span></div>
+            <div className="office-room-tab"><span>Office</span><span>{replay ? `Replay · #${seq}` : previewMode ? "Sample" : `${isConnected ? activeAgentCount : 0} working`}</span></div>
             {!previewMode && !isBackendAvailable && !isLoading && <div className="office-disconnected" role="status">Office disconnected <button type="button" onClick={enablePreviewMode}>Explore sample</button></div>}
             <OfficeCanvas ref={canvasRef} agents={sceneAgents} selectedAgentId={selectedAgentId}
               onSelectAgent={focusAgent} onCameraChange={setCameraState} onAgentPositionsChange={setLivePositions}
-              reducedMotion={reducedMotion || (!previewMode && !isConnected)} isApprovalPending={scenarioApproval ?? isApprovalPending} className="w-full h-full" />
+              reducedMotion={replay || reducedMotion || (!previewMode && !isConnected)} isApprovalPending={replay ? replayApproval : scenarioApproval ?? isApprovalPending} className="w-full h-full" />
 
           </div>
           <section className="office-people-dock" aria-label="Office team">
             {agents.map(agent => {
               const live = agentsState[agent.id];
               const status = live?.status ?? agent.status ?? (agent.enabled ? "IDLE" : "NOT_ACTIVATED");
-              const activity = previewMode ? "Sample agent" : !isConnected ? "Disconnected" : activityLabel(status, live?.currentActivity);
+              const activity = previewMode ? "Sample agent" : !isConnected && !replay ? "Disconnected" : activityLabel(status, live?.currentActivity);
               return <button key={agent.id} type="button" aria-pressed={selectedAgentId === agent.id}
                 onClick={() => focusAgent(agent.id)} className="office-person-button">
                 <OfficePerson role={agent.role} />
                 <span><strong>{live?.displayName || agent.display_name}</strong><small>{activity}</small></span>
-                <i data-status={isConnected || previewMode ? status : "OFFLINE"} />
+                <i data-status={replay || isConnected || previewMode ? status : "OFFLINE"} />
               </button>;
             })}
             {!agents.length && <p>{isLoading ? "Loading team…" : "No agents available"}</p>}
@@ -375,10 +414,10 @@ export const DedicatedOfficePage: React.FC = () => {
           {selectedAgent && <section className="office-selected-person" aria-label="Selected agent">
             <OfficePerson role={selectedAgent.role} large />
             <div className="office-selected-details"><h2>{selectedAgent.displayName}</h2>
-              <p>{isConnected || previewMode ? activityLabel(selectedAgent.status, selectedAgent.currentActivity) : "Disconnected"}</p>
+              <p>{replay || isConnected || previewMode ? activityLabel(selectedAgent.status, selectedAgent.currentActivity) : "Disconnected"}</p>
               {selectedAgent.model && <span>{generationDestination(selectedAgent.providerId)} · {selectedAgent.model}</span>}
               <div className="office-selected-actions"><button type="button" onClick={() => canvasRef.current?.focusOnAgent(selectedAgent.id)}><Target size={15} />Locate</button>
-                {selectedAgent.activeRunId && <Link to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId}${previewMode ? "?preview=true" : ""}#tasks`}>Open agent mission</Link>}
+                {!replay && selectedAgent.activeRunId && <Link to={`/app/projects/${effectiveProjectId}/missions/${selectedAgent.activeRunId}${previewMode ? "?preview=true" : ""}#tasks`}>Open agent mission</Link>}
                 <button type="button" onClick={() => { selectAgent(null); canvasRef.current?.resetCamera(); }}>Show whole team</button></div>
             </div>
             <button type="button" className="office-icon-button" aria-label="Close agent details" onClick={() => { selectAgent(null); canvasRef.current?.resetCamera(); }}><X size={18} /></button>

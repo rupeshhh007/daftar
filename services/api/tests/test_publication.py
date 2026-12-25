@@ -205,6 +205,8 @@ def test_creates_one_draft_pr_preserves_modes_and_retains_exact_evidence(
     assert engineer["activity"] == "Draft PR created; human review pending"
     assert result["pr_url"] == "https://github.com/octocat/hackathon/pull/23"
     assert "2/2 criteria verified" in result["body"]
+    assert "src/index.ts ` — 0 pending, 0 agent-reviewed, 1 owner-verified" in result["body"]
+    assert "Explicit verified test evidence" not in result["body"]
     assert team[9]["patch_digest"] in result["body"]
     assert len(team[10]["writes"]) == 4
     assert not PublicationWorker(uuid.UUID(team[3])).run_once()
@@ -329,6 +331,8 @@ def test_publication_requires_review_and_stops_if_a_review_is_reopened(
     assert not status["writable"] and "Review all task criteria" in status["reason"]
     response = team[0].post(url(team), json=team[9])
     assert response.status_code == 409
+    assert "1 pending. Start with task 1, criterion 1." in status["reason"]
+    assert "src/index.ts ` — 1 pending" in status["preview"]["body"]
     assert not team[10]["writes"]
     with SessionLocal() as db, db.begin():
         review = db.get(TaskCriterionReview, key)
@@ -376,6 +380,7 @@ def test_agent_supported_acceptance_enables_final_owner_pr_decision(
         }
     status = team[0].get(url(team)).json()
     assert status["writable"] is True
+    assert "src/index.ts ` — 0 pending, 2 agent-reviewed" in status["preview"]["body"]
     assert "Agent review: 2/2" in status["preview"]["body"]
     assert "Human acceptance: 0/2" in status["preview"]["body"]
     assert not team[10]["writes"]
@@ -383,3 +388,19 @@ def test_agent_supported_acceptance_enables_final_owner_pr_decision(
     queue(team)
     assert PublicationWorker(uuid.UUID(team[3])).run_once()
     assert team[0].get(url(team)).json()["latest"]["state"] == "PUBLISHED"
+
+
+def test_review_guide_prioritizes_unmapped_files(publishing: tuple[Any, ...]) -> None:
+    from daftar_api.publication_service import review_guide
+    from daftar_api.task_progress import task_progress
+
+    with SessionLocal() as db:
+        build = db.get(TeamBuild, uuid.UUID(publishing[7]["id"]))
+        assert build
+        plan = db.get(Plan, build.plan_id)
+        assert plan
+        progress = task_progress(db, plan)
+        build.changes = [*build.changes, {"path": "z`notes.md"}]
+        guide = review_guide(build, progress)
+        assert guide.splitlines()[1] == "- `` z`notes.md `` — No linked criterion. Check scope."
+        assert "src/index.ts" in guide.splitlines()[2]

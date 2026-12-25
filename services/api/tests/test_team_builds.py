@@ -797,3 +797,33 @@ def test_installed_guides_are_supplied_and_retained_before_combined_generation(
     result = build_team[0].get(f"/api/v1/team-builds/{created['id']}").json()
     assert result["state"] == "REVIEW", result["error_message"]
     assert [change["path"] for change in result["changes"]] == ["src/index.ts"]
+
+
+def test_review_inbox_and_history(build_team: tuple[Any, ...]) -> None:
+    owner, member, outsider, _, project_id, _, _ = build_team
+    task = task_fixture(build_team)
+    first = ready_task_build(build_team, task)["id"]
+    url = f"/api/v1/projects/{project_id}/needs-me"
+    assert outsider.get(url).status_code == 404
+    assert member.get(url).json() == []
+    (action,) = owner.get(url).json()
+    assert action["remaining"] == 2 and action["criterion"] == 0
+    assert action["task_id"] == str(task) and action["build_id"] == first
+    for index in range(2):
+        response = owner.post(
+            f"/api/v1/team-builds/{first}/tasks/{task}/criteria/{index}",
+            json={"expected_revision": 0, "verified": True, "evidence": "Observed in test"},
+        )
+        assert response.status_code == 200
+    assert owner.get(url).json() == []
+    second = start(build_team, "second-build")["id"]
+    assert owner.get(url).json() == []
+    with SessionLocal() as db, db.begin():
+        row = db.get(TeamBuild, uuid.UUID(second))
+        assert row
+        row.state = "REVIEW"
+    path = f"/api/v1/team-builds/{second}"
+    history = owner.get(path).json()
+    assert history["last_reviewed_build_id"] == history["previous_build_id"] == first
+    assert member.get(path).json()["last_reviewed_build_id"] is None
+    assert owner.get(url).json()[0]["remaining"] == 2

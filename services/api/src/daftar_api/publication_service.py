@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from typing import Any
 
@@ -28,6 +29,7 @@ from daftar_api.models import (
 from daftar_api.publication_schemas import PublicationPreview, PublicationResponse
 from daftar_api.schemas import EventPayload
 from daftar_api.task_progress import latest_build, task_progress
+from daftar_api.team_build_schemas import PlanTaskProgress
 
 
 def approval_digest(repository: str, branch: str, title: str, body: str) -> str:
@@ -120,15 +122,45 @@ def require_task_acceptance(db: Session, build: TeamBuild) -> None:
             "Independent reviewer approval is required before creating a draft PR",
         )
     progress = task_progress(db, plan)
-    criteria = [criterion for task in progress.tasks for criterion in task.criteria]
-    if not criteria or any(
-        criterion.status not in {"VERIFIED", "REVIEWED"} for criterion in criteria
-    ):
-        raise ApiError(
-            409,
-            "PUBLICATION_REVIEW_REQUIRED",
-            "Review all task criteria before creating a draft PR",
+    ordinals = {task.id: task.ordinal for task in plan.tasks}
+    pending = [
+        (ordinals[task.task_id], criterion.index + 1)
+        for task in progress.tasks
+        for criterion in task.criteria
+        if criterion.status not in {"VERIFIED", "REVIEWED"}
+    ]
+    if pending or not any(task.criteria for task in progress.tasks):
+        message = "This plan has no acceptance criteria to review."
+        if pending:
+            ordinal, number = pending[0]
+            message = (
+                f"Review all task criteria before creating a draft PR. {len(pending)} pending. "
+                f"Start with task {ordinal}, criterion {number}."
+            )
+        raise ApiError(409, "PUBLICATION_REVIEW_REQUIRED", message)
+
+
+def review_guide(build: TeamBuild, progress: PlanTaskProgress) -> str:
+    """Group references to retained files without exporting private task or review text."""
+    criteria = [c for task in progress.tasks for c in task.criteria]
+    rows = []
+    for change in build.changes:
+        path = change["path"]
+        linked = [c for c in criteria if path in c.files]
+        human = sum(c.status == "VERIFIED" for c in linked)
+        agent = sum(c.status == "REVIEWED" for c in linked)
+        pending = len(linked) - human - agent
+        detail = (
+            f"{pending} pending, {agent} agent-reviewed, {human} owner-verified"
+            if linked
+            else "No linked criterion. Check scope."
         )
+        # Keep filenames literal in both the plain-text preview and GitHub Markdown.
+        fence = "`" * (max(map(len, re.findall(r"`+", path)), default=0) + 1)
+        rows.append((bool(linked), -pending, -agent, f"- {fence} {path} {fence} — {detail}"))
+    return "Changed files by linked criteria (counts can overlap)\n" + "\n".join(
+        row[-1] for row in sorted(rows)
+    )
 
 
 def preview(db: Session, build: TeamBuild, user_id: uuid.UUID) -> PublicationPreview:
@@ -179,6 +211,7 @@ def preview(db: Session, build: TeamBuild, user_id: uuid.UUID) -> PublicationPre
     report_label = "Independent review" if reviewed else "Source proposal before verification"
     body = (
         f"{report_label}:\n{summary[:3000]}\n\n"
+        f"{review_guide(build, progress)}\n\n"
         f"Mission: `{plan.run_id}`\nPlan: `{plan.id}`\n"
         f"Base: `{build.base_commit}`\nPatch SHA-256: `{digest}`\n\n"
         f"Isolated checks passed: {checks}.\n"

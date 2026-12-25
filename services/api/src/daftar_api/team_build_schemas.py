@@ -107,7 +107,19 @@ class BuildChange(ApiModel):
     after: str | None
 
 
+class ReviewAction(ApiModel):
+    run_id: uuid.UUID
+    title: str
+    action: Literal["plan", "criteria", "publication", "input"]
+    build_id: uuid.UUID | None = None
+    task_id: uuid.UUID | None = None
+    criterion: int | None = None
+    remaining: int = 0
+
+
 class TeamBuildResponse(ApiModel):
+    previous_build_id: uuid.UUID | None = None
+    last_reviewed_build_id: uuid.UUID | None = None
     id: uuid.UUID
     project_id: uuid.UUID
     plan_id: uuid.UUID

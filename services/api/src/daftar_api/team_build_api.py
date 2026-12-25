@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Response
-from sqlalchemy import select
+from sqlalchemy import func, select, tuple_
 
 from daftar_api.autopilot_service import active_autopilot
 from daftar_api.build_context import approved_build_context
@@ -13,12 +13,15 @@ from daftar_api.errors import ApiError
 from daftar_api.events import append_run_event
 from daftar_api.github_api import project_access
 from daftar_api.models import (
+    BuildPublication,
     BuildWorkerPresence,
     GitHubConnection,
+    MissionAutopilot,
     Plan,
     PlanTask,
     Project,
     ProjectRepository,
+    Run,
     TaskCriterionReview,
     TeamBuild,
     TeamVerification,
@@ -31,6 +34,7 @@ from daftar_api.team_api import CurrentUser, DbSession
 from daftar_api.team_build_schemas import (
     CriterionReviewRequest,
     PlanTaskProgress,
+    ReviewAction,
     TeamBuildCapability,
     TeamBuildCreate,
     TeamBuildList,
@@ -118,6 +122,92 @@ def capability(project_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> T
         model=selection["model"] if selection else None,
         provider_id=selection["provider_id"] if selection else None,
     )
+
+
+@router.get("/projects/{project_id}/needs-me")
+def needs_me(project_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> list[ReviewAction]:
+    project = project_access(db, project_id, identity.user_id)
+    member = require_member(db, project.workspace_id, identity.user_id)
+    actions = [
+        ReviewAction(run_id=run.id, title=run.title or run.request_text[:120], action="plan")
+        for run in db.scalars(
+            select(Run)
+            .where(Run.project_id == project_id, Run.state == "AWAITING_APPROVAL")
+            .order_by(Run.updated_at, Run.id)
+        )
+    ]
+    if member.role != "owner":
+        return actions
+
+    # Select the newest attempt before filtering state so a retry hides stale decisions.
+    newest = (
+        select(
+            TeamBuild.id,
+            TeamBuild.plan_id,
+            TeamBuild.state,
+            TeamBuild.autopilot_id,
+            TeamBuild.created_at,
+            func.row_number()
+            .over(
+                partition_by=TeamBuild.plan_id,
+                order_by=(TeamBuild.created_at.desc(), TeamBuild.id.desc()),
+            )
+            .label("position"),
+        )
+        .where(TeamBuild.project_id == project_id)
+        .subquery()
+    )
+    candidates = (
+        select(Plan, Run, newest.c.id, MissionAutopilot.state, BuildPublication.state)
+        .join(Run, Run.id == Plan.run_id)
+        .join(newest, newest.c.plan_id == Plan.id)
+        .outerjoin(MissionAutopilot, MissionAutopilot.id == newest.c.autopilot_id)
+        .outerjoin(BuildPublication, BuildPublication.build_id == newest.c.id)
+        .where(
+            Run.project_id == project_id,
+            Run.state == "PLAN_APPROVED",
+            newest.c.position == 1,
+            newest.c.state == "REVIEW",
+            BuildPublication.state.is_(None) | (BuildPublication.state == "NEEDS_INPUT"),
+        )
+        .order_by(newest.c.created_at, newest.c.id)
+    )
+    for plan, run, build_id, state, publication in db.execute(candidates):
+        assert isinstance(plan, Plan) and isinstance(run, Run) and isinstance(build_id, uuid.UUID)
+        if state in {"BUILDING", "CHECKING"}:
+            continue
+        progress = task_progress(db, plan)
+        if progress.build_id != build_id:
+            continue
+        pending = [
+            (task.task_id, c.index)
+            for task in progress.tasks
+            for c in task.criteria
+            if c.status not in {"VERIFIED", "REVIEWED"}
+        ]
+        title = run.title or run.request_text[:120]
+        if pending:
+            actions.append(
+                ReviewAction(
+                    run_id=run.id,
+                    title=title,
+                    action="criteria",
+                    build_id=build_id,
+                    task_id=pending[0][0],
+                    criterion=pending[0][1],
+                    remaining=len(pending),
+                )
+            )
+        elif publication or state in {"REVIEW", "NEEDS_INPUT"}:
+            actions.append(
+                ReviewAction(
+                    run_id=run.id,
+                    title=title,
+                    build_id=build_id,
+                    action="input" if state == "NEEDS_INPUT" else "publication",
+                )
+            )
+    return actions
 
 
 @router.get("/projects/{project_id}/builds", response_model=TeamBuildList)
@@ -215,7 +305,26 @@ def create_build(
 
 @router.get("/team-builds/{build_id}", response_model=TeamBuildResponse)
 def get_build(build_id: uuid.UUID, identity: CurrentUser, db: DbSession) -> TeamBuildResponse:
-    return build_response(db, accessible_build(db, build_id, identity.user_id))
+    build = accessible_build(db, build_id, identity.user_id)
+    response = build_response(db, build)
+    if build.state == "REVIEW":
+        earlier = select(TeamBuild.id).where(
+            TeamBuild.project_id == build.project_id,
+            TeamBuild.plan_id == build.plan_id,
+            TeamBuild.repository_id == build.repository_id,
+            TeamBuild.state == "REVIEW",
+            tuple_(TeamBuild.created_at, TeamBuild.id) < (build.created_at, build.id),
+        )
+        response.previous_build_id = db.scalar(
+            earlier.order_by(TeamBuild.created_at.desc(), TeamBuild.id.desc()).limit(1)
+        )
+        response.last_reviewed_build_id = db.scalar(
+            earlier.join(TaskCriterionReview, TaskCriterionReview.build_id == TeamBuild.id)
+            .where(TaskCriterionReview.reviewed_by == identity.user_id)
+            .order_by(TaskCriterionReview.updated_at.desc(), TeamBuild.id.desc())
+            .limit(1)
+        )
+    return response
 
 
 @router.post("/team-builds/{build_id}/cancel", response_model=TeamBuildResponse)

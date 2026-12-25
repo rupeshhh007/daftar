@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>daftar. • Review desk prototype</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d0e12;color:#edeae5;font:16px/1.55 system-ui}
+main,header{max-width:1120px;margin:auto;padding:20px 5%}
+header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+header{border-bottom:1px solid #343845}
+strong{font:1000 30px system-ui;letter-spacing:-2px}
+i,small,.tag{font:700 12px/1.6 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase}
+i{background:#e06d53;color:#101114;padding:5px;vertical-align:middle}
+small,p{color:#b6bbcb}
+h1,h2{letter-spacing:-.045em;line-height:1.12;margin:.45em 0}
+h1{font-size:clamp(34px,5vw,58px)}
+h2{font-size:29px}
+main{padding-top:48px}
+.bar{margin:22px 0}
+button{background:transparent;border:1px solid #444955;color:inherit;font:600 14px system-ui;padding:12px 16px;cursor:pointer}
+button:hover{background:#242833}
+:focus-visible{outline:3px solid #d2f832;outline-offset:3px}
+.grid{display:grid;grid-template-columns:35% 1fr;border:1px solid #343845;background:#14161d}
+nav{border-right:1px solid #343845;background:#101116}
+nav button{display:block;width:100%;text-align:left;padding:20px;border:0;border-bottom:1px solid #343845;overflow-wrap:anywhere}
+nav button[aria-pressed=true]{background:#1e222b;box-shadow:inset 4px 0 #d2f832}
+.tag{display:block;color:#ffc477;margin-bottom:7px}
+.green,#count{color:#d2f832}
+article{min-width:0;padding:clamp(18px,3vw,36px)}
+pre{padding:16px;background:#0d0e12;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.9 ui-monospace,monospace;border-left:2px solid #555a69}
+del{color:#ff9782;text-decoration:none}
+ins{color:#aff3bc;text-decoration:none}
+footer{margin-top:26px}
+#next{color:black;background:#d2f832;border:1px solid black;box-shadow:3px 3px #718418}
+#next:hover{background:#e5ff72}
+details{margin-top:22px;color:#b6bbcb}
+summary{cursor:pointer}
+li{padding:5px}
+@media(max-width:740px){.grid{display:block}nav{border:0}nav button{padding:12px 16px}main{padding-top:24px}header{gap:6px}}
+</style>
+<header><strong>daftar. <i lang="hi">दफ़्तर</i></strong><small>Prototype · Sample data · Offline</small></header>
+<main>
+<small>Storefront &nbsp; / &nbsp; Mission 024 &nbsp; / &nbsp; Patch 03</small>
+<h1>Keep carts across visits</h1>
+<div class="bar"><span id="count" aria-live="polite"></span><button id="filter" aria-pressed="false">Only open questions</button></div>
+<div class="grid">
+<nav aria-label="Files to inspect"></nav>
+<article aria-live="polite">
+<small id="path"></small>
+<h2></h2>
+<p id="why"></p>
+<pre><del></del>
+<ins></ins></pre>
+<b id="evidence"></b>
+<p id="hint"></p>
+<footer><button id="flag">Add to feedback</button><button id="next">Next file →</button></footer>
+</article>
+</div>
+<details><summary id="summary">Feedback draft (0)</summary><ul></ul><p>Private to this page. Refresh to clear. No approval or GitHub action is available.</p></details>
+</main>
+<script>
+const files = [
+  ['src/pricing.ts','No linked criterion','Why did shipping change?',
+   'The plan covers cart storage. This edit also changes the free shipping threshold.',
+   'const freeShipping = 50','const freeShipping = 75',
+   'No acceptance criterion references this file.',
+   'Remove the shipping change or explain why it belongs in this mission.'],
+  ['src/cart.ts','Pending · Task 2.1','Can one shopper see another’s cart?',
+   'The cart survives refreshes, but the storage key is shared by everyone using this browser.',
+   'const cart = []','const cart = readCart("basket")',
+   'Build passed. Account switching remains untested.',
+   'Test signing out and switching accounts. Keep each shopper’s cart separate.'],
+  ['tests/cart.ts','Agent reviewed · Task 1.1','Does a reload keep the item?',
+   'The independent reviewer linked this test to the reload requirement.',
+   'expect(cart.size).toBe(1)','expect(reload().cart.size).toBe(1)',
+   'The reload test passed in the sample run.',
+   'Also check that quantity and variant survive a reload.']
+]
+const $ = selector => document.querySelector(selector)
+let selected = 0, limited = false
+const flagged = new Set()
+function render(){
+  const visible = limited ? [0,1] : [0,1,2]
+  const [path,status,title,why,before,after,evidence,hint] = files[selected]
+  $('#count').textContent = '2 open questions · ' + visible.length + ' files shown'
+  $('#filter').setAttribute('aria-pressed',String(limited))
+  $('#filter').textContent = limited ? 'Show all files' : 'Only open questions'
+  $('nav').replaceChildren(...visible.map(index=>{
+    const button = document.createElement('button')
+    const tag = document.createElement('span')
+    tag.className = index === 2 ? 'tag green' : 'tag'
+    tag.textContent = files[index][1]
+    button.append(tag,files[index][0],flagged.has(index) ? '  • Drafted' : '')
+    button.setAttribute('aria-pressed',String(selected===index))
+    button.onclick = ()=>{selected=index;render();$('nav button[aria-pressed=true]').focus()}
+    return button
+  }))
+  $('#path').textContent = path
+  $('h2').textContent = title
+  $('#why').textContent = why
+  $('del').textContent = '− ' + before
+  $('ins').textContent = '+ ' + after
+  $('#evidence').textContent = evidence
+  $('#hint').textContent = hint
+  $('#flag').textContent = flagged.has(selected) ? 'Remove from feedback' : 'Add to feedback'
+  $('#summary').textContent = 'Feedback draft ('+flagged.size+')'
+  $('ul').replaceChildren(...Array.from(flagged,index=>{
+    const li = document.createElement('li')
+    li.textContent = files[index][0]+' — '+files[index][7]
+    return li
+  }))
+}
+$('#flag').onclick = ()=>{
+  if(flagged.has(selected)) flagged.delete(selected)
+  else flagged.add(selected)
+  $('details').open = flagged.size > 0
+  render()
+}
+$('#filter').onclick = ()=>{limited=!limited;if(limited && selected===2) selected=0;render()}
+$('#next').onclick = ()=>{selected=(selected+1)%(limited?2:3);render()}
+render()
+</script>
+</html>

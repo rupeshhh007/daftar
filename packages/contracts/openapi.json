@@ -4714,6 +4714,77 @@
         "title": "RepositoryResponse",
         "type": "object"
       },
+      "ReviewAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "plan",
+              "criteria",
+              "publication",
+              "input"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "build_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Id"
+          },
+          "criterion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion"
+          },
+          "remaining": {
+            "default": 0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "title",
+          "action"
+        ],
+        "title": "ReviewAction",
+        "type": "object"
+      },
       "ReviewAssessment": {
         "additionalProperties": false,
         "properties": {
@@ -5570,6 +5641,18 @@
             "title": "Id",
             "type": "string"
           },
+          "last_reviewed_build_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reviewed Build Id"
+          },
           "model": {
             "anyOf": [
               {
@@ -5589,6 +5672,18 @@
             "format": "uuid",
             "title": "Plan Id",
             "type": "string"
+          },
+          "previous_build_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Build Id"
           },
           "project_id": {
             "format": "uuid",
@@ -7737,6 +7832,53 @@
           }
         },
         "summary": "Engineering Team",
+        "tags": [
+          "team-builds"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/needs-me": {
+      "get": {
+        "operationId": "needs_me_api_v1_projects__project_id__needs_me_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewAction"
+                  },
+                  "title": "Response Needs Me Api V1 Projects  Project Id  Needs Me Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Needs Me",
         "tags": [
           "team-builds"
         ]
