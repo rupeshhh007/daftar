@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
-import { Code2, ShieldCheck, GitPullRequest, ArrowUpRight, GitBranch, RefreshCw } from "lucide-react";
+import { Code2, ShieldCheck, GitPullRequest, ArrowUpRight, GitBranch, RefreshCw, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { autopilotApi, type AutopilotStatus } from "../api/autopilotClient";
 import { generationDestination } from "../api/providerIdentity";
@@ -40,6 +40,9 @@ export function MissionAutopilot({ planId, repositoryPath, initialView = "checks
   const key = useRef(crypto.randomUUID());
   const scope = useRef(0);
   const readinessId = useId();
+  const generator = generationDestination(status?.provider_id ?? "chatgpt_plan");
+  const reviewer = generationDestination(status?.reviewer_provider_id || status?.provider_id || "chatgpt_plan");
+  const engineers = parallelTasks ? Math.max(1, status?.resources?.engineering_tasks ?? 1) : 1;
   const latest = status?.latest;
   const attempt = latest?.attempts.find(item => item.build_id === selectedBuild) || latest?.attempts[latest.attempts.length - 1];
   const readyForDecision = latest?.state === "REVIEW" && attempt === latest.attempts.at(-1)
@@ -188,20 +191,52 @@ export function MissionAutopilot({ planId, repositoryPath, initialView = "checks
       {attempt && view === "changes" && (attempt.build_state !== "REVIEW" ? null : patch ? <Suspense fallback={<p role="status">Opening changes…</p>}><div className="team-build-diff"><DiffViewer diffText={patch.patch} diffStat={null} /></div></Suspense> : <p role="status">Loading changes…</p>)}
       {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
     </div>
-    {dialog && <StudioDialog label="Start mission autopilot" busy={busy} onClose={() => setDialog(false)}><form className="task-review-form" onSubmit={event => { event.preventDefault(); void start(); }}>
-      <h2>{resumeBuildId ? "Resume retained patch" : "Start autopilot"}</h2><p>Send selected repository source and previous check output to {generationDestination(status?.provider_id)} for changes, and to {generationDestination(status?.reviewer_provider_id || status?.provider_id)} for independent review; {status?.execution_backend === "local_docker" ? "run filtered source/assets and each patch in Docker on this Mac" : "send filtered source/assets and each patch to Vercel"} for isolated checks. Failed checks and uncovered criteria feed the next attempt. {resumeBuildId ? "Your retained patch is checked first, without regenerating it." : "The current patch is checked first when available."} Generation uses the selected account’s allowance; each check is limited to ten minutes. GitHub publishing and browser acceptance remain separate review steps.</p>
-      <div className="attempt-budget" role="group" aria-label="Attempt limit">{[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value} disabled={busy} onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>{value} {value === 1 ? "attempt" : "attempts"}</button>)}</div>
-      {status?.resources && <dl className="mission-resource-plan" aria-label="Mission resource plan">
-        <div><dt>Engineering agents</dt><dd>{parallelTasks ? Math.max(1, status.resources.engineering_tasks) : 1}</dd></div>
-        <div><dt>Concurrent</dt><dd>{parallelTasks ? Math.max(1, status.resources.max_parallel_engineers) : 1}</dd></div>
-        <div><dt>Reviewer</dt><dd>Independent</dd></div>
-        <div><dt>Attempt limit</dt><dd>{budget}</dd></div>
-      </dl>}
-      {status?.resources?.rationale && <p>{status.resources.rationale}</p>}
-      <label className="verification-consent"><input type="checkbox" checked={parallelTasks} disabled={busy} onChange={event => { setParallelTasks(event.target.checked); key.current = crypto.randomUUID(); }} /> Task specialists (up to {status?.resources?.max_parallel_engineers || 2} at once)</label>
-      <p>{resumeBuildId ? "The first attempt reuses saved changes. Engineering requests apply only to later repairs." : parallelTasks ? `Planned engineering requests: ${2 * Math.max(1, status?.resources?.engineering_tasks ?? 1)} per attempt.` : "One engineer handles the plan with two planned generation requests per attempt."} Review and provider retries use additional allowance. Dependencies and shared files run in order.</p>
-      <label className="verification-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> Allow generation and isolated checks</label>
-      {error && <p role="alert">{error}</p>}<div><button type="button" className="studio-button" disabled={busy} onClick={() => setDialog(false)}>Cancel</button><button className="studio-button studio-button-primary" disabled={!consent || busy}>{busy ? "Starting…" : "Start mission"}</button></div>
-    </form></StudioDialog>}
+    {dialog && <StudioDialog label="Start mission autopilot" className="studio-modal launch-modal" busy={busy} onClose={() => setDialog(false)}>
+      <form className="launch-form" onSubmit={event => { event.preventDefault(); void start(); }}>
+        <header>
+          <h2>{resumeBuildId ? "Resume retained patch" : "Start autopilot"}</h2>
+          <button type="button" className="icon-button" aria-label="Close launch settings" disabled={busy} onClick={() => setDialog(false)}><X size={20} /></button>
+        </header>
+        <section className="launch-body" aria-label="Mission settings" tabIndex={0}>
+          <section className="launch-sharing">
+            <h3><ShieldCheck size={18} /> Source access</h3>
+            <p>{generator === reviewer ? `${generator} receives selected source and check output for generation and independent review.` : `Selected source and check output go to ${generator} for generation and ${reviewer} for independent review.`}</p>
+            <p>{status?.execution_backend === "local_docker" ? "Docker on this Mac checks the filtered files and patch." : "Vercel receives filtered files and each patch for isolated checks."} Each check can run for up to 10 minutes.</p>
+            <p>Review browser results and publish to GitHub separately.</p>
+          </section>
+          <fieldset disabled={busy}>
+            <legend>Attempt limit</legend>
+            <div className="attempt-budget" role="group" aria-label="Attempt limit">
+              {[1, 2, 3].map(value => <button type="button" key={value} aria-pressed={budget === value}
+                onClick={() => { setBudget(value); key.current = crypto.randomUUID(); }}>
+                {value} {value === 1 ? "attempt" : "attempts"}
+              </button>)}
+            </div>
+            <p>{resumeBuildId ? "Check the saved patch first, without regenerating it." : "Daftar checks any existing patch first."} {budget === 1 ? "Stop after one attempt." : "Use failed checks and unmet criteria to guide repairs."}</p>
+          </fieldset>
+          <section className="launch-team" aria-label="Engineering team">
+            <label className="verification-consent">
+              <input type="checkbox" checked={parallelTasks} disabled={busy} onChange={event => { setParallelTasks(event.target.checked); key.current = crypto.randomUUID(); }} />
+              Task specialists (up to {status?.resources?.max_parallel_engineers || 2} at once)
+            </label>
+            {status?.resources && <dl className="mission-resource-plan" aria-label="Mission resource plan">
+              <div><dt>Engineering agents</dt><dd>{engineers}</dd></div>
+              <div><dt>Concurrent</dt><dd>{parallelTasks ? Math.max(1, status.resources.max_parallel_engineers) : 1}</dd></div>
+              <div><dt>Reviewer</dt><dd>Independent</dd></div>
+            </dl>}
+            {status?.resources?.rationale && <p>{status.resources.rationale}</p>}
+            <p>{resumeBuildId ? "Only repairs use engineering requests." : parallelTasks ? `Planned engineering requests: ${2 * engineers} per attempt.` : "One engineer handles the plan with two requests per attempt."} Generation, review and retries use your account allowance.</p>
+          </section>
+        </section>
+        <footer>
+          <label className="verification-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} /> Allow generation and isolated checks</label>
+          {error && <p role="alert">{error}</p>}
+          <div>
+            <button type="button" className="studio-button" disabled={busy} onClick={() => setDialog(false)}>Cancel</button>
+            <button type="submit" className="studio-button studio-button-primary" disabled={!consent || busy}>{busy ? "Starting…" : "Start mission"}</button>
+          </div>
+        </footer>
+      </form>
+    </StudioDialog>}
   </section>;
 }

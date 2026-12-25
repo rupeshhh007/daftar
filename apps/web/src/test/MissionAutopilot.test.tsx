@@ -126,6 +126,24 @@ describe("Mission autopilot", () => {
     expect(screen.getByRole("button", { name: /Changes/ })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("discloses both providers and resets consent after closing launch settings", async () => {
+    vi.mocked(autopilotApi.status).mockResolvedValue({
+      ...ready, provider_id: "chatgpt_plan", reviewer_provider_id: "claude_subscription",
+    });
+    render(view());
+    const start = await screen.findByRole("button", { name: "Start" });
+    fireEvent.click(start);
+    const settings = screen.getByRole("region", { name: "Mission settings" });
+    expect(settings).toHaveTextContent("OpenAI (ChatGPT) for generation");
+    expect(settings).toHaveTextContent("Anthropic (Claude) for independent review");
+    expect(settings).toHaveTextContent("Vercel receives filtered files");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close launch settings" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(start);
+    expect(screen.getByRole("button", { name: "Start mission" })).toBeDisabled();
+    expect(autopilotApi.start).not.toHaveBeenCalled();
+  });
   it("names Google and binds the approved destination when using Gemini", async () => {
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, provider_id: "gemini_subscription" });
     render(view());
