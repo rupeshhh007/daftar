@@ -152,3 +152,12 @@ sandbox tokens. The current worker configuration is scoped to one explicit
 only after the owner confirms the destination, then configure repository and
 sandbox access separately before enabling the applicable worker roles. A passing
 pairing test is not evidence of a hosted end-to-end mission.
+
+### Additional Chat workspaces
+
+The API and worker read `DAFTAR_ASSISTANT_WORKSPACE_IDS` as a JSON array of workspace
+UUIDs. It defaults to an empty list. In workspace provider mode each additional
+workspace needs its own verified Manager connection. Chat shares the existing
+queue worker and leaves build, execution and publication permissions unchanged.
+Remove a UUID and restart both processes to withdraw Chat processing for that
+workspace. The primary planning workspace remains included while builds are enabled.

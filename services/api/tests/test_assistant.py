@@ -244,3 +244,69 @@ def test_assistant_enforces_request_limits_before_inference(
     assert result.status_code == 429
     assert result.json()["error"]["code"] == "ASSISTANT_RATE_LIMIT"
     assert not team[-1]["calls"]
+
+
+def test_chat_only_workspace_needs_own_connection_and_explicit_scope(
+    assistant_team: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from daftar_api.config import get_settings
+    from daftar_api.models import (
+        LOCAL_WORKSPACE_ID,
+        AgentProviderAssignment,
+        ProviderConnection,
+        WorkspaceMember,
+    )
+
+    team = assistant_team
+    wid = uuid.UUID(team[3])
+    root = f"/api/v1/workspaces/{wid}/assistant"
+    settings = get_settings()
+    monkeypatch.setattr(settings, "planning_workspace_id", LOCAL_WORKSPACE_ID)
+    assert not team[0].get(root + "/status").json()["configured"]
+    monkeypatch.setattr(settings, "assistant_workspace_ids", frozenset({wid, uuid.uuid4()}))
+    assert not team[0].get(root + "/status").json()["configured"]
+    account = uuid.uuid4()
+    with SessionLocal() as db, db.begin():
+        owner = db.scalar(
+            select(WorkspaceMember.user_id).where(
+                WorkspaceMember.workspace_id == wid, WorkspaceMember.role == "owner"
+            )
+        )
+        assert owner
+        db.add(
+            ProviderConnection(
+                id=account,
+                workspace_id=wid,
+                owner_id=owner,
+                provider_id="chatgpt_plan",
+                label="Fixture",
+                model="fixture",
+                state="CONNECTED",
+                verified_at=datetime.now(UTC),
+            )
+        )
+        db.add(
+            AgentProviderAssignment(
+                workspace_id=wid,
+                role="MANAGER",
+                revision=1,
+                updated_by=owner,
+                provider_policy={
+                    "provider_id": "chatgpt_plan",
+                    "account_id": str(account),
+                    "model": "fixture",
+                },
+            )
+        )
+    worker = AssistantWorker(threading.Event())
+    worker.presence()
+    assert team[0].get(root + "/status").json()["configured"]
+    chat = create(team)
+    assert send(team, chat).status_code == 200
+    monkeypatch.setattr(settings, "assistant_workspace_ids", frozenset())
+    assert not team[0].get(root + "/status").json()["configured"]
+    assert not AssistantWorker(threading.Event()).run_once()
+    monkeypatch.setattr(settings, "assistant_workspace_ids", frozenset({wid}))
+    assert worker.run_once()
+    assert len(team[-1]["calls"]) == 1
+    assert settings.planning_workspace_id == LOCAL_WORKSPACE_ID

@@ -3,6 +3,7 @@ from __future__ import annotations
 from logging.config import fileConfig
 
 from alembic import context
+from alembic.runtime.environment import NameFilterParentNames
 from daftar_api import models  # noqa: F401
 from daftar_api.config import get_settings
 from daftar_api.db import Base
@@ -22,7 +23,7 @@ LANGGRAPH_CHECKPOINT_TABLES = {
 }
 
 
-def include_name(name: str | None, type_: str, parent_names: dict[str, str | None]) -> bool:
+def include_name(name: str | None, type_: str, parent_names: NameFilterParentNames) -> bool:
     """Keep Alembic from treating official LangGraph-owned tables as domain drift."""
     del parent_names
     return not (type_ == "table" and name in LANGGRAPH_CHECKPOINT_TABLES)

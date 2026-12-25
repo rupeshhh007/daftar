@@ -12,7 +12,12 @@ from daftar_api.config import get_settings
 from daftar_api.db import SessionLocal
 from daftar_api.errors import ApiError
 from daftar_api.github_api import project_access
-from daftar_api.models import AssistantConversation, AssistantMessage, BuildWorkerPresence
+from daftar_api.models import (
+    AssistantConversation,
+    AssistantMessage,
+    BuildWorkerPresence,
+    Workspace,
+)
 from daftar_api.provider_accounts import validate_connection
 from daftar_api.schemas import ApiModel
 from daftar_api.team_access import require_member
@@ -42,21 +47,30 @@ class AssistantWorker:
     def __init__(self, stop: threading.Event) -> None:
         self.stop = stop
         self.settings = get_settings()
-        self.workspace_id = self.settings.planning_workspace_id
+        self.workspace_ids = self.settings.chat_workspaces
 
     def presence(self) -> None:
         with SessionLocal() as db, db.begin():
-            statement = insert(BuildWorkerPresence).values(
-                workspace_id=self.workspace_id,
-                last_seen=datetime(1970, 1, 1, tzinfo=UTC),
-                assistant_last_seen=datetime.now(UTC),
-            )
-            db.execute(
-                statement.on_conflict_do_update(
-                    index_elements=[BuildWorkerPresence.workspace_id],
-                    set_={"assistant_last_seen": datetime.now(UTC)},
+            now = datetime.now(UTC)
+            rows = [
+                dict(
+                    workspace_id=wid,
+                    last_seen=datetime(1970, 1, 1, tzinfo=UTC),
+                    assistant_last_seen=now,
                 )
-            )
+                for wid in db.scalars(
+                    select(Workspace.id).where(Workspace.id.in_(self.workspace_ids))
+                )
+            ]
+            if rows:
+                db.execute(
+                    insert(BuildWorkerPresence)
+                    .values(rows)
+                    .on_conflict_do_update(
+                        index_elements=[BuildWorkerPresence.workspace_id],
+                        set_={"assistant_last_seen": now},
+                    )
+                )
 
     def authorize(self, identity: uuid.UUID, lease: uuid.UUID) -> None:
         with SessionLocal() as db:
@@ -64,7 +78,7 @@ class AssistantWorker:
             if not message or message.state != "RUNNING" or message.lease_token != lease:
                 raise ApiError(409, "ASSISTANT_STOPPED", "Response was stopped")
             chat = db.get(AssistantConversation, message.conversation_id)
-            if not chat or chat.workspace_id != self.workspace_id:
+            if not chat or chat.workspace_id not in self.workspace_ids:
                 raise ApiError(404, "ASSISTANT_CHAT_NOT_FOUND", "Chat was not found")
             require_member(db, chat.workspace_id, chat.user_id)
             if chat.provider_policy.get("provider_id") != "chatgpt_plan":
@@ -83,7 +97,7 @@ class AssistantWorker:
                 select(AssistantMessage)
                 .join(AssistantConversation)
                 .where(
-                    AssistantConversation.workspace_id == self.workspace_id,
+                    AssistantConversation.workspace_id.in_(self.workspace_ids),
                     AssistantMessage.state == "RUNNING",
                     AssistantMessage.lease_until < now,
                 )
@@ -96,7 +110,7 @@ class AssistantWorker:
                 select(AssistantMessage)
                 .join(AssistantConversation)
                 .where(
-                    AssistantConversation.workspace_id == self.workspace_id,
+                    AssistantConversation.workspace_id.in_(self.workspace_ids),
                     AssistantMessage.state == "QUEUED",
                 )
                 .order_by(AssistantMessage.created_at, AssistantMessage.id)

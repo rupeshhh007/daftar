@@ -128,6 +128,7 @@ class Settings(BaseSettings):
     ] = "gemini"
     planning_account_id: UUID | None = None
     planning_workspace_id: UUID | None = None
+    assistant_workspace_ids: frozenset[UUID] = frozenset()
     planning_model: str | None = Field(default=None, min_length=1, max_length=200)
     team_builds_enabled: bool = False
     team_execution_enabled: bool = False
@@ -135,6 +136,12 @@ class Settings(BaseSettings):
     execution_vercel_token: SecretStr | None = None
     execution_vercel_team_id: str | None = None
     execution_vercel_project_id: str | None = None
+
+    @property
+    def chat_workspaces(self) -> frozenset[UUID]:
+        if not self.team_builds_enabled or not self.planning_workspace_id:
+            return frozenset()
+        return self.assistant_workspace_ids.union({self.planning_workspace_id})
 
     @model_validator(mode="after")
     def validate_planning_provider(self) -> Settings:

@@ -84,7 +84,7 @@ class AssistantConversationDetail(AssistantConversationResponse):
 
 def chat_policy(db: Session, workspace_id: uuid.UUID) -> dict[str, str]:
     settings = get_settings()
-    if not settings.team_builds_enabled or settings.planning_workspace_id != workspace_id:
+    if workspace_id not in settings.chat_workspaces:
         raise ApiError(
             409, "ASSISTANT_SETUP_REQUIRED", "Connect a ChatGPT account for this workspace"
         )
