@@ -167,7 +167,8 @@ describe("Team accounts", () => {
     expect(
       screen.getByRole("button", { name: "Continue with GitHub" }),
     ).toBeEnabled();
-    expect(screen.getByRole("status")).toHaveTextContent("Retry in 2:00");
+    expect(screen.getByRole("timer")).toHaveTextContent("2:00");
+    expect(screen.getByRole("status")).toHaveTextContent("or continue with GitHub now.");
     first.unmount();
     const second = open();
     expect(

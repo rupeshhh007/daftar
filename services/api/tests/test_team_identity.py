@@ -48,6 +48,32 @@ def test_auth_availability_checks_the_identity_provider(
         assert "private provider details" not in error.value.message
 
 
+@pytest.mark.parametrize("first", ["timeout", 502, 503, 504, 401, 429])
+def test_github_probe_retries_only_transient_failures(
+    identity_settings: None, monkeypatch: pytest.MonkeyPatch, first: int | str
+) -> None:
+    calls = 0
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1 and first == "timeout":
+            raise httpx.ReadTimeout("cold start", request=request)
+        return httpx.Response(int(first) if calls == 1 else 200)
+
+    original = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: original(**kwargs, transport=httpx.MockTransport(handle))
+    )
+    if first in {401, 429}:
+        with pytest.raises(ApiError):
+            team_identity.require_auth_available()
+        assert calls == 1
+    else:
+        team_identity.require_auth_available()
+        assert calls == 2
+
+
 def test_email_code_protocol_keeps_provider_tokens_on_the_server(
     identity_settings: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

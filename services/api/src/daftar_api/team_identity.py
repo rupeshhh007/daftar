@@ -22,16 +22,25 @@ def require_auth_available() -> None:
     error = ApiError(
         503, "AUTH_UNAVAILABLE", "Sign-in is temporarily unavailable. Try again shortly."
     )
-    try:
-        with httpx.Client(timeout=3, follow_redirects=False) as client:
-            response = client.get(
-                f"{settings.supabase_url.rstrip('/')}/auth/v1/health",
-                headers={"apikey": settings.supabase_publishable_key.get_secret_value()},
-            )
-    except httpx.HTTPError as exc:
-        raise error from exc
-    if not response.is_success:
-        raise error
+    # Retry only the read-only probe, never the login request or token exchange.
+    with httpx.Client(timeout=3, follow_redirects=False) as client:
+        for attempt in range(2):
+            try:
+                response = client.get(
+                    f"{settings.supabase_url.rstrip('/')}/auth/v1/health",
+                    headers={"apikey": settings.supabase_publishable_key.get_secret_value()},
+                )
+            except httpx.TransportError as exc:
+                if attempt:
+                    raise error from exc
+                continue
+            except httpx.HTTPError as exc:
+                raise error from exc
+            if response.is_success:
+                return
+            if response.status_code not in {502, 503, 504}:
+                break
+    raise error
 
 
 async def auth_request(

@@ -151,8 +151,11 @@ export function SignInPage({ initialError }: { initialError?: string }) {
           {error && <p role="alert">{error}</p>}
           {remaining > 0 && !sent && (
             <p role="status">
-              Retry in {Math.floor(remaining / 60)}:
-              {String(remaining % 60).padStart(2, "0")}
+              Email sign-in · Retry in{" "}
+              <span role="timer" style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                {`${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}
+              </span>
+              {github && " or continue with GitHub now."}
             </p>
           )}
           {!sent && (
