@@ -12,6 +12,24 @@ See [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md),
 [`docs/team-auth.md`](docs/team-auth.md) and [`docs/free-hosting.md`](docs/free-hosting.md) for the
 verified boundaries. Supervised local Codex Chat/Build remains a separate local-only runtime.
 
+## Technology stack
+
+| Layer | Technologies | Role |
+| --- | --- | --- |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, React Router | Workspace, mission views, and interactive office UI |
+| Office scene | TypeScript, canvas-based office scene, waypoint pathfinding | Agent visualization and movement |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy | Project, mission, runtime, and event APIs |
+| Persistence | PostgreSQL, Alembic | Durable projects, jobs, events, migrations, and leases |
+| Realtime | Server-Sent Events (SSE) | Event subscriptions and cursor-based replay |
+| AI coding runtime | Official Codex app-server, authorized ChatGPT-plan session | Supervised local coding sessions and real diffs |
+| Tooling | pnpm workspaces, uv, Docker Compose, Vitest, pytest, Ruff, mypy | Local development, contracts, and checks |
+
+**Implementation status:** This is an actively developed local-first project, not a hosted general-purpose multi-agent service. Project and mission APIs, SSE, frontend workspace views, and supervised local runtime flows are implemented. Mission planning workers and some plan/approval routes are not yet integrated on `main`; see the status below and [architecture notes](docs/architecture.md).
+
+## Screenshots
+
+[Landing page](docs/screenshots/landing_page.png) · [Workspace dashboard](docs/screenshots/workspace_dashboard.png) · [Living pixel office](docs/screenshots/living_pixel_office.png) · [Mission detail](docs/screenshots/mission_detail.png)
+
 ## Prerequisites
 
 - Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/)
