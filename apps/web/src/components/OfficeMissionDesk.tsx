@@ -57,7 +57,7 @@ export function OfficeMissionDesk({ snapshot, projectId, connected, preview = fa
     : snapshot.pending_approval || failedChecks ? href : `${href}#tasks`;
   const tasks = plan?.tasks.filter(task => !role || task.assignee_role === role) || [];
   const stateLabel = snapshot.pending_approval ? "Plan needs your approval"
-    : ready ? "Ready for your decision"
+    : ready ? "Checks and review passed"
     : latest?.state === "REVIEW" ? "Review pending"
     : latest?.state === "NEEDS_INPUT" ? "Needs your input"
     : latest?.state === "CHECKING" ? "Running checks"

@@ -3400,7 +3400,24 @@ body {
 .criterion-check[aria-checked=true]{background:var(--yellow)}.criterion-check:disabled{cursor:default}.criterion-check:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .criterion-status{display:block;font:600 11px/1.5 Inter,sans-serif;margin-top:5px}.criterion-reviewed{color:#2451a4}.criterion-verified{color:#256245}.criterion-not_addressed{color:#9d253c}
 .task-criterion p{font-size:13px;margin:8px 0}.task-criterion code{font-size:12px;overflow-wrap:anywhere}.criterion-evidence{border-left:3px solid #256245;padding-left:10px}
-.task-review-form{display:grid;gap:16px;max-width:600px;padding:28px}.task-review-form h2{font:600 26px Georgia,serif}.task-review-form textarea{min-height:130px;border:1.5px solid var(--ink);padding:12px;border-radius:8px;background:var(--paper);resize:vertical}.task-review-form>div{display:flex;justify-content:flex-end;gap:12px}
+.studio-modal > .task-review-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: clamp(14px, 4vw, 28px);
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-top: 6px solid var(--pink);
+  border-radius: 6px 16px 6px 6px;
+  box-shadow: 6px 7px 0 var(--ink);
+}
+.studio-modal > .task-review-form > div:last-child,
+.publication-review > div:last-child { flex-wrap: wrap; }
+.task-review-form h2{font:600 26px Georgia,serif}.task-review-form textarea{min-height:130px;border:1.5px solid var(--ink);padding:12px;border-radius:8px;background:var(--paper);resize:vertical}.task-review-form>div{display:flex;justify-content:flex-end;gap:12px}
 
 .verification-panel{margin:1.5rem 0;padding:1.25rem;border:1.5px solid var(--ink);border-radius:12px;background:#f4eed9}
 .verification-panel>header{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.verification-panel h2{font:600 24px Georgia,serif;margin-right:auto}.verification-panel>header>span{font-size:12px;font-weight:600}

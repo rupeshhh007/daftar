@@ -72,6 +72,21 @@ describe("Mission autopilot", () => {
     expect(autopilotApi.start).toHaveBeenCalledWith("plan-1", expect.any(String), 2, "chatgpt_plan", "vercel", true, undefined);
     expect(screen.getByRole("button", { name: "Attempt 1" })).toHaveAttribute("aria-pressed", "true");
   });
+  it("keeps a pending launch response when the window regains focus", async () => {
+    let finish!: (result: Autopilot) => void;
+    vi.mocked(autopilotApi.start).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    render(view());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Allow generation and isolated checks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start mission" }));
+    fireEvent.focus(window);
+    vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: running });
+    await act(async () => finish(running));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(autopilotApi.start).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Generating attempt 1 of 2")).toBeVisible();
+  });
   it("opens the human review surface when the reviewer requests input", async () => {
     const onOpenReview = vi.fn();
     vi.mocked(autopilotApi.status).mockResolvedValue({ ...ready, latest: { ...running, state: "NEEDS_INPUT",
@@ -181,8 +196,8 @@ it("shows the reviewed delivery summary before the owner's final PR decision", a
   expect(await screen.findByRole("region", { name: "Delivery summary" })).toHaveTextContent("Independent fixture review passed");
   expect(screen.queryByText("Escaped the apostrophe while preserving the rendered wording.")).not.toBeInTheDocument();
   expect(screen.getByText("app/page.tsx")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Review draft PR" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Autopilot" }).parentElement).toHaveTextContent("Ready for your decision");
+  expect(screen.getByRole("button", { name: "View GitHub publication" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Autopilot" }).parentElement).toHaveTextContent("Checks and review passed");
   expect(screen.queryByText("Checks passed; ready for human and browser acceptance review")).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Independent review" })).not.toBeInTheDocument();
   expect(screen.getByText("Independent fixture review passed. Retained evidence fixture.")).not.toBeVisible();
@@ -214,7 +229,7 @@ it("lets an owner request another evidence review without bypassing a verdict", 
   render(view());
   fireEvent.click(await screen.findByRole("button", { name: "Review again" }));
   await waitFor(() => expect(retry).toHaveBeenCalledWith("plan-1", "auto-1"));
-  expect(screen.queryByRole("button", { name: "Review draft PR" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "View GitHub publication" })).not.toBeInTheDocument();
 });
 
 it("shows the retained manager allocation and lets the owner reduce the request plan", async () => {

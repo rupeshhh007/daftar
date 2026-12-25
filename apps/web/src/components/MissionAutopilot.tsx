@@ -83,10 +83,12 @@ export function MissionAutopilot({ planId, repositoryPath, initialView = "checks
     return () => { mounted = false; scope.current++; clearTimeout(timer); };
   }, [planId, reload, auth?.workspace?.id]);
   useEffect(() => {
+    // A focus refresh would invalidate the pending launch or discard its error.
+    if (dialog || busy) return;
     const refresh = () => setReload(value => value + 1);
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, []);
+  }, [dialog, busy]);
   useEffect(() => {
     setPatch(null);
     if ((!showPatch && !readyForDecision) || !attempt || attempt.build_state !== "REVIEW") return;
@@ -137,7 +139,7 @@ export function MissionAutopilot({ planId, repositoryPath, initialView = "checks
     } finally { setBusy(false); }
   }
   return <section className={`mission-autopilot${readyForDecision ? " is-ready" : ""}`} aria-label="Mission autopilot">
-    <header><h2>Autopilot</h2><span role="status">{readyForDecision ? "Ready for your decision" : (latest?.phase.startsWith("Reviewer:") ? "Independent review needs input" : latest?.phase.replace("in 1 attempts", "in 1 attempt")) || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
+    <header><h2>Autopilot</h2><span role="status">{readyForDecision ? "Checks and review passed" : (latest?.phase.startsWith("Reviewer:") ? "Independent review needs input" : latest?.phase.replace("in 1 attempts", "in 1 attempt")) || (status ? status.configured ? status.worker_online ? "Ready" : "Worker offline" : "Setup required" : "Loading…")}</span>
       {owner && (active(latest?.state) ? <button className="studio-button" disabled={busy} onClick={() => void stop()}>Stop</button> : <><button className="studio-button studio-button-primary" aria-describedby={!attempt ? readinessId : undefined} disabled={!status?.configured || !status.worker_online || busy} onClick={() => prepareStart()}>{latest ? "Run again" : "Start"}</button>{status?.retained_build && <button className="studio-button" disabled={!status.configured || !status.worker_online || busy} onClick={() => prepareStart(status.retained_build!.id)}>Use retained patch</button>}</>)}
     </header>
     {error && <p role="alert">{error} <button className="studio-button" onClick={() => setReload(value => value + 1)}>Refresh mission</button></p>}
@@ -151,12 +153,12 @@ export function MissionAutopilot({ planId, repositoryPath, initialView = "checks
       <p>{reviewLead}</p>
       {reviewLead !== reviewSummary && <details className="mission-review-details"><summary>Review details</summary><p>{reviewSummary}</p></details>}
       <ul>{patch.changes.map(change => <li key={change.path}><code>{change.path}</code></li>)}</ul>
-      {owner && view !== "publish" && <button className="studio-button studio-button-primary" onClick={() => setView("publish")}>Review draft PR <ArrowUpRight size={16} /></button>}
+      {owner && view !== "publish" && <button className="studio-button studio-button-primary" onClick={() => setView("publish")}>View GitHub publication <ArrowUpRight size={16} /></button>}
     </section>}
     {attempt && <div className="mission-stagebar" role="group" aria-label="Work sections">
       <button aria-pressed={view === "changes"} onClick={() => setView("changes")}><Code2 size={22} /><strong>Changes</strong><span>{attempt ? attempt.build_state === "REVIEW" ? "Ready" : attempt.build_state.toLowerCase() : "Pending"}</span></button>
       <button aria-pressed={view === "checks"} onClick={() => setView("checks")}><ShieldCheck size={22} /><strong>Checks</strong><span>{attempt?.verification_state?.toLowerCase() || "Pending"}</span></button>
-      <button aria-pressed={view === "publish"} onClick={() => setView("publish")}><GitPullRequest size={22} /><strong>Publish</strong><span>{readyForDecision ? "Owner decision" : "Draft PR"}</span></button>
+      <button aria-pressed={view === "publish"} onClick={() => setView("publish")}><GitPullRequest size={22} /><strong>Publish</strong><span>Draft PR</span></button>
     </div>}
     {attempt?.review && !readyForDecision && <section className="verification-panel" aria-label="Independent review">
       <header><h2>Reviewer</h2><span role="status">{attempt.review.state === "COMPLETED" ? attempt.review.assessment?.verdict.replaceAll("_", " ").toLowerCase() : attempt.review.state.toLowerCase()}</span></header>

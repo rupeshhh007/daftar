@@ -96,6 +96,7 @@ it("requires successful checks and a completed passing review before the final d
   vi.mocked(autopilotApi.status).mockResolvedValue({ ...status, latest: { ...latest, attempts: [{ ...latest.attempts[0], verification_state: "PASSED" }] } });
   render(desk({ snapshot }));
   expect(await screen.findByRole("link", { name: /Review changes/ })).toHaveAttribute("href", `/app/projects/project/missions/${FIXTURE_RUN_SNAPSHOT.run.id}?work=changes`);
+  expect(screen.getByText("Checks and review passed")).toBeVisible();
 });
 it("links waiting human input directly to the mission Review tab", async () => {
   vi.mocked(autopilotApi.status).mockResolvedValue({ ...status, latest: {
