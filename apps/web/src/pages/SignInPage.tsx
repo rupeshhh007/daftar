@@ -25,6 +25,8 @@ export function SignInPage({ initialError }: { initialError?: string }) {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState<false | "github" | "email">(false);
   const [error, setError] = useState<string | null>(initialError || null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [github, setGithub] = useState(false);
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
@@ -43,12 +45,12 @@ export function SignInPage({ initialError }: { initialError?: string }) {
         if (active) setGithub(options.github);
       })
       .catch(() => {
-        /* Email sign-in remains available. */
+        if (active) setOptionsFailed(true);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [optionsAttempt]);
   async function signInWithGithub() {
     if (busy) return;
     setBusy("github");
@@ -122,6 +124,15 @@ export function SignInPage({ initialError }: { initialError?: string }) {
           daftar.
         </a>
         <h1>{sent ? "Check your email" : "Sign in"}</h1>
+        {optionsFailed && (
+          <div>
+            <p role="alert">Couldn’t load GitHub sign-in.</p>
+            <button type="button" className="studio-button" onClick={() => {
+              setOptionsFailed(false);
+              setOptionsAttempt(n => n + 1);
+            }}>Retry sign-in options</button>
+          </div>
+        )}
         {github && (
           <button
             type="button"

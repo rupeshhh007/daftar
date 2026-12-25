@@ -34,3 +34,40 @@ it("does not install an old project's mission response after switching projects"
   expect(state.setSnapshot).not.toHaveBeenCalled();
   expect(screen.getByRole("textbox", { name: "Mission request" })).toHaveValue("");
 });
+
+it("adding a reference never submits the mission and the saved request includes the path", async () => {
+  const create = vi.spyOn(api, "createRun").mockResolvedValue(FIXTURE_RUN_SNAPSHOT);
+  render(<MissionComposer />);
+  fireEvent.change(screen.getByLabelText("Mission request"), { target: { value: "Fix keyboard focus" } });
+  fireEvent.click(screen.getByText("Reference paths"));
+  fireEvent.change(screen.getByPlaceholderText(/services\/api/), { target: { value: "src/nav.ts" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect(create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send Mission" }));
+  await waitFor(() => expect(state.setSnapshot).toHaveBeenCalledOnce());
+  expect(create.mock.calls[0][1].request_text).toContain("- src/nav.ts");
+});
+
+it("protects a pending submission and keeps a readable title without splitting emoji", async () => {
+  const create = vi.spyOn(api, "createRun").mockImplementation(() => new Promise(() => {}));
+  render(<MissionComposer />);
+  const input = screen.getByLabelText("Mission request");
+  const prompt = "A".repeat(47) + "🚀 Improve mobile navigation";
+  fireEvent.change(input, { target: { value: prompt } });
+  fireEvent.click(screen.getByRole("button", { name: "Send Mission" }));
+  expect(create.mock.calls[0][1].title).toBe(prompt);
+  expect(input).toBeDisabled();
+  expect(screen.getByText("Reference paths").closest("button")).toBeDisabled();
+});
+
+it("retains requests that exceed the server limit without sending", async () => {
+  const create = vi.spyOn(api, "createRun").mockResolvedValue(FIXTURE_RUN_SNAPSHOT);
+  render(<MissionComposer />);
+  const input = screen.getByLabelText("Mission request");
+  fireEvent.change(input, { target: { value: "x".repeat(20001) } });
+  fireEvent.click(screen.getByRole("button", { name: "Send Mission" }));
+  expect(create).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent("20,000");
+  expect(input).toHaveValue("x".repeat(20001));
+});

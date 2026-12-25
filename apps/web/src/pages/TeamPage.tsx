@@ -163,7 +163,12 @@ export function TeamPage() {
   const request = useRef(0);
   const reads = useRef(0);
   const [reload, setReload] = useState(0);
-  const [tab, setTab] = useState<"people" | "connections" | "chat">("people");
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const tab = hash === "#connections" ? "connections" : hash === "#chat" ? "chat" : "people";
+  function setTab(next: "chat" | "connections" | "people") {
+    navigate({ hash: next === "people" ? "" : "#" + next }, { replace: true });
+  }
   const [confirmation, setConfirmation] = useState<{ kind: "remove" | "revoke" | "leave"; id: string; name: string } | null>(null);
   const workspaceId = workspace?.id;
   const detail = loadedDetail?.workspace.id === workspaceId ? loadedDetail : null;

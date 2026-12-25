@@ -4,10 +4,10 @@ import { OfficeProvider, useOffice } from "../context/OfficeContext";
 import { api } from "../api/client";
 import { FIXTURE_AGENTS, FIXTURE_RUN_SNAPSHOT } from "../fixtures/contractFixtures";
 import type { EventEnvelope, RunSnapshotResponse } from "../types";
-import { OfficeEventAdapter } from "@daftar/office-scene";
+import { OfficeEventAdapter } from "@daftar/office-scene/adapter";
 
 const subscription = vi.hoisted(() => ({ onEvent: null as null | ((event: EventEnvelope) => void), connect: vi.fn(), disconnect: vi.fn(), cursors: [] as number[] }));
-vi.mock("@daftar/office-scene", () => ({
+vi.mock("@daftar/office-scene/adapter", () => ({
   OfficeEventAdapter: { reconcileFromSnapshot: vi.fn(() => ({})), applyEvent: vi.fn(() => ({})) },
 }));
 vi.mock("../context/ProjectContext", () => {

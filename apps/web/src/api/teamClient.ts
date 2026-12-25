@@ -63,7 +63,7 @@ export async function teamRequest<T>(
       const retry = Number(response.headers.get("Retry-After"));
       throw new TeamRequestError(
         payload?.error?.message || "The request failed. Try again.",
-        payload?.error?.code || "REQUEST_FAILED",
+        payload?.error?.code || (response.status >= 500 ? "SERVICE_UNAVAILABLE" : "REQUEST_FAILED"),
         response.status === 429
           ? Number.isFinite(retry) && retry > 0
             ? Math.min(retry, 3600)

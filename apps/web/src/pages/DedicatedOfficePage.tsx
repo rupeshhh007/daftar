@@ -11,9 +11,10 @@ import {
   Target,
 } from "lucide-react";
 import {
-  OfficeCanvas,
   OfficeEventAdapter,
   DEFAULT_STATION_COORDINATES,
+} from "@daftar/office-scene/adapter";
+import {
   type OfficeCanvasHandle,
   type AgentVisualStateMap,
 } from "@daftar/office-scene";
@@ -30,6 +31,10 @@ import { useProjects } from "../context/ProjectContext";
 import type { AgentStatus } from "../types";
 
 type DemoScenario = "idle" | "engineer" | "approval" | "walk";
+
+const OfficeCanvas = React.lazy(() =>
+  import("@daftar/office-scene").then(module => ({ default: module.OfficeCanvas })),
+);
 
 const activityLabels: Record<string, string> = {
   awaiting_approval: "Awaiting approval", outlining: "Outlining plan",
@@ -392,9 +397,11 @@ export const DedicatedOfficePage: React.FC = () => {
           <div className="office-stage workroom-stage">
             <div className="office-room-tab"><span>Office</span><span>{replay ? `Replay · #${seq}` : previewMode ? "Sample" : `${isConnected ? activeAgentCount : 0} working`}</span></div>
             {!previewMode && !isBackendAvailable && !isLoading && <div className="office-disconnected" role="status">Office disconnected <button type="button" onClick={enablePreviewMode}>Explore sample</button></div>}
+            <React.Suspense fallback={<p className="p-6">Loading office artwork…</p>}>
             <OfficeCanvas ref={canvasRef} agents={sceneAgents} selectedAgentId={selectedAgentId}
               onSelectAgent={focusAgent} onCameraChange={setCameraState} onAgentPositionsChange={setLivePositions}
               reducedMotion={replay || reducedMotion || (!previewMode && !isConnected)} isApprovalPending={replay ? replayApproval : scenarioApproval ?? isApprovalPending} className="w-full h-full" />
+            </React.Suspense>
 
           </div>
           <section className="office-people-dock" aria-label="Office team">

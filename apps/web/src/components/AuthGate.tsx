@@ -6,7 +6,7 @@ import { CreateWorkspacePage, JoinWorkspacePage } from "../pages/TeamPage";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   if (!auth?.enabled || (!pathname.startsWith("/app") && pathname !== "/join"))
     return <>{children}</>;
   if (auth.loading)
@@ -24,6 +24,16 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <button className="studio-button" onClick={() => void auth.refresh()}>
             Retry
           </button>
+        </section>
+      </main>
+    );
+  if (pathname === "/join" && !/^#[A-Za-z0-9_-]{32,100}$/.test(hash))
+    return (
+      <main className="team-entry">
+        <section className="team-entry-paper">
+          <h1>Invitation unavailable</h1>
+          <p role="alert">This invitation link is incomplete. Ask your teammate for a new link.</p>
+          <a className="studio-button" href="/app">Open Daftar</a>
         </section>
       </main>
     );

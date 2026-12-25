@@ -21,6 +21,11 @@ describe("Workspace ChatGPT assistant", () => {
     vi.spyOn(assistantApi, "create").mockResolvedValue(chat);
     vi.spyOn(assistantApi, "get").mockResolvedValue({ ...chat, messages: [user, answer] });
   });
+  it("links an unconfigured assistant directly to Connections", async () => {
+    vi.mocked(assistantApi.status).mockResolvedValue({ configured:false, worker_online:false, provider:"chatgpt_plan", model:"fixture-model" });
+    open();
+    expect(await screen.findByRole("link", { name:"Connections" })).toHaveAttribute("href", "/app/team#connections");
+  });
   it("renders real responses as formatted Markdown and never launches a mission on navigation", async () => {
     const create = vi.spyOn(api, "createRun");
     const runtime = vi.spyOn(runtimeApi, "ensureSession");

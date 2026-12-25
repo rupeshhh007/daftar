@@ -17,6 +17,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@daftar/contracts": ["../../packages/contracts/src/schema.ts"],
+      "@daftar/office-scene/adapter": ["../../packages/office-scene/src/adapter/OfficeEventAdapter.ts"],
       "@daftar/office-scene": ["../../packages/office-scene/src/index.ts"]
     }
   },

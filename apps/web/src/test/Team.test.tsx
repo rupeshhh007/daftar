@@ -79,10 +79,10 @@ describe("Team accounts", () => {
     expect(teamHeaders()).toEqual({});
   });
 
-  it("recovers a temporary network loss without signing in or clicking Retry", async () => {
+  it.each([new TypeError("Failed to fetch"), new TeamRequestError("Waking up", "SERVICE_UNAVAILABLE", null)])("recovers a temporary outage without signing in or clicking Retry (%s)", async (failure) => {
     vi.useFakeTimers();
     try {
-      vi.mocked(teamApi.session).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      vi.mocked(teamApi.session).mockRejectedValueOnce(failure);
       open();
       await act(async () => { await Promise.resolve(); });
       expect(screen.getByText("Connection unavailable.")).toBeVisible();
@@ -113,6 +113,21 @@ describe("Team accounts", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Sign-in couldn’t finish. Please try signing in again.",
     );
+  });
+
+  it("stops incomplete invitations before requesting a sign-in email", async () => {
+    vi.mocked(teamApi.session).mockResolvedValue({ mode:"hosted", user:null, workspaces:[] });
+    open(undefined, "/join#short");
+    expect(await screen.findByRole("alert")).toHaveTextContent("incomplete");
+    expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
+  it("lets a visitor retry unavailable sign-in options", async () => {
+    vi.mocked(teamApi.session).mockResolvedValue({ mode:"hosted", user:null, workspaces:[] });
+    vi.mocked(teamApi.signInOptions).mockRejectedValueOnce(new Error()).mockResolvedValue({ github:true });
+    open();
+    fireEvent.click(await screen.findByRole("button", {name:"Retry sign-in options"}));
+    expect(await screen.findByText("Continue with GitHub")).toBeVisible();
   });
 
   it("uses the supported auth destination when signing in from a deep Office URL", async () => {

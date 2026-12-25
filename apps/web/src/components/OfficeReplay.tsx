@@ -1,5 +1,5 @@
 import { History, ChevronLeft, ChevronRight } from "lucide-react";
-import { OfficeEventAdapter } from "@daftar/office-scene";
+import { OfficeEventAdapter } from "@daftar/office-scene/adapter";
 import type { EventEnvelope, AgentResponse } from "../types";
 import "./review.css";
 

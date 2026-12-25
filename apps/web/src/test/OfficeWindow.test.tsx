@@ -17,7 +17,7 @@ beforeEach(() => { vi.restoreAllMocks(); projectState.wrongProject = false; proj
 function page(query = "") { return <MemoryRouter initialEntries={[`/app/projects/${FIXTURE_PROJECT.id}/office${query}`]}><Routes><Route path="/app/projects/:projectId/office" element={<DedicatedOfficePage />} /></Routes></MemoryRouter>; }
 function open(query = "") { return render(page(query)); }
 
-it("loads the project from a direct Office link before displaying its room or following a mission", () => {
+it("loads the project from a direct Office link before displaying its room or following a mission", async () => {
   projectState.wrongProject = true;
   const view = open("?runId=pinned-mission");
   expect(projectState.select).toHaveBeenCalledWith(FIXTURE_PROJECT.id);
@@ -28,7 +28,7 @@ it("loads the project from a direct Office link before displaying its room or fo
   projectState.wrongProject = false;
   view.rerender(page("?runId=pinned-mission"));
   expect(screen.getByRole("heading", { name: FIXTURE_PROJECT.name })).toBeVisible();
-  expect(screen.getByText("Room fixture")).toBeInTheDocument();
+  expect(await screen.findByText("Room fixture")).toBeInTheDocument();
   expect(projectState.selectRun).toHaveBeenCalledWith("pinned-mission");
 });
 

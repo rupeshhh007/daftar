@@ -11,6 +11,7 @@ import {
   sessionExpired,
   setTeamCredentials,
   teamApi,
+  TeamRequestError,
   type AuthSession,
   type TeamWorkspace,
 } from "../api/teamClient";
@@ -95,7 +96,8 @@ export function AuthProvider({
       if (requestVersion !== version.current) return;
       setTeamCredentials(null, null);
       setSession(null);
-      setConnectionLost(cause instanceof TypeError);
+      setConnectionLost(cause instanceof TypeError ||
+        (cause instanceof TeamRequestError && cause.code === "SERVICE_UNAVAILABLE"));
       setError(
         cause instanceof Error ? cause.message : "Couldn’t reach sign-in.",
       );

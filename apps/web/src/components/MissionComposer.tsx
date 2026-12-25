@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Send, Paperclip, AlertCircle, X, FileText } from "lucide-react";
+import { StudioDialog } from "./StudioDialog";
 import { api, ApiClientError } from "../api/client";
 import { useOffice } from "../context/OfficeContext";
 import { useProjects } from "../context/ProjectContext";
@@ -62,6 +63,17 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
           ? `${prompt.trim()}\n\nReferenced Context Files:\n${attachedFiles.map((f) => `- ${f}`).join("\n")}`
           : prompt.trim();
 
+      if (Array.from(requestText).length > 20_000) {
+        setErrorMessage("Shorten the mission to 20,000 characters including reference paths.");
+        return;
+      }
+      const words = prompt.trim().replace(/\s+/g, " ");
+      const characters = Array.from(words);
+      const prefix = characters.slice(0, 119).join("");
+      const title = characters.length <= 120
+        ? words
+        : (prefix.replace(/\s+\S*$/, "") || prefix) + "…";
+
       if (previewMode) {
         const runId = crypto.randomUUID();
         const mockSnapshot = {
@@ -69,23 +81,20 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
           run: {
             ...FIXTURE_RUN_SNAPSHOT.run,
             id: runId,
-            title: prompt.slice(0, 48),
+            title,
             request_text: requestText,
             state: "PLANNING" as const,
           },
         };
         setSnapshot(mockSnapshot);
         setActiveRunId(runId);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(`daftar_active_run_${currentProject.id}`, runId);
-        }
         setPrompt("");
         setAttachedFiles([]);
         onMissionCreated?.(runId);
         return;
       }
 
-      const body = { request_text: requestText, title: prompt.slice(0, 48) };
+      const body = { request_text: requestText, title };
       const fingerprint = JSON.stringify(body);
       if (!pending.current || pending.current.body !== fingerprint) pending.current = { body: fingerprint, key: crypto.randomUUID() };
       const snapshot = await api.createRun(
@@ -152,6 +161,7 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
             id="mission-prompt"
             aria-label="Mission request"
             rows={3}
+            disabled={isSubmitting}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Describe the task…"
@@ -179,6 +189,8 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
                   <span className="truncate max-w-[200px]">{file}</span>
                   <button
                     type="button"
+                    disabled={isSubmitting}
+                    aria-label={`Remove ${file}`}
                     onClick={() => handleRemoveFile(file)}
                     className="hover:text-red-500 ml-0.5"
                   >
@@ -200,6 +212,7 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => setShowAttachModal(true)}
                 className={`px-2.5 py-1 text-xs font-mono rounded-lg flex items-center gap-1.5 transition-colors border ${
                   isPaper
@@ -230,82 +243,6 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
           </div>
         </div>
 
-        {/* Real File Attachment Dialog Modal */}
-        {showAttachModal && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-studio-paper border border-studio-line rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
-              <div className="flex items-center justify-between pb-2 border-b border-studio-line">
-                <div className="flex items-center gap-2">
-                  <Paperclip className="w-4 h-4 text-studio-blue" />
-                  <h4 className="font-bold text-sm text-studio-ink">
-                    Reference Repository Paths
-                  </h4>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAttachModal(false)}
-                  className="text-studio-muted hover:text-studio-ink"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <p className="text-xs text-studio-muted leading-relaxed">
-                Specify workspace file paths or architectural specs to reference
-                in this mission. Paths are appended as context references to the
-                prompt. Autonomous AST ingestion arrives in Milestone 1B.2.
-              </p>
-
-              <form onSubmit={handleAddFile} className="flex gap-2">
-                <input
-                  type="text"
-                  value={newFilePath}
-                  onChange={(e) => setNewFilePath(e.target.value)}
-                  placeholder="e.g. services/api/auth.py or docs/spec.md"
-                  className="flex-1 bg-studio-paper border border-studio-line rounded-md px-3 py-1.5 text-xs text-studio-ink focus:outline-none focus:border-studio-blue"
-                />
-                <button
-                  type="submit"
-                  disabled={!newFilePath.trim()}
-                  className="btn-neo bg-studio-yellow text-studio-muted text-xs px-3 py-1.5 font-bold uppercase rounded-md"
-                >
-                  Add
-                </button>
-              </form>
-
-              {attachedFiles.length > 0 && (
-                <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                  {attachedFiles.map((f) => (
-                    <div
-                      key={f}
-                      className="flex items-center justify-between p-2 bg-studio-paper border border-studio-line rounded text-xs font-mono text-studio-ink"
-                    >
-                      <span className="truncate">{f}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFile(f)}
-                        className="text-red-700 hover:text-red-700"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAttachModal(false)}
-                  className="btn-neo bg-white text-studio-muted text-xs px-4 py-1.5 font-bold uppercase rounded-md"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Phase B Notice */}
         {phaseBNotice && (
           <div className="p-3 border border-amber-800/60 bg-amber-50/20 rounded text-xs text-amber-700 space-y-2">
@@ -313,12 +250,10 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
               <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold text-amber-700">
-                  Phase B Milestone Boundary
+                  Mission service unavailable
                 </p>
                 <p className="text-[11px] text-amber-700/90 mt-0.5 leading-relaxed">
-                  Mission queues and event streaming are persisted via
-                  PostgreSQL (Milestone 1B.1). Autonomous background agent
-                  execution workers connect in Milestone 1B.2.
+                  Your request was not submitted. Try again when the service is available.
                 </p>
               </div>
             </div>
@@ -327,18 +262,94 @@ export const MissionComposer: React.FC<MissionComposerProps> = ({
               onClick={enablePreviewMode}
               className="btn-neo bg-amber-400 text-black text-xs px-3 py-1 font-mono uppercase"
             >
-              Preview with Sample Fixtures
+              Explore sample data
             </button>
           </div>
         )}
 
         {errorMessage && (
-          <div className="p-3 border border-red-800/60 bg-red-50/20 rounded text-xs text-red-700 flex items-center gap-2">
+          <div role="alert" className="p-3 border border-red-800/60 bg-red-50/20 rounded text-xs text-red-700 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
       </form>
+      {showAttachModal && (
+        <StudioDialog label="Reference repository paths" onClose={() => setShowAttachModal(false)}>
+          <div className="bg-studio-paper border border-studio-line rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between pb-2 border-b border-studio-line">
+              <div className="flex items-center gap-2">
+                <Paperclip className="w-4 h-4 text-studio-blue" />
+                <h4 className="font-bold text-sm text-studio-ink">
+                  Reference Repository Paths
+                </h4>
+              </div>
+              <button
+                type="button"
+                aria-label="Close references"
+                onClick={() => setShowAttachModal(false)}
+                className="text-studio-muted hover:text-studio-ink"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-studio-muted leading-relaxed">
+              Add paths relative to your repository. Only the paths are included
+              in the request. This does not upload file contents.
+            </p>
+
+            <form onSubmit={handleAddFile} className="flex gap-2">
+              <input
+                type="text"
+                aria-label="Repository path"
+                value={newFilePath}
+                onChange={(e) => setNewFilePath(e.target.value)}
+                placeholder="e.g. services/api/auth.py or docs/spec.md"
+                className="min-w-0 flex-1 bg-studio-paper border border-studio-line rounded-md px-3 py-1.5 text-xs text-studio-ink focus:outline-none focus:border-studio-blue"
+              />
+              <button
+                type="submit"
+                disabled={!newFilePath.trim()}
+                className="btn-neo bg-studio-yellow text-studio-muted text-xs px-3 py-1.5 font-bold uppercase rounded-md"
+              >
+                Add
+              </button>
+            </form>
+
+            {attachedFiles.length > 0 && (
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                {attachedFiles.map((f) => (
+                  <div
+                    key={f}
+                    className="flex items-center justify-between p-2 bg-studio-paper border border-studio-line rounded text-xs font-mono text-studio-ink"
+                  >
+                    <span className="truncate">{f}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${f}`}
+                      onClick={() => handleRemoveFile(f)}
+                      className="text-red-700 hover:text-red-700"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setShowAttachModal(false)}
+                className="btn-neo bg-white text-studio-muted text-xs px-4 py-1.5 font-bold uppercase rounded-md"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </StudioDialog>
+      )}
     </div>
   );
 };

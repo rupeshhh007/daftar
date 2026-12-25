@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { OfficeEventAdapter } from "@daftar/office-scene/adapter";
 import {
-  OfficeEventAdapter,
   type AgentVisualState,
   type AgentVisualStateMap,
   type CameraState,

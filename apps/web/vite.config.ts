@@ -8,6 +8,7 @@ export default defineConfig({
     alias: {
       "@": path.resolve(__dirname, "./src"),
       "@daftar/contracts": path.resolve(__dirname, "../../packages/contracts/src/schema.ts"),
+      "@daftar/office-scene/adapter": path.resolve(__dirname, "../../packages/office-scene/src/adapter/OfficeEventAdapter.ts"),
       "@daftar/office-scene": path.resolve(__dirname, "../../packages/office-scene/src/index.ts"),
     },
   },
