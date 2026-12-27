@@ -1,26 +1,33 @@
 # Daftar · दफ़्तर
 
-Daftar is a workspace for reviewing AI-generated code changes. Connect a GitHub repository, describe a task, and follow the proposed change from a versioned plan to a draft pull request.
+**A shared engineering workspace where people and AI agents build software together.**
+
+Describe a feature in plain language. Daftar turns it into a mission with a plan, tasks and acceptance criteria. Your team can revise the plan, follow the agents as they work, inspect the code and decide what reaches GitHub.
 
 [**Open Daftar ↗**](https://daftar-team.onrender.com/) · [Local setup](docs/development.md) · [Architecture](docs/architecture.md) · [Event delivery](docs/events.md)
 
-![Rehearsal comparing two mobile layouts with a failed horizontal fit check](docs/screenshots/showcase/rehearsal.png)
+![Daftar project dashboard showing a pending plan, mission progress and project navigation](docs/screenshots/showcase/workspace.png)
 
-*Rehearsal running locally with a sample storefront. The screenshots below also use sample data.*
+*The Habit Tracker sample project. The dashboard puts the decision waiting for you above the work already in progress.*
 
-## Review a change
+## From a feature request to a pull request
 
-1. **Plan.** Write a mission and review the proposed tasks and acceptance criteria. Request changes or approve a specific version.
-2. **Build.** Authorize a run against a pinned repository revision. Inspect the resulting patch, command output and independent review.
-3. **Rehearse.** Open **Checks → Open Rehearsal** on a build with browser captures. Switch between widths, compare attempts and copy failed checks into repair notes.
-4. **Publish.** The workspace owner can authorize a GitHub draft PR separately. Approving the plan alone never publishes code.
+Imagine asking your team to **let people log habits offline and sync when they reconnect**. The tricky part is keeping track of what everyone agreed to, who owns each task and whether the implementation meets that agreement.
 
-On supported projects, Chromium captures the root page at **390, 768 and 1440 px** with external services blocked. Rehearsal pairs captures from matching widths across attempts. A first attempt shows a single capture. Older runs may lack per-width results. These are saved screenshots, not a live production session.
+1. **Start a project.** Connect a GitHub repository, invite teammates and select the files relevant to the mission.
+2. **Agree on a plan.** Review the proposed tasks and acceptance criteria. Ask for a revision if the plan misses an edge case, such as logging the same habit twice. Daftar keeps earlier versions.
+3. **Coordinate the work.** Assign tasks to teammates, discuss details in context and authorize agents to work against a pinned repository revision. Follow progress in the activity timeline or open the pixel-art Office in a separate window.
+4. **Check the implementation.** Inspect the patch, isolated test runs and independent review. Autopilot can retry within an attempt limit. For supported web projects, Rehearsal compares saved Chromium screenshots across attempts.
+5. **Decide what to publish.** The workspace owner can open a draft pull request for the reviewed patch. Plan approval and publication are separate decisions.
 
-| Project dashboard | Live Office |
+| Mission planning | Live Office |
 | --- | --- |
-| [![Habit Tracker dashboard with a plan awaiting approval](docs/screenshots/showcase/workspace.png)](docs/screenshots/showcase/workspace.png) | [![Office preview with agent desks and assigned tasks](docs/screenshots/showcase/office.png)](docs/screenshots/showcase/office.png) |
-| Review a plan and track missions. | Follow the same project state in a separate window. |
+| [![Sample mission with plan version and approval controls](docs/screenshots/showcase/mission.png)](docs/screenshots/showcase/mission.png) | [![Sample office with agent desks and assigned tasks](docs/screenshots/showcase/office.png)](docs/screenshots/showcase/office.png) |
+| Review a specific plan version, its tasks and activity. | See who is working on what using the same persisted project state. |
+
+## Working with Daftar
+
+**Projects** keep repository context, team membership and mission history together. **Chat** lets you discuss questions with a connected provider. For hands-on coding, **Build** supports supervised local Codex sessions in isolated Git worktrees. See the [runtime guide](docs/subscription-runtime.md) for setup and access requirements.
 
 ## How it works
 
