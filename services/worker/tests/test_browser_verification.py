@@ -119,12 +119,22 @@ def test_browser_runtime_only_selects_supported_local_preview_commands() -> None
 
 def test_browser_report_rejects_missing_or_unbounded_viewports() -> None:
     rows = [
-        {"label": label, "width": width, "height": 2000}
+        {
+            "label": label,
+            "width": width,
+            "status": 200,
+            "overflow": False,
+            "errors": [],
+            "height": 2000,
+        }
         for label, width in [("Mobile", 390), ("Tablet", 768), ("Desktop", 1440)]
     ]
     assert len(validate_report(json.dumps(rows).encode())) == 3
     for broken in [
         rows[:2],
+        [{**row, "status": "200"} for row in rows],
+        [{**row, "overflow": 1} for row in rows],
+        [{**row, "errors": "none"} for row in rows],
         [{**row, "height": 20001} for row in rows],
         [{**row, "label": "unknown"} for row in rows],
     ]:

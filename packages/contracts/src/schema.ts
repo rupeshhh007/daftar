@@ -4022,6 +4022,8 @@ export interface components {
              * @default
              */
             log: string;
+            /** Viewports */
+            viewports?: components["schemas"]["ViewportResult"][];
         };
         /** VerificationCreate */
         VerificationCreate: {
@@ -4122,6 +4124,20 @@ export interface components {
             code: string;
             /** Email */
             email: string;
+        };
+        /** ViewportResult */
+        ViewportResult: {
+            /** Error Count */
+            error_count: number;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "Mobile" | "Tablet" | "Desktop";
+            /** Overflow */
+            overflow: boolean;
+            /** Status */
+            status: number;
         };
         /** WorkspaceChatMessagePage */
         WorkspaceChatMessagePage: {

@@ -16,7 +16,15 @@ class VerificationCreate(ApiModel):
     execution_backend: Literal["vercel", "local_docker"] = "vercel"
 
 
+class ViewportResult(ApiModel):
+    label: Literal["Mobile", "Tablet", "Desktop"]
+    status: int = Field(ge=0, le=599)
+    overflow: bool
+    error_count: int = Field(ge=0)
+
+
 class VerificationCheck(ApiModel):
+    viewports: list[ViewportResult] = Field(default_factory=list, max_length=3)
     label: str
     command: list[str]
     command_id: str | None = None

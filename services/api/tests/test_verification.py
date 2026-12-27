@@ -138,7 +138,14 @@ def test_browser_interactions_retain_criterion_bound_evidence_and_gate_success(
             if path == "report.json":
                 return json.dumps(
                     [
-                        {"label": label, "width": width, "height": 900}
+                        {
+                            "label": label,
+                            "width": width,
+                            "status": 200,
+                            "overflow": False,
+                            "errors": [],
+                            "height": 900,
+                        }
                         for label, width in [("Mobile", 390), ("Tablet", 768), ("Desktop", 1440)]
                     ]
                 ).encode()
@@ -167,6 +174,12 @@ def test_browser_interactions_retain_criterion_bound_evidence_and_gate_success(
     browser = next(check for check in result["checks"] if check["label"] == "browser")
     # Even if an executor reports exit 0, a failed interaction cannot pass the
     # attempt. Keep the actual command exit code rather than inventing one.
+    assert browser["viewports"][0] == {
+        "label": "Mobile",
+        "status": 200,
+        "overflow": False,
+        "error_count": 0,
+    }
     assert browser["exit_code"] == 0
     if not probe_passes:
         assert result["error_code"] == "BROWSER_INTERACTION_FAILED"

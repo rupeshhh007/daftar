@@ -14,9 +14,11 @@ from test_verification import launch
 from test_verification import verification_team as verification_team
 
 
+@pytest.mark.parametrize("overflow", [True, False])
 def test_browser_evidence_is_private_and_runtime_installs_before_source_upload(
     verification_team: tuple[Any, ...],
     monkeypatch: pytest.MonkeyPatch,
+    overflow: bool,
 ) -> None:
     team = verification_team
     state = team[8]
@@ -45,7 +47,14 @@ def test_browser_evidence_is_private_and_runtime_installs_before_source_upload(
             if path == "report.json":
                 return json.dumps(
                     [
-                        {"label": label, "width": width, "height": 1800}
+                        {
+                            "label": label,
+                            "width": width,
+                            "status": 200,
+                            "overflow": overflow and label == "Mobile",
+                            "errors": [],
+                            "height": 1800,
+                        }
                         for label, width in [("Mobile", 390), ("Tablet", 768), ("Desktop", 1440)]
                     ]
                 ).encode()
@@ -55,7 +64,10 @@ def test_browser_evidence_is_private_and_runtime_installs_before_source_upload(
     attempt = launch(team)
     assert VerificationWorker().run_once()
     result = team[1].get(f"/api/v1/team-verifications/{attempt['id']}").json()
-    assert result["state"] == "PASSED" and len(result["artifacts"]) == 3
+    assert result["state"] == ("FAILED" if overflow else "PASSED")
+    assert len(result["artifacts"]) == 3
+    if overflow:
+        assert result["error_code"] == "BROWSER_VIEWPORT_FAILED"
     assert "data" not in result["artifacts"][0]
     browser_install = next(
         i

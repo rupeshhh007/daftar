@@ -123,13 +123,27 @@ def validate_report(raw: bytes) -> list[dict[str, str | int]]:
             raise ValueError
         for row in rows:
             if (
-                row["width"] != VIEWPORTS[row["label"]]
+                type(row["width"]) is not int
+                or row["width"] != VIEWPORTS[row["label"]]
+                or type(row["status"]) is not int
+                or not 0 <= row["status"] <= 599
+                or type(row["overflow"]) is not bool
+                or not isinstance(row["errors"], list)
+                or not all(isinstance(error, str) for error in row["errors"])
                 or type(row["height"]) is not int
                 or not 1 <= row["height"] <= 20000
             ):
                 raise ValueError
         return [
-            {"label": row["label"], "width": row["width"], "height": row["height"]} for row in rows
+            {
+                "label": row["label"],
+                "width": row["width"],
+                "height": row["height"],
+                "status": row["status"],
+                "overflow": row["overflow"],
+                "error_count": len(row["errors"]),
+            }
+            for row in rows
         ]
     except (ValueError, KeyError, TypeError):
         raise ApiError(

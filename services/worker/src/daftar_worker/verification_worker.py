@@ -348,7 +348,14 @@ class VerificationWorker:
                                     data=data,
                                 )
                             )
-                        self.update(identity, lease, artifacts=artifacts)
+                        check["viewports"] = [
+                            {
+                                key: row[key]
+                                for key in ("label", "status", "overflow", "error_count")
+                            }
+                            for row in report
+                        ]
+                        self.update(identity, lease, artifacts=artifacts, checks=checks)
                     except ApiError:
                         if check["exit_code"] == 0:
                             raise
@@ -373,6 +380,13 @@ class VerificationWorker:
                                 "BROWSER_INTERACTION_FAILED",
                                 "Browser interactions did not pass. Inspect the retained results",
                             )
+                    if check["exit_code"] == 0 and any(
+                        row["overflow"] or row["error_count"] or not 200 <= int(row["status"]) < 400
+                        for row in report
+                    ):
+                        raise ApiError(
+                            422, "BROWSER_VIEWPORT_FAILED", "Browser viewport checks failed"
+                        )
                 if check["exit_code"] != 0:
                     raise ApiError(
                         422,

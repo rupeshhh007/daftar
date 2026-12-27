@@ -6166,6 +6166,14 @@
             "default": "",
             "title": "Log",
             "type": "string"
+          },
+          "viewports": {
+            "items": {
+              "$ref": "#/components/schemas/ViewportResult"
+            },
+            "maxItems": 3,
+            "title": "Viewports",
+            "type": "array"
           }
         },
         "required": [
@@ -6403,6 +6411,43 @@
           "code"
         ],
         "title": "VerifySignIn",
+        "type": "object"
+      },
+      "ViewportResult": {
+        "additionalProperties": false,
+        "properties": {
+          "error_count": {
+            "minimum": 0.0,
+            "title": "Error Count",
+            "type": "integer"
+          },
+          "label": {
+            "enum": [
+              "Mobile",
+              "Tablet",
+              "Desktop"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "overflow": {
+            "title": "Overflow",
+            "type": "boolean"
+          },
+          "status": {
+            "maximum": 599.0,
+            "minimum": 0.0,
+            "title": "Status",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "status",
+          "overflow",
+          "error_count"
+        ],
+        "title": "ViewportResult",
         "type": "object"
       },
       "WorkspaceChatMessagePage": {
