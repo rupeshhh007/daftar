@@ -45,6 +45,7 @@ export function MissionAutopilot({ planId, repositoryPath, initialView = "checks
   const engineers = parallelTasks ? Math.max(1, status?.resources?.engineering_tasks ?? 1) : 1;
   const latest = status?.latest;
   const attempt = latest?.attempts.find(item => item.build_id === selectedBuild) || latest?.attempts[latest.attempts.length - 1];
+  const previous = latest?.attempts.slice().reverse().find(item => attempt && item.iteration < attempt.iteration && item.verification_id);
   const readyForDecision = latest?.state === "REVIEW" && attempt === latest.attempts.at(-1)
     && attempt?.verification_state === "PASSED" && attempt.review?.state === "COMPLETED"
     && attempt.review.assessment?.verdict === "PASS";
@@ -187,7 +188,7 @@ export function MissionAutopilot({ planId, repositoryPath, initialView = "checks
       {onOpenTasks && <button className="studio-button" onClick={onOpenTasks}>Review tasks <ArrowUpRight size={16} /></button>}
     </div>
     <div className="mission-work-pane" key={`${view}-${attempt?.build_id || "none"}`}>
-      {attempt && view === "checks" && (attempt.build_state === "REVIEW" ? <VerificationPanel key={attempt.build_id} buildId={attempt.build_id} owner={false} embedded onChange={noop} refreshToken={`${attempt.verification_id}:${attempt.verification_state}`} /> : <p>Isolated check results appear here after a patch is ready.</p>)}
+      {attempt && view === "checks" && (attempt.build_state === "REVIEW" ? <VerificationPanel previous={previous} iteration={attempt.iteration} key={attempt.build_id} buildId={attempt.build_id} owner={false} embedded onChange={noop} refreshToken={`${attempt.verification_id}:${attempt.verification_state}`} /> : <p>Isolated check results appear here after a patch is ready.</p>)}
       {attempt && view === "changes" && (attempt.build_state !== "REVIEW" ? null : patch ? <Suspense fallback={<p role="status">Opening changes…</p>}><div className="team-build-diff"><DiffViewer diffText={patch.patch} diffStat={null} /></div></Suspense> : <p role="status">Loading changes…</p>)}
       {attempt && view === "publish" && <PublicationPanel key={attempt.build_id} buildId={attempt.build_id} owner={owner} />}
     </div>

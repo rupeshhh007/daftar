@@ -3455,19 +3455,10 @@ body {
 .verification-screenshots img { transition:transform 240ms ease; }
 .verification-screenshots button:hover img { transform:scale(1.035); }
 .verification-screenshots button:focus-visible { outline:3px solid var(--blue); outline-offset:4px; }
-.studio-modal:has(.evidence-viewer) { width:min(1060px,calc(100vw - 28px)); }
-.studio-modal > .evidence-viewer { padding:20px; background:var(--paper); }
-.evidence-viewer > header { display:flex; align-items:center; gap:14px; }
-.evidence-viewer h2 { font:600 24px Georgia,serif; flex:1; }
-.evidence-viewer header > span, .evidence-viewer > p { font-size:12px; }
-.evidence-zoom { display:flex; gap:8px; margin:16px 0; }
-.evidence-canvas { overflow:auto; height:65dvh; border:1px solid var(--ink); border-radius:6px; background:#dfdfd3; overscroll-behavior:contain; }
-.evidence-canvas img { display:block; max-width:none; height:auto; margin-inline:auto; }
-.evidence-viewer > p { margin-top:12px; }
 .studio-shell :is(textarea,input[type=text],input[type=search],input[type=email]), .task-review-form textarea { transition:border-color 160ms ease,box-shadow 160ms ease,background 160ms ease; }
 .studio-shell textarea:focus-visible, .task-review-form textarea:focus-visible { background:#fffcef; box-shadow:4px 4px 0 var(--yellow); outline:2px solid var(--blue); outline-offset:2px; }
-.studio-shell :is(pre,textarea,.evidence-canvas,.task-discussion,.studio-select-menu) { scrollbar-width:thin; scrollbar-color:#878570 transparent; scrollbar-gutter:stable; }
-@media(max-width:600px) { .mission-autopilot > header { display:grid; } .mission-autopilot > header > [role=status] { min-width:0; } .evidence-viewer > header { flex-wrap:wrap; } }
+.studio-shell :is(pre,textarea,.task-discussion,.studio-select-menu) { scrollbar-width:thin; scrollbar-color:#878570 transparent; scrollbar-gutter:stable; }
+@media(max-width:600px) { .mission-autopilot > header { display:grid; } .mission-autopilot > header > [role=status] { min-width:0; } }
 @media(prefers-reduced-motion:reduce) { .verification-screenshots img, .studio-shell :is(textarea,input), .task-review-form textarea { transition:none; } .mission-autopilot:hover .verification-screenshots button:hover img { transform:none; } }
 
 /* Functional mission controls replace decorative cover art. */

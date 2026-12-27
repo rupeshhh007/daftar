@@ -64,11 +64,11 @@ describe("Isolated checks", () => {
     vi.mocked(verificationApi.status).mockResolvedValue({ ...ready, latest: { ...queued, state: "PASSED", artifacts: [{ id: "image-1", label: "Mobile", width: 390, height: 2000 }] } });
     render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} />);
     fireEvent.click(await screen.findByRole("button", { name: "Open Mobile rendering" }));
-    expect(screen.getByRole("dialog", { name: "Mobile rendering" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Rehearsal" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("125%");
     expect(screen.getByAltText("Mobile isolated rendering")).toHaveStyle({ width: "487.5px" });
-    fireEvent.click(screen.getByRole("button", { name: "Close rendering" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close rehearsal" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("refreshes when the coordinator queues checks after the patch becomes ready", async () => {
@@ -109,5 +109,49 @@ describe("Isolated checks", () => {
     render(<VerificationPanel buildId="build-1" owner onChange={onChange} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("belongs to another patch");
     expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ build_id: "another-build" }));
+  });
+});
+
+describe("Rehearsal", () => {
+  const run: Verification = {
+    ...queued, state: "FAILED",
+    artifacts: [
+      { label: "Mobile", width: 390, height: 900, id: "m" },
+      { label: "Desktop", width: 1440, height: 1000, id: "d" },
+    ],
+    checks: [{ label: "browser", command: [], log: "", viewports: [
+      { label: "Desktop", status: 200, overflow: true, error_count: 0 },
+    ] }],
+  };
+  const previous = { build_id: "earlier", verification_id: "old", iteration: 1 };
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(verificationApi, "status").mockResolvedValue({ ...ready, latest: run });
+  });
+  it("opens on the failure and compares only matching widths from the previous attempt", async () => {
+    vi.spyOn(verificationApi, "get").mockResolvedValue({ ...run, id: "old", build_id: "earlier", artifacts: [{ label: "Desktop", width: 1440, height: 1200, id: "old-d" }] });
+    render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} previous={previous} iteration={2} />);
+    fireEvent.click(await screen.findByText("Open Rehearsal"));
+    expect(await screen.findByText("Attempt 1")).toBeVisible();
+    expect(screen.getByText("Content extends beyond the viewport.")).toBeVisible();
+    expect(screen.getAllByAltText("Desktop isolated rendering")).toHaveLength(2);
+    fireEvent.click(screen.getByText("Compare"));
+    expect(screen.getAllByAltText("Desktop isolated rendering")).toHaveLength(1);
+    fireEvent.click(screen.getByText("Mobile"));
+    expect(screen.queryByText("Copy repair notes")).toBeNull();
+    expect(screen.getByText(/No individual check results/)).toBeVisible();
+    expect(screen.getByText("No earlier capture available")).toBeVisible();
+    fireEvent.error(screen.getByAltText("Mobile isolated rendering"));
+    fireEvent.click(screen.getByText("Retry"));
+    expect(screen.getByAltText("Mobile isolated rendering")).toBeInTheDocument();
+  });
+  it("rejects a mismatched baseline and keeps repair notes available without clipboard access", async () => {
+    vi.spyOn(verificationApi, "get").mockResolvedValue({ ...run, id: "old", build_id: "unrelated" });
+    render(<VerificationPanel buildId="build-1" owner={false} onChange={onChange} previous={previous} iteration={2} />);
+    fireEvent.click(await screen.findByText("Open Rehearsal"));
+    expect(await screen.findByText("No earlier capture available")).toBeVisible();
+    expect(screen.queryByText("Attempt 1")).toBeNull();
+    fireEvent.click(screen.getByText("Copy repair notes"));
+    expect((await screen.findByLabelText("Repair notes") as HTMLTextAreaElement).value).toContain("1440px");
   });
 });
